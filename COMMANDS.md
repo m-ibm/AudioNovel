@@ -193,7 +193,7 @@ When a cover is available, FFmpeg embeds it as an attached picture (`attached_pi
 
 The assembler validates each WAV, checks manifest status and SHA-256 hashes, verifies consistent sample rate/channel count, inserts silence between clips, writes chapter metadata, and encodes an AAC M4B using FFmpeg. It requires both `ffmpeg` and `ffprobe` on `PATH`.
 
-The input CSV must include `audio_id`, `chapter`, `chapter_title`, `Text`, and `voice_actor`. The assembler uses the same checked-in `pause_defaults.json` and accepts the same optional `--pause-config PATH`; an explicitly supplied `--silence-ms N` takes precedence over the JSON value for `inter_row_pause_ms`. If `Start Location` exists, it is used for stable within-chapter ordering.
+The input CSV must include `audio_id`, `chapter`, `chapter_title`, `Text`, and `voice_actor`. The assembler uses the same checked-in `pause_defaults.json` and accepts the same optional `--pause-config PATH` to override `inter_row_pause_ms`. If `Start Location` exists, it is used for stable within-chapter ordering.
 
 In the current `main` version, the output filename is hard-coded by the script, regardless of `--title`:
 
@@ -210,7 +210,7 @@ This is a book-specific default inherited from the current project. It is not de
 | `--output-dir PATH` | `output_audiobook` | Destination directory for the M4B. |
 | `--title TEXT` | `The City & The City` | Embedded audiobook title metadata. |
 | `--author TEXT` | `China Miéville` | Embedded artist/author metadata. |
-| `--pause-config PATH` | none | Optional JSON file with partial pause-duration overrides shared with incremental generation. |\n| `--silence-ms N` | `750` | Silence inserted between adjacent clips; explicit CLI value takes precedence over JSON. Negative values are treated as zero. |
+| `--pause-config PATH` | none | Optional JSON file with partial pause-duration overrides shared with incremental generation. |
 | `--allow-missing-manifest` | off | Permit assembly without a manifest; WAV existence/audio-format checks still run, but manifest status/hash verification is skipped. |
 
 For this book, pass the actual title and author explicitly, as in the example. The current defaults are hard-coded project values and should not be relied on for other books.
