@@ -440,7 +440,7 @@ def align_and_crop(
     try:
         aligner._normalize(source_text)
     except ValueError as exc:
-        backend.generate_fragment(source_text, cropped_path, actor, language)
+        backend.generate_fragment(source_text, cropped_path, actor, language, split_sentences=False)
         if not valid_wav(cropped_path):
             raise RuntimeError(f"Normal-synthesis fallback returned an invalid fragment: {cropped_path}")
         write_csv_record(
@@ -623,10 +623,12 @@ def main() -> int:
             chunk_token_counts = [token_counter(fragment) for fragment in fragments]
             if any(count >= hard_limit for count in chunk_token_counts):
                 raise RuntimeError(f"XTTS chunk reached hard token limit {hard_limit} for {audio_id}")
-            padding_token_counts = [
-                token_counter(f"{fragment.rstrip()} {PADDING_TEXT}".strip()) for fragment in fragments
+            padding_decisions = [
+                padded_text_if_fits(fragment, PADDING_TEXT, token_counter, effective_cap)
+                for fragment in fragments
             ]
-            padding_fits = [count <= effective_cap for count in padding_token_counts]
+            padding_token_counts = [decision[2] for decision in padding_decisions]
+            padding_fits = [decision[1] for decision in padding_decisions]
         else:
             fragments = row_fragments(text)
             chunk_token_counts = []

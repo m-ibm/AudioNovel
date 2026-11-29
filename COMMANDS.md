@@ -71,7 +71,7 @@ The defaults already select these paths/model/device/padding threshold, so the s
 python voxnovel_incremental.py
 ```
 
-For XTTS, Method B greedily packs complete sentences from each CSV row into the fewest chunks under the exact loaded XTTS BPE-tokenizer budget. It uses `split_sentences=False` so Coqui's internal character-based sentence splitter does not override the application's boundaries. Padding is applied only to final chunks and only when the padded text remains within the hard token budget. Rows remain voice boundaries.
+For XTTS, Method B greedily packs complete sentences from each CSV row into the fewest chunks under the exact loaded XTTS BPE-tokenizer budget. It uses `split_sentences=False` so Coqui's internal character-based sentence splitter does not override the application's boundaries. Padding is applied only to final chunks and only when the padded text remains within the hard token budget. When a row needs multiple chunks, the renderer adds punctuation-aware pauses after trimming excess trailing silence from the previous chunk. Rows remain voice boundaries.
 
 The renderer writes per-row WAV files and `manifest.json` to the output directory. A row is skipped on a later run only when its manifest fingerprint and WAV hash still match. Completed rows are committed to the manifest immediately; rerun the same command to retry failed rows while preserving completed clips.
 

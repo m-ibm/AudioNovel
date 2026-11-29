@@ -3,11 +3,14 @@ from __future__ import annotations
 
 import unittest
 
+import torch
+
 from voxnovel_chunking import (
     greedy_token_chunks,
     padded_text_if_fits,
     punctuation_pause_ms,
     split_oversized_sentence,
+    trim_trailing_silence,
 )
 
 
@@ -61,6 +64,19 @@ class GreedyTokenChunkTests(unittest.TestCase):
 
 
 class PunctuationPauseTests(unittest.TestCase):
+    def test_trailing_silence_is_trimmed_but_natural_tail_is_kept(self):
+        sample_rate = 1000
+        waveform = torch.zeros((1, 1000))
+        waveform[:, 100:200] = 0.5
+        trimmed = trim_trailing_silence(waveform, sample_rate, keep_ms=50, threshold=0.01)
+        self.assertEqual(trimmed.shape[1], 250)
+        self.assertTrue(torch.equal(trimmed[:, 0:100], waveform[:, 0:100]))
+        self.assertTrue(torch.equal(trimmed[:, 100:200], waveform[:, 100:200]))
+
+    def test_all_silent_audio_is_left_unchanged(self):
+        waveform = torch.zeros((1, 300))
+        self.assertIs(trim_trailing_silence(waveform, 1000), waveform)
+
     def test_pause_depends_on_preceding_punctuation(self):
         values = ["Done.", "Really?", "Stop!", "Wait…", "More;", "Maybe,", "cut here"]
         self.assertEqual(
