@@ -39,6 +39,7 @@ from tqdm import tqdm
 
 from voxnovel_fragment_utils import merge_punctuation_fragments, write_silent_wav
 from voxnovel_chunking import greedy_token_chunks, padded_text_if_fits, punctuation_pause_ms, trim_trailing_silence
+from voxnovel_pause_config import load_pause_config
 
 from voxnovel_xtts_backend import (
     VoxNovelTTSBackend,
@@ -375,7 +376,7 @@ def combine_wavs(paths: list[Path], output_path: Path) -> None:
         raise
 
 
-def combine_chunk_wavs(paths: list[Path], chunk_texts: list[str], output_path: Path) -> None:
+def combine_chunk_wavs(paths: list[Path], chunk_texts: list[str], output_path: Path, pause_durations: dict[str, int] | None = None) -> None:
     """Join Method B chunks with punctuation-aware pauses, subtracting existing tail silence."""
     if len(paths) != len(chunk_texts):
         raise ValueError("Each generated chunk must have a matching text boundary")
@@ -395,7 +396,7 @@ def combine_chunk_wavs(paths: list[Path], chunk_texts: list[str], output_path: P
         elif int(rate) != sample_rate or int(waveform.shape[0]) != channels:
             raise RuntimeError(f"Inconsistent chunk audio format: {path}")
         if index < len(paths) - 1:
-            target_ms = punctuation_pause_ms(chunk_texts[index])
+            target_ms = punctuation_pause_ms(chunk_texts[index], pause_durations)
             waveform = trim_trailing_silence(waveform, int(rate), keep_ms=80)
             extra_ms = max(0, target_ms - 80)
             if extra_ms:
@@ -497,6 +498,7 @@ def main() -> int:
                         help="Use MPS only from native macOS Python; Docker/Colima does not expose Apple MPS.")
     parser.add_argument("--min-pad-words", type=int, default=10,
                         help="Pad each final synthesis chunk with fewer than this many words (default: 10)")
+    parser.add_argument("--pause-config", type=Path, default=None, help="Optional JSON file with partial pause-duration overrides")
     parser.add_argument("--max-chunk-tokens", type=int, default=350,
                         help="Maximum exact XTTS tokenizer tokens per chunk (default: 350)")
     parser.add_argument("--no-padding", action="store_true", help="Disable the short-fragment padding/cropping repair")
@@ -504,6 +506,9 @@ def main() -> int:
     parser.add_argument("--only-audio-ids", default="", help="Optional comma-separated audio_id allowlist for a targeted smoke test")
     parser.add_argument("--preload-aligner-only", action="store_true", help="Download/load the CTC aligner model, then exit")
     args = parser.parse_args()
+    pause_config = load_pause_config(args.pause_config)
+    chunk_pauses_ms = pause_config["chunk_pauses_ms"]
+    print("Effective pause configuration: " + json.dumps(pause_config, sort_keys=True), flush=True)
 
     args.book_csv = args.book_csv.resolve()
     args.output_dir = args.output_dir.resolve()
@@ -662,7 +667,9 @@ def main() -> int:
             "chunk_char_counts": chunk_char_counts,
             "padding_token_counts": padding_token_counts,
             "padding_char_counts": padding_char_counts,
-            "pause_policy": "punctuation_aware_v1" if is_xtts else None,
+            "pause_policy": "punctuation_aware_v2" if is_xtts else None,
+            "chunk_pauses_ms": chunk_pauses_ms if is_xtts else None,
+            "inter_row_pause_ms": pause_config["inter_row_pause_ms"],
             "reference_files": ref_hashes[actor],
         }
         fingerprint = hash_payload(payload)
@@ -739,7 +746,7 @@ def main() -> int:
                 fragment_paths.append(fragment_path)
             if fragment_paths:
                 if is_xtts:
-                    combine_chunk_wavs(fragment_paths, fragments, output_path)
+                    combine_chunk_wavs(fragment_paths, fragments, output_path, chunk_pauses_ms)
                 else:
                     combine_wavs(fragment_paths, output_path)
             else:
