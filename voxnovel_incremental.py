@@ -669,7 +669,6 @@ def main() -> int:
             "padding_char_counts": padding_char_counts,
             "pause_policy": "punctuation_aware_v2" if is_xtts else None,
             "chunk_pauses_ms": chunk_pauses_ms if is_xtts else None,
-            "inter_row_pause_ms": pause_config["inter_row_pause_ms"],
             "reference_files": ref_hashes[actor],
         }
         fingerprint = hash_payload(payload)
