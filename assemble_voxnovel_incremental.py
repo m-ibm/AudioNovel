@@ -15,6 +15,7 @@ import xml.etree.ElementTree as ET
 from urllib.parse import unquote, urlsplit
 from pathlib import Path
 import pandas as pd
+from voxnovel_pause_config import load_pause_config
 
 
 
@@ -248,9 +249,13 @@ def main() -> int:
     cover_group = p.add_mutually_exclusive_group()
     cover_group.add_argument("--cover-image", type=Path, help="Image file to embed as M4B cover art")
     cover_group.add_argument("--epub-file", "--ebook-file", dest="epub_file", type=Path, help="Source EPUB; extract its cover using Python")
-    p.add_argument("--silence-ms", type=int, default=750)
+    p.add_argument("--pause-config", type=Path, default=None, help="Optional JSON file with partial pause-duration overrides")
+    p.add_argument("--silence-ms", type=int, default=None, help="Override inter-row silence in milliseconds (takes precedence over --pause-config)")
     p.add_argument("--allow-missing-manifest", action="store_true", help="Check files only; skip manifest state/hash verification")
     a = p.parse_args()
+    pause_config = load_pause_config(a.pause_config)
+    a.silence_ms = pause_config["inter_row_pause_ms"] if a.silence_ms is None else a.silence_ms
+    print("Effective pause configuration: " + json.dumps({**pause_config, "inter_row_pause_ms": max(0, a.silence_ms)}, sort_keys=True), flush=True)
     for exe in ("ffmpeg", "ffprobe"):
         if shutil.which(exe) is None: raise RuntimeError(f"Required executable not found: {exe}")
     a.book_csv = a.book_csv.resolve(); a.clips_dir = a.clips_dir.resolve(); a.output_dir = a.output_dir.resolve()
