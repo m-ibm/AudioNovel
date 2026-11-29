@@ -3,8 +3,10 @@
 
 - Deterministic per-row Speaker/voice_actor assignment comes from book.csv.
 - Existing clips are skipped only when a manifest fingerprint and WAV hash match.
-- Fragments shorter than --min-pad-words are padded with the tested continuation,
-  force-aligned with wav2vec2 CTC, then cropped just after the source speech.
+- XTTS rows are greedily grouped into complete-sentence chunks using the loaded
+  VoiceBpeTokenizer (350 tokens by default); XTTS internal sentence splitting is off.
+- Final chunks shorter than --min-pad-words are padded only when the padded text
+  also fits the hard XTTS token limit, then force-aligned/cropped.
 - A failed alignment prevents the padded clip from becoming final output; its raw
   audio is preserved under OUTPUT/.work/ for inspection.
 - Every completed row is committed immediately to manifest.json, so reruns resume.
@@ -36,6 +38,7 @@ import torchaudio
 from tqdm import tqdm
 
 from voxnovel_fragment_utils import merge_punctuation_fragments, write_silent_wav
+from voxnovel_chunking import greedy_token_chunks, padded_text_if_fits, punctuation_pause_ms, trim_trailing_silence
 
 from voxnovel_xtts_backend import (
     VoxNovelTTSBackend,
@@ -50,7 +53,7 @@ PADDING_TEXT = "I am continuing to speak clearly for the rest of this recording.
 CROP_TAIL_SECONDS = 0.22
 WORD_RE = re.compile(r"[A-Za-z0-9]+(?:['’][A-Za-z0-9]+)*(?:-[A-Za-z0-9]+(?:['’][A-Za-z0-9]+)*)*")
 CHAPTER_MARKERS = ("NEWCHAPTERABC",)
-MANIFEST_VERSION = 2
+MANIFEST_VERSION = 3
 
 @dataclass
 class AlignmentResult:
@@ -324,8 +327,10 @@ def load_manifest(path: Path) -> dict[str, Any]:
     if not path.exists():
         return {"manifest_version": MANIFEST_VERSION, "rows": {}}
     value = json.loads(path.read_text(encoding="utf-8"))
-    if value.get("manifest_version") != MANIFEST_VERSION or not isinstance(value.get("rows"), dict):
+    if value.get("manifest_version") not in (2, MANIFEST_VERSION) or not isinstance(value.get("rows"), dict):
         raise ValueError(f"Unsupported or malformed generation manifest: {path}")
+    # v2 manifests remain readable, but Method B's fingerprint invalidates legacy WAVs.
+    value["manifest_version"] = MANIFEST_VERSION
     return value
 
 
@@ -370,6 +375,52 @@ def combine_wavs(paths: list[Path], output_path: Path) -> None:
         raise
 
 
+def combine_chunk_wavs(paths: list[Path], chunk_texts: list[str], output_path: Path) -> None:
+    """Join Method B chunks with punctuation-aware pauses, subtracting existing tail silence."""
+    if len(paths) != len(chunk_texts):
+        raise ValueError("Each generated chunk must have a matching text boundary")
+    if len(paths) <= 1:
+        combine_wavs(paths, output_path)
+        return
+
+    tensors: list[torch.Tensor] = []
+    sample_rate: int | None = None
+    channels: int | None = None
+    for index, path in enumerate(paths):
+        if not valid_wav(path):
+            raise RuntimeError(f"Generated chunk is not a valid WAV: {path}")
+        waveform, rate = torchaudio.load(str(path))
+        if sample_rate is None:
+            sample_rate, channels = int(rate), int(waveform.shape[0])
+        elif int(rate) != sample_rate or int(waveform.shape[0]) != channels:
+            raise RuntimeError(f"Inconsistent chunk audio format: {path}")
+        if index < len(paths) - 1:
+            target_ms = punctuation_pause_ms(chunk_texts[index])
+            waveform = trim_trailing_silence(waveform, int(rate), keep_ms=80)
+            extra_ms = max(0, target_ms - 80)
+            if extra_ms:
+                silence = torch.zeros(
+                    (waveform.shape[0], round(int(rate) * extra_ms / 1000)),
+                    dtype=waveform.dtype,
+                    device=waveform.device,
+                )
+                waveform = torch.cat((waveform, silence), dim=1)
+        tensors.append(waveform)
+
+    joined = torch.cat(tensors, dim=1)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    partial = output_path.with_name(output_path.name + ".partial.wav")
+    partial.unlink(missing_ok=True)
+    try:
+        torchaudio.save(str(partial), joined, int(sample_rate))
+        if not valid_wav(partial):
+            raise RuntimeError(f"Combined chunk clip failed WAV validation: {partial}")
+        os.replace(partial, output_path)
+    except Exception:
+        partial.unlink(missing_ok=True)
+        raise
+
+
 def align_and_crop(
     backend: VoxNovelTTSBackend,
     aligner: EnglishCTCAligner,
@@ -389,7 +440,7 @@ def align_and_crop(
     try:
         aligner._normalize(source_text)
     except ValueError as exc:
-        backend.generate_fragment(source_text, cropped_path, actor, language)
+        backend.generate_fragment(source_text, cropped_path, actor, language, split_sentences=False)
         if not valid_wav(cropped_path):
             raise RuntimeError(f"Normal-synthesis fallback returned an invalid fragment: {cropped_path}")
         write_csv_record(
@@ -445,7 +496,9 @@ def main() -> int:
     parser.add_argument("--device", choices=["auto", "cpu", "cuda", "mps"], default="auto",
                         help="Use MPS only from native macOS Python; Docker/Colima does not expose Apple MPS.")
     parser.add_argument("--min-pad-words", type=int, default=10,
-                        help="Pad each generated fragment with fewer than this many words (default: 10)")
+                        help="Pad each final synthesis chunk with fewer than this many words (default: 10)")
+    parser.add_argument("--max-chunk-tokens", type=int, default=350,
+                        help="Maximum exact XTTS tokenizer tokens per chunk (default: 350)")
     parser.add_argument("--no-padding", action="store_true", help="Disable the short-fragment padding/cropping repair")
     parser.add_argument("--max-rows", type=int, default=0, help="Test only the first N rows that need generation")
     parser.add_argument("--only-audio-ids", default="", help="Optional comma-separated audio_id allowlist for a targeted smoke test")
@@ -459,6 +512,8 @@ def main() -> int:
         raise FileNotFoundError(f"book.csv not found: {args.book_csv}")
     if args.min_pad_words < 1:
         raise ValueError("--min-pad-words must be at least 1")
+    if args.max_chunk_tokens < 1:
+        raise ValueError("--max-chunk-tokens must be at least 1")
 
     df = pd.read_csv(args.book_csv, keep_default_na=False)
     required = {"Text", "Speaker", "audio_id", "voice_actor", "language"}
@@ -538,7 +593,8 @@ def main() -> int:
 
     aligner: EnglishCTCAligner | None = None
     backend = VoxNovelTTSBackend(args.model, device, project_root)
-    queue: list[tuple[int, pd.Series, Path, str, str, list[str]]] = []
+    is_xtts = "xtts" in args.model.lower()
+    queue: list[tuple[int, pd.Series, Path, str, str, list[str], list[int], list[bool]]] = []
     valid_skipped = 0
     stale_clips = 0
     for index, row in df.iterrows():
@@ -551,12 +607,46 @@ def main() -> int:
         # Rows containing only punctuation/formatting (or blank text) have no
         # speech to synthesize. They still receive a short silent WAV below so
         # every book.csv audio_id retains a corresponding output file.
-        fragments = row_fragments(text)
+        if is_xtts:
+            token_counter = lambda value, _actor=actor, _language=language: backend.count_xtts_tokens(
+                value, _actor, _language
+            )[0]
+            if text:
+                _, hard_limit = backend.count_xtts_tokens(text, actor, language)
+            else:
+                hard_limit = 402
+            effective_cap = min(args.max_chunk_tokens, hard_limit - 1)
+            if effective_cap < 1:
+                raise RuntimeError(f"Invalid XTTS hard token limit: {hard_limit}")
+            sentences = merge_punctuation_fragments(sent_tokenize(text))
+            fragments = greedy_token_chunks(sentences, token_counter, effective_cap)
+            chunk_token_counts = [token_counter(fragment) for fragment in fragments]
+            if any(count >= hard_limit for count in chunk_token_counts):
+                raise RuntimeError(f"XTTS chunk reached hard token limit {hard_limit} for {audio_id}")
+            padding_decisions = [
+                padded_text_if_fits(fragment, PADDING_TEXT, token_counter, effective_cap)
+                for fragment in fragments
+            ]
+            padding_token_counts = [decision[2] for decision in padding_decisions]
+            padding_fits = [decision[1] for decision in padding_decisions]
+        else:
+            fragments = row_fragments(text)
+            chunk_token_counts = []
+            padding_token_counts = []
+            padding_fits = [True] * len(fragments)
+            hard_limit = 0
+            effective_cap = 0
         payload = {
             "audio_id": audio_id, "text": text, "voice_actor": actor, "language": language,
             "model": args.model, "device": str(device), "padding_enabled": not args.no_padding,
             "min_pad_words": args.min_pad_words, "padding_text": PADDING_TEXT if not args.no_padding else "",
             "crop_tail_seconds": CROP_TAIL_SECONDS if not args.no_padding else None,
+            "chunking_strategy": "method_b_xtts" if is_xtts else "legacy_sentence_fragments",
+            "max_chunk_tokens": effective_cap if is_xtts else None,
+            "hard_token_limit": hard_limit if is_xtts else None,
+            "chunk_token_counts": chunk_token_counts,
+            "padding_token_counts": padding_token_counts,
+            "pause_policy": "punctuation_aware_v1" if is_xtts else None,
             "reference_files": ref_hashes[actor],
         }
         fingerprint = hash_payload(payload)
@@ -571,13 +661,15 @@ def main() -> int:
             stale_root.mkdir(parents=True, exist_ok=True)
             archive = stale_root / f"{int(time.time())}_{filename}"
             os.replace(output_path, archive)
-        queue.append((index, row, output_path, fingerprint, language, fragments))
+        queue.append((index, row, output_path, fingerprint, language, fragments, chunk_token_counts, padding_fits))
 
     print(f"Rows in book.csv: {len(df)}")
     print(f"Valid manifest-matched WAVs skipped: {valid_skipped}")
     print(f"Existing untracked/stale WAVs moved aside: {stale_clips}")
     print(f"Rows queued for generation: {len(queue)}")
     print(f"TTS model: {args.model}; device: {device}; padding: {'off' if args.no_padding else f'<{args.min_pad_words} words'}")
+    if is_xtts:
+        print(f"XTTS Method B: greedy sentence grouping; requested cap {args.max_chunk_tokens} tokens; split_sentences=False")
     if args.max_rows > 0:
         queue = queue[:args.max_rows]
         print(f"Test limit enabled: generating at most {len(queue)} rows")
@@ -587,7 +679,9 @@ def main() -> int:
 
     # Load CTC alignment only if at least one queued fragment actually needs padding.
     needs_aligner = not args.no_padding and any(
-        count_words(fragment) < args.min_pad_words for _, _, _, _, _, fragments in queue for fragment in fragments
+        count_words(fragment) < args.min_pad_words and padding_fits[position]
+        for _, _, _, _, _, fragments, _, padding_fits in queue
+        for position, fragment in enumerate(fragments)
     )
     if needs_aligner:
         print("Loading English wav2vec2 CTC aligner for padded fragments...", flush=True)
@@ -596,7 +690,7 @@ def main() -> int:
 
     errors = 0
     started = time.time()
-    for index, row, output_path, fingerprint, language, fragments in tqdm(queue, desc="Rendering clips"):
+    for index, row, output_path, fingerprint, language, fragments, chunk_token_counts, padding_fits in tqdm(queue, desc="Rendering clips"):
         audio_id = str(row.audio_id).strip()
         actor = str(row.voice_actor).strip()
         row_work = work_root / audio_id
@@ -610,7 +704,7 @@ def main() -> int:
         try:
             for number, fragment in enumerate(fragments, start=1):
                 fragment_path = row_work / f"part_{number:03d}.wav"
-                if not args.no_padding and count_words(fragment) < args.min_pad_words:
+                if not args.no_padding and count_words(fragment) < args.min_pad_words and padding_fits[number - 1]:
                     assert aligner is not None
                     raw_path = row_work / "untrimmed" / f"part_{number:03d}_padded.wav"
                     was_padded = align_and_crop(backend, aligner, fragment, actor, language, raw_path,
@@ -620,12 +714,18 @@ def main() -> int:
                     else:
                         unpadded_fallback_count += 1
                 else:
-                    backend.generate_fragment(fragment, fragment_path, actor, language)
+                    backend.generate_fragment(
+                        fragment, fragment_path, actor, language,
+                        split_sentences=False if is_xtts else True,
+                    )
                     if not valid_wav(fragment_path):
                         raise RuntimeError(f"TTS returned an invalid fragment: {fragment_path}")
                 fragment_paths.append(fragment_path)
             if fragment_paths:
-                combine_wavs(fragment_paths, output_path)
+                if is_xtts:
+                    combine_chunk_wavs(fragment_paths, fragments, output_path)
+                else:
+                    combine_wavs(fragment_paths, output_path)
             else:
                 # Preserve the one-WAV-per-row contract without asking XTTS to
                 # pronounce formatting markers or an empty transcript.
@@ -637,7 +737,9 @@ def main() -> int:
                 "status": "generated", "fingerprint": fingerprint, "wav_sha256": clip_hash,
                 "file": output_path.name, "duration_seconds": round(wav_duration(output_path), 3),
                 "voice_actor": actor, "language": language, "text": clean_text(row.Text),
-                "fragments": len(fragments), "padded_fragments": padded_count,
+                "fragments": len(fragments), "chunk_token_counts": chunk_token_counts,
+                "chunking_strategy": "method_b_xtts" if is_xtts else "legacy_sentence_fragments",
+                "padded_fragments": padded_count,
                 "unpadded_fallback_fragments": unpadded_fallback_count,
                 "silent_placeholder": not bool(fragments),
                 "completed_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
