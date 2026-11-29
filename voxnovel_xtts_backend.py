@@ -259,6 +259,28 @@ class VoxNovelTTSBackend:
         self._token_count_cache[cache_key] = result
         return result
 
+    def xtts_char_limit(self, voice_actor: str, language: str) -> int:
+        """Return the loaded VoiceBpeTokenizer's advisory character limit for this language."""
+        lang = (language or "en").split("-")[0]
+        custom_dir = self.voice_dir / voice_actor / "model"
+        if custom_dir.is_dir() and "xtts" in self.selected_model.lower():
+            model = self._load_finetuned_xtts(voice_actor)
+        else:
+            tts = self.get_api_tts(self.selected_model, self.device)
+            model = getattr(getattr(tts, "synthesizer", None), "tts_model", None)
+        tokenizer = getattr(model, "tokenizer", None)
+        if tokenizer is None:
+            raise RuntimeError("Could not access the loaded XTTS VoiceBpeTokenizer")
+        char_limits = getattr(tokenizer, "char_limits", None)
+        if not isinstance(char_limits, dict) or lang not in char_limits:
+            raise RuntimeError(
+                f"Loaded XTTS tokenizer does not expose a character limit for language {lang!r}"
+            )
+        limit = int(char_limits[lang])
+        if limit < 1:
+            raise RuntimeError(f"Invalid XTTS character limit for language {lang!r}: {limit}")
+        return limit
+
     def generate_finetuned_xtts(
         self, text: str, output_file: Path, reference_wav: str,
         language: str, voice_actor: str, temperature: float = 0.7,

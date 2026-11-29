@@ -1,4 +1,4 @@
-"""Token-budgeted, sentence-preserving XTTS chunk planning."""
+"""Token- and character-budgeted, sentence-preserving XTTS chunk planning."""
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
@@ -7,8 +7,14 @@ from typing import Any
 TokenCounter = Callable[[str], int]
 
 
-def split_oversized_sentence(sentence: str, token_count: TokenCounter, max_tokens: int) -> list[str]:
-    """Split an over-budget sentence at word boundaries without exceeding the cap."""
+def _fits(text: str, token_count: TokenCounter, max_tokens: int, max_chars: int | None) -> bool:
+    return token_count(text) <= max_tokens and (max_chars is None or len(text.strip()) <= max_chars)
+
+
+def split_oversized_sentence(
+    sentence: str, token_count: TokenCounter, max_tokens: int, max_chars: int | None = None
+) -> list[str]:
+    """Split an over-budget sentence at word boundaries without exceeding either cap."""
     words = str(sentence or "").split()
     if not words:
         return []
@@ -16,11 +22,12 @@ def split_oversized_sentence(sentence: str, token_count: TokenCounter, max_token
     current: list[str] = []
     for word in words:
         candidate = " ".join((*current, word))
-        if token_count(candidate) <= max_tokens:
+        if _fits(candidate, token_count, max_tokens, max_chars):
             current.append(word)
             continue
-        if not current or token_count(word) > max_tokens:
-            raise ValueError(f"A single word exceeds the XTTS token budget ({max_tokens}): {word!r}")
+        if not current or not _fits(word, token_count, max_tokens, max_chars):
+            limits = f"{max_tokens} tokens" + (f" and {max_chars} characters" if max_chars is not None else "")
+            raise ValueError(f"A single word exceeds the XTTS chunk budget ({limits}): {word!r}")
         result.append(" ".join(current))
         current = [word]
     if current:
@@ -28,10 +35,15 @@ def split_oversized_sentence(sentence: str, token_count: TokenCounter, max_token
     return result
 
 
-def greedy_token_chunks(sentences: Sequence[str], token_count: TokenCounter, max_tokens: int = 350) -> list[str]:
-    """Greedily pack complete sentences; split only an individually oversized sentence."""
+def greedy_token_chunks(
+    sentences: Sequence[str], token_count: TokenCounter, max_tokens: int = 350,
+    max_chars: int | None = None,
+) -> list[str]:
+    """Greedily pack complete sentences; split oversized sentences at word boundaries."""
     if max_tokens < 1:
         raise ValueError("max_tokens must be positive")
+    if max_chars is not None and max_chars < 1:
+        raise ValueError("max_chars must be positive")
     chunks: list[str] = []
     current = ""
     for raw_sentence in sentences:
@@ -39,33 +51,35 @@ def greedy_token_chunks(sentences: Sequence[str], token_count: TokenCounter, max
         if not sentence:
             continue
         candidate = f"{current} {sentence}".strip() if current else sentence
-        if token_count(candidate) <= max_tokens:
+        if _fits(candidate, token_count, max_tokens, max_chars):
             current = candidate
             continue
         if current:
             chunks.append(current)
             current = ""
-        if token_count(sentence) <= max_tokens:
+        if _fits(sentence, token_count, max_tokens, max_chars):
             current = sentence
             continue
-        pieces = split_oversized_sentence(sentence, token_count, max_tokens)
+        pieces = split_oversized_sentence(sentence, token_count, max_tokens, max_chars)
         if pieces:
             chunks.extend(pieces[:-1])
             current = pieces[-1]
     if current:
         chunks.append(current)
     for chunk in chunks:
-        count = token_count(chunk)
-        if count > max_tokens:
-            raise RuntimeError(f"Chunk planner produced {count} tokens, above the {max_tokens}-token cap")
+        if not _fits(chunk, token_count, max_tokens, max_chars):
+            raise RuntimeError("Chunk planner produced text above an XTTS token or character budget")
     return chunks
 
 
-def padded_text_if_fits(source_text: str, padding_text: str, token_count: TokenCounter, max_tokens: int) -> tuple[str, bool, int]:
-    """Return padded text only when padding itself remains inside the XTTS token cap."""
+def padded_text_if_fits(
+    source_text: str, padding_text: str, token_count: TokenCounter, max_tokens: int,
+    max_chars: int | None = None,
+) -> tuple[str, bool, int]:
+    """Return padded text only when it remains inside both XTTS input budgets."""
     candidate = f"{source_text.rstrip()} {padding_text.strip()}".strip()
     count = token_count(candidate)
-    if count <= max_tokens:
+    if _fits(candidate, token_count, max_tokens, max_chars):
         return candidate, True, count
     return source_text, False, token_count(source_text)
 

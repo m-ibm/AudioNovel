@@ -3,10 +3,10 @@
 
 - Deterministic per-row Speaker/voice_actor assignment comes from book.csv.
 - Existing clips are skipped only when a manifest fingerprint and WAV hash match.
-- XTTS rows are greedily grouped into complete-sentence chunks using the loaded
-  VoiceBpeTokenizer (350 tokens by default); XTTS internal sentence splitting is off.
-- Final chunks shorter than --min-pad-words are padded only when the padded text
-  also fits the hard XTTS token limit, then force-aligned/cropped.
+- XTTS chunks satisfy both the loaded tokenizer's language-specific character
+  limit and the exact token budget (350 tokens by default); internal splitting is off.
+- Short chunks are padded only when the padded text satisfies both limits, then
+  force-aligned/cropped.
 - A failed alignment prevents the padded clip from becoming final output; its raw
   audio is preserved under OUTPUT/.work/ for inspection.
 - Every completed row is committed immediately to manifest.json, so reruns resume.
@@ -618,24 +618,37 @@ def main() -> int:
             effective_cap = min(args.max_chunk_tokens, hard_limit - 1)
             if effective_cap < 1:
                 raise RuntimeError(f"Invalid XTTS hard token limit: {hard_limit}")
+            char_limit = backend.xtts_char_limit(actor, language)
             sentences = merge_punctuation_fragments(sent_tokenize(text))
-            fragments = greedy_token_chunks(sentences, token_counter, effective_cap)
+            fragments = greedy_token_chunks(
+                sentences, token_counter, effective_cap, max_chars=char_limit
+            )
             chunk_token_counts = [token_counter(fragment) for fragment in fragments]
+            chunk_char_counts = [len(fragment.strip()) for fragment in fragments]
             if any(count >= hard_limit for count in chunk_token_counts):
                 raise RuntimeError(f"XTTS chunk reached hard token limit {hard_limit} for {audio_id}")
+            if any(count > char_limit for count in chunk_char_counts):
+                raise RuntimeError(f"XTTS chunk exceeded character limit {char_limit} for {audio_id}")
             padding_decisions = [
-                padded_text_if_fits(fragment, PADDING_TEXT, token_counter, effective_cap)
+                padded_text_if_fits(fragment, PADDING_TEXT, token_counter, effective_cap, max_chars=char_limit)
                 for fragment in fragments
             ]
             padding_token_counts = [decision[2] for decision in padding_decisions]
             padding_fits = [decision[1] for decision in padding_decisions]
+            padding_char_counts = [
+                len((f"{fragment.rstrip()} {PADDING_TEXT.strip()}").strip()) if fits else len(fragment.strip())
+                for fragment, fits in zip(fragments, padding_fits)
+            ]
         else:
             fragments = row_fragments(text)
             chunk_token_counts = []
+            chunk_char_counts = []
             padding_token_counts = []
+            padding_char_counts = []
             padding_fits = [True] * len(fragments)
             hard_limit = 0
             effective_cap = 0
+            char_limit = 0
         payload = {
             "audio_id": audio_id, "text": text, "voice_actor": actor, "language": language,
             "model": args.model, "device": str(device), "padding_enabled": not args.no_padding,
@@ -644,8 +657,11 @@ def main() -> int:
             "chunking_strategy": "method_b_xtts" if is_xtts else "legacy_sentence_fragments",
             "max_chunk_tokens": effective_cap if is_xtts else None,
             "hard_token_limit": hard_limit if is_xtts else None,
+            "max_chunk_chars": char_limit if is_xtts else None,
             "chunk_token_counts": chunk_token_counts,
+            "chunk_char_counts": chunk_char_counts,
             "padding_token_counts": padding_token_counts,
+            "padding_char_counts": padding_char_counts,
             "pause_policy": "punctuation_aware_v1" if is_xtts else None,
             "reference_files": ref_hashes[actor],
         }
@@ -669,7 +685,7 @@ def main() -> int:
     print(f"Rows queued for generation: {len(queue)}")
     print(f"TTS model: {args.model}; device: {device}; padding: {'off' if args.no_padding else f'<{args.min_pad_words} words'}")
     if is_xtts:
-        print(f"XTTS Method B: greedy sentence grouping; requested cap {args.max_chunk_tokens} tokens; split_sentences=False")
+        print(f"XTTS Method B: greedy sentence grouping; cap {args.max_chunk_tokens} tokens / {char_limit} characters; split_sentences=False")
     if args.max_rows > 0:
         queue = queue[:args.max_rows]
         print(f"Test limit enabled: generating at most {len(queue)} rows")
@@ -738,6 +754,7 @@ def main() -> int:
                 "file": output_path.name, "duration_seconds": round(wav_duration(output_path), 3),
                 "voice_actor": actor, "language": language, "text": clean_text(row.Text),
                 "fragments": len(fragments), "chunk_token_counts": chunk_token_counts,
+                "chunk_char_counts": chunk_char_counts,
                 "chunking_strategy": "method_b_xtts" if is_xtts else "legacy_sentence_fragments",
                 "padded_fragments": padded_count,
                 "unpadded_fallback_fragments": unpadded_fallback_count,
