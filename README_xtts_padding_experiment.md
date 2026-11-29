@@ -51,7 +51,7 @@ Only variants applicable to that fragment will exist. Longer fragments are unpad
 
 For each fragment, listen to:
 
-- no_padding.raw.wav and no_padding.trimmed.wav to judge whether trailing near-silence is the issue; trimming retains a short natural tail and does not remove voiced samples.
+- no_padding.raw.wav and no_padding.trimmed.wav to judge whether trailing near-silence is the issue; trimming uses the existing near-silence amplitude threshold (0.003) and retains 80 ms after the last sample above that threshold. It is an energy-based heuristic, so compare it with the raw file, especially for very quiet final syllables or breaths.
 - The *.raw.wav padded files to hear how XTTS delivers the continuation context and whether it runs on beyond the source text.
 - The *.cropped.wav files to judge the final output after the current forced-alignment/crop process.
 

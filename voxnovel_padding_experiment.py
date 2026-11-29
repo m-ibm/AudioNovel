@@ -246,7 +246,8 @@ def _main() -> int:
     device = _device_from_args(torch, args.device)
     project_root = Path.cwd().resolve()
 
-    actors = sorted({str(v).strip() for v in df.voice_actor if str(v).strip()})
+    source_df = df[df.audio_id.astype(str).isin(wanted_ids)].copy() if wanted_ids else df
+    actors = sorted({str(v).strip() for v in source_df.voice_actor if str(v).strip()})
     if not actors:
         raise ValueError("No voice_actor values in book.csv")
     backend = VoxNovelTTSBackend(args.model, device, project_root)
@@ -261,14 +262,14 @@ def _main() -> int:
         ]
 
     candidates: list[dict[str, Any]] = []
-    for row_index, row in df.iterrows():
+    for row_index, row in source_df.iterrows():
         audio_id = str(row.audio_id).strip()
-        if wanted_ids and audio_id not in wanted_ids:
-            continue
         source_row = clean_text(row.Text)
         if not source_row:
             continue
         actor = str(row.voice_actor).strip()
+        if not actor:
+            raise ValueError(f"Missing voice_actor for audio_id={audio_id!r}")
         language = str(row.language).strip() or args.language or "en"
         token_counter = lambda value, _actor=actor, _language=language: backend.count_xtts_tokens(
             value, _actor, _language
@@ -366,7 +367,11 @@ def _main() -> int:
             })
             generated += 1
         except Exception as exc:
-            record.update({"status": "synthesis_failed", "skip_reason": repr(exc)})
+            record.update({
+                "status": "synthesis_failed", "skip_reason": repr(exc),
+                "raw_wav": str(raw_path.relative_to(run_dir)) if raw_path.exists() else "",
+                "raw_duration_seconds": f"{wav_duration(raw_path):.3f}" if valid_wav(raw_path) else "",
+            })
             failed += 1
         _write_record(manifest_path, record)
 

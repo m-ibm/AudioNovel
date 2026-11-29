@@ -3,6 +3,9 @@ from __future__ import annotations
 
 import unittest
 
+import torch
+
+from voxnovel_chunking import trim_trailing_silence
 from voxnovel_padding_experiment import (
     build_padding_variants,
     classify_fragment,
@@ -49,6 +52,15 @@ class PaddingPromptTests(unittest.TestCase):
         self.assertEqual(classify_fragment("Are you sure?", 10), "short_question")
         self.assertEqual(classify_fragment("A longer declarative sentence with many words.", 5),
                          "long_statement")
+
+
+class SilenceTrimTests(unittest.TestCase):
+    def test_near_silence_trim_keeps_voiced_samples_and_short_natural_tail(self):
+        waveform = torch.zeros((1, 1000))
+        waveform[:, 100:200] = 0.25
+        trimmed = trim_trailing_silence(waveform, sample_rate=1000, keep_ms=80)
+        self.assertEqual(trimmed.shape[1], 280)
+        self.assertTrue(torch.equal(trimmed[:, 100:200], waveform[:, 100:200]))
 
 
 class SampleSelectionTests(unittest.TestCase):
