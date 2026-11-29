@@ -39,7 +39,7 @@ from tqdm import tqdm
 
 from voxnovel_fragment_utils import merge_punctuation_fragments, write_silent_wav
 from voxnovel_chunking import greedy_token_chunks, padded_text_if_fits, punctuation_pause_ms, trim_trailing_silence
-from voxnovel_pause_config import load_pause_config
+from voxnovel_pause_config import DEFAULT_PAUSES, load_pause_config
 
 from voxnovel_xtts_backend import (
     VoxNovelTTSBackend,
@@ -667,8 +667,8 @@ def main() -> int:
             "chunk_char_counts": chunk_char_counts,
             "padding_token_counts": padding_token_counts,
             "padding_char_counts": padding_char_counts,
-            "pause_policy": "punctuation_aware_v2" if is_xtts else None,
-            "chunk_pauses_ms": chunk_pauses_ms if is_xtts else None,
+            "pause_policy": "punctuation_aware_v1" if is_xtts else None,
+            **({"chunk_pauses_ms": chunk_pauses_ms} if is_xtts and chunk_pauses_ms != DEFAULT_PAUSES["chunk_pauses_ms"] else {}),
             "reference_files": ref_hashes[actor],
         }
         fingerprint = hash_payload(payload)
