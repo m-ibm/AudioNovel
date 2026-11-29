@@ -62,7 +62,8 @@ python voxnovel_incremental.py \
   --model tts_models/multilingual/multi-dataset/xtts_v2 \
   --language en \
   --device auto \
-  --min-pad-words 10
+  --min-pad-words 10 \\
+  --pause-config pause_overrides.json
 ```
 
 The defaults already select these paths/model/device/padding threshold, so the shortest equivalent command is:
@@ -73,7 +74,7 @@ python voxnovel_incremental.py
 
 For XTTS, Method B greedily packs complete sentences from each CSV row into the fewest chunks under the exact loaded XTTS BPE-tokenizer budget. It uses `split_sentences=False` so Coqui's internal character-based sentence splitter does not override the application's boundaries. Padding is applied only to final chunks and only when the padded text remains within the hard token budget. When a row needs multiple chunks, the renderer adds punctuation-aware pauses after trimming excess trailing silence from the previous chunk. Rows remain voice boundaries.
 
-The renderer writes per-row WAV files and `manifest.json` to the output directory. A row is skipped on a later run only when its manifest fingerprint and WAV hash still match. Completed rows are committed to the manifest immediately; rerun the same command to retry failed rows while preserving completed clips.
+The renderer writes per-row WAV files and `manifest.json` to the output directory. Pause durations come from the checked-in `pause_defaults.json`; `--pause-config PATH` optionally deep-merges partial JSON overrides. The effective merged configuration is printed at startup and chunk-pause values are included in each row fingerprint. A row is skipped on a later run only when its manifest fingerprint and WAV hash still match. Completed rows are committed to the manifest immediately; rerun the same command to retry failed rows while preserving completed clips.
 
 ### Targeted tests and reruns
 
@@ -163,7 +164,7 @@ All parameters below are defined by the script's argument parser.
 | `--language CODE` | empty; fallback is `en` | Language used when a row's `language` cell is empty. |
 | `--device auto\|cpu\|cuda\|mps` | `auto` | Compute device. MPS only in native macOS Python. |
 | `--min-pad-words N` | `10` | Pad each final synthesis chunk shorter than this word count, only when padded text fits XTTS's hard token limit. Must be at least 1. |
-| `--max-chunk-tokens N` | `350` | XTTS Method B maximum exact tokenizer tokens per chunk, always capped below the loaded model's hard limit. |
+| `--max-chunk-tokens N` | `350` | XTTS Method B maximum exact tokenizer tokens per chunk, always capped below the loaded model's hard limit. |\n| `--pause-config PATH` | none | Optional JSON file with partial pause-duration overrides; omitted values retain `pause_defaults.json`. |
 | `--no-padding` | off | Disable short-fragment padding and cropping. |
 | `--max-rows N` | `0` | Generate at most the first N rows that need generation; 0 means no limit. |
 | `--only-audio-ids ID,...` | empty | Restrict work to a comma-separated allowlist of `audio_id` values. Unknown IDs are errors. |
@@ -183,7 +184,7 @@ python assemble_voxnovel_incremental.py \
   --title "The City & The City" \
   --author "China Miéville" \
   --epub-file input_book.epub \
-  --silence-ms 750
+  --pause-config pause_overrides.json
 ```
 
 To use an already extracted image instead of an e-book, pass `--cover-image path/to/cover.jpg` (the two cover options are mutually exclusive). When `--epub-file` is supplied, the assembler extracts the embedded cover directly from the EPUB ZIP/package metadata using Python's standard library (no Calibre dependency). `--ebook-file` remains as a deprecated alias for compatibility. If neither option is supplied, or the EPUB has no extractable cover, assembly continues without artwork and prints a warning. An explicitly supplied but missing/empty cover image is an error.
@@ -192,7 +193,7 @@ When a cover is available, FFmpeg embeds it as an attached picture (`attached_pi
 
 The assembler validates each WAV, checks manifest status and SHA-256 hashes, verifies consistent sample rate/channel count, inserts silence between clips, writes chapter metadata, and encodes an AAC M4B using FFmpeg. It requires both `ffmpeg` and `ffprobe` on `PATH`.
 
-The input CSV must include `audio_id`, `chapter`, `chapter_title`, `Text`, and `voice_actor`. If `Start Location` exists, it is used for stable within-chapter ordering.
+The input CSV must include `audio_id`, `chapter`, `chapter_title`, `Text`, and `voice_actor`. The assembler uses the same checked-in `pause_defaults.json` and accepts the same optional `--pause-config PATH`; an explicitly supplied `--silence-ms N` takes precedence over the JSON value for `inter_row_pause_ms`. If `Start Location` exists, it is used for stable within-chapter ordering.
 
 In the current `main` version, the output filename is hard-coded by the script, regardless of `--title`:
 
@@ -209,7 +210,7 @@ This is a book-specific default inherited from the current project. It is not de
 | `--output-dir PATH` | `output_audiobook` | Destination directory for the M4B. |
 | `--title TEXT` | `The City & The City` | Embedded audiobook title metadata. |
 | `--author TEXT` | `China Miéville` | Embedded artist/author metadata. |
-| `--silence-ms N` | `750` | Silence inserted between adjacent clips; negative values are treated as zero. |
+| `--pause-config PATH` | none | Optional JSON file with partial pause-duration overrides shared with incremental generation. |\n| `--silence-ms N` | `750` | Silence inserted between adjacent clips; explicit CLI value takes precedence over JSON. Negative values are treated as zero. |
 | `--allow-missing-manifest` | off | Permit assembly without a manifest; WAV existence/audio-format checks still run, but manifest status/hash verification is skipped. |
 
 For this book, pass the actual title and author explicitly, as in the example. The current defaults are hard-coded project values and should not be relied on for other books.
