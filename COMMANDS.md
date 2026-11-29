@@ -62,7 +62,7 @@ python voxnovel_incremental.py \
   --model tts_models/multilingual/multi-dataset/xtts_v2 \
   --language en \
   --device auto \
-  --min-pad-words 10 \\
+  --min-pad-words 10 \
   --pause-config pause_overrides.json
 ```
 
