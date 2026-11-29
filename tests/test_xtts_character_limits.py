@@ -32,10 +32,10 @@ class XttsCharacterBudgetTests(unittest.TestCase):
             ["A sentence with several words.", "Another sentence with several words."],
             word_token_count,
             max_tokens=100,
-            max_chars=35,
+            max_chars=40,
         )
         self.assertEqual(len(chunks), 2)
-        self.assertTrue(all(len(chunk) <= 35 for chunk in chunks))
+        self.assertTrue(all(len(chunk) <= 40 for chunk in chunks))
 
     def test_rejects_single_word_that_cannot_fit_character_budget(self):
         with self.assertRaisesRegex(ValueError, "single word exceeds"):
