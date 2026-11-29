@@ -84,20 +84,21 @@ def padded_text_if_fits(
     return source_text, False, token_count(source_text)
 
 
-def punctuation_pause_ms(text: str) -> int:
-    """Target total inter-chunk pause from the punctuation at the preceding boundary."""
+def punctuation_pause_ms(text: str, pause_durations: dict[str, int] | None = None) -> int:
+    """Target total inter-chunk pause from configured preceding-boundary punctuation."""
+    pauses = pause_durations or {
+        "ellipsis": 480, "question": 400, "exclamation": 400, "period": 320,
+        "semicolon": 240, "colon": 240, "comma": 180, "fallback": 160,
+    }
     value = str(text or "").rstrip()
-    if value.endswith(("…", "...")):
-        return 480
-    if value.endswith(("?", "!")):
-        return 400
-    if value.endswith("."):
-        return 320
-    if value.endswith((";", ":")):
-        return 240
-    if value.endswith(","):
-        return 180
-    return 160  # emergency split inside an overlong sentence
+    if value.endswith(("…", "...")): return pauses["ellipsis"]
+    if value.endswith("?"): return pauses["question"]
+    if value.endswith("!"): return pauses["exclamation"]
+    if value.endswith("."): return pauses["period"]
+    if value.endswith(";"): return pauses["semicolon"]
+    if value.endswith(":"): return pauses["colon"]
+    if value.endswith(","): return pauses["comma"]
+    return pauses["fallback"]
 
 
 def trim_trailing_silence(waveform: Any, sample_rate: int, keep_ms: int = 80, threshold: float = 0.003):
