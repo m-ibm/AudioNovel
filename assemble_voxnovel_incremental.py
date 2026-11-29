@@ -38,7 +38,7 @@ class Progress:
         if current != self.total and current - self.last_reported < interval:
             return
         line = progress_line(self.stage, current, self.total)
-        print(line, file=sys.stderr, end="\\r" if self.tty and current < self.total else "\\n", flush=True)
+        print(line, file=sys.stderr, end="\r" if self.tty and current < self.total else "\n", flush=True)
         self.last_reported = current
 
 
