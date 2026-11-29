@@ -16,6 +16,8 @@ from __future__ import annotations
 import gc
 import json
 import os
+import contextlib
+import io
 import shutil
 from pathlib import Path
 from typing import Any
@@ -123,6 +125,7 @@ class VoxNovelTTSBackend:
         self.multi_voice_speakers: dict[str, set[str]] = {}
         self.active_custom_voice: str | None = None
         self.custom_tts: Any | None = None
+        self._token_count_cache: dict[tuple[str, str, str], tuple[int, int]] = {}
 
     def get_api_tts(self, model_name: str, device: torch.device | str | None = None) -> Any:
         target = str(device or self.device)
@@ -222,6 +225,39 @@ class VoxNovelTTSBackend:
         self.custom_tts = model
         self.active_custom_voice = voice_actor
         return model
+
+    def count_xtts_tokens(self, text: str, voice_actor: str, language: str) -> tuple[int, int]:
+        """Count exact tokens using the loaded model's VoiceBpeTokenizer.
+
+        This mirrors Xtts.inference(), which strips/lowercases the input before
+        calling tokenizer.encode(). The returned hard limit comes from the
+        loaded model config, not a hard-coded default.
+        """
+        lang = (language or "en").split("-")[0]
+        cache_key = (voice_actor, lang, str(text))
+        cached = self._token_count_cache.get(cache_key)
+        if cached is not None:
+            return cached
+
+        custom_dir = self.voice_dir / voice_actor / "model"
+        if custom_dir.is_dir() and "xtts" in self.selected_model.lower():
+            model = self._load_finetuned_xtts(voice_actor)
+        else:
+            tts = self.get_api_tts(self.selected_model, self.device)
+            model = getattr(getattr(tts, "synthesizer", None), "tts_model", None)
+
+        tokenizer = getattr(model, "tokenizer", None)
+        if tokenizer is None:
+            raise RuntimeError("Could not access the loaded XTTS VoiceBpeTokenizer")
+        # VoiceBpeTokenizer.encode() prints its advisory character-limit warning.
+        # The token count is still obtained from the real encoder; silence only
+        # the repeated probe warning (actual synthesis retains Coqui's warning).
+        with contextlib.redirect_stdout(io.StringIO()):
+            token_ids = tokenizer.encode(str(text).strip().lower(), lang=lang)
+        hard_limit = int(model.args.gpt_max_text_tokens)
+        result = (len(token_ids), hard_limit)
+        self._token_count_cache[cache_key] = result
+        return result
 
     def generate_finetuned_xtts(
         self, text: str, output_file: Path, reference_wav: str,
