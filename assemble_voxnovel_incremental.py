@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import re
 import posixpath
 import shutil
 import subprocess
@@ -14,6 +15,31 @@ import xml.etree.ElementTree as ET
 from urllib.parse import unquote, urlsplit
 from pathlib import Path
 import pandas as pd
+
+
+
+def progress_line(stage: str, current: int, total: int, width: int = 28) -> str:
+    """Return a stable, testable text progress bar."""
+    fraction = min(1.0, max(0.0, current / total)) if total > 0 else 0.0
+    filled = int(width * fraction)
+    return f"{stage}: [{'#' * filled}{'-' * (width - filled)}] {fraction * 100:5.1f}% ({current}/{total})"
+
+
+class Progress:
+    """Write a compact progress bar to stderr, including in redirected logs."""
+    def __init__(self, stage: str, total: int):
+        self.stage, self.total = stage, max(1, total)
+        self.last_reported = -1
+        self.tty = sys.stderr.isatty()
+
+    def update(self, current: int) -> None:
+        current = min(current, self.total)
+        interval = max(1, self.total // 20)
+        if current != self.total and current - self.last_reported < interval:
+            return
+        line = progress_line(self.stage, current, self.total)
+        print(line, file=sys.stderr, end="\r" if self.tty and current < self.total else "\n", flush=True)
+        self.last_reported = current
 
 
 def run(cmd: list[str]) -> str:
@@ -217,8 +243,8 @@ def main() -> int:
     p.add_argument("--book-csv", type=Path, default=Path("Working_files/Book/book.csv"))
     p.add_argument("--clips-dir", type=Path, default=Path("Working_files/generated_audio_clips_incremental"))
     p.add_argument("--output-dir", type=Path, default=Path("output_audiobook"))
-    p.add_argument("--title", default="The City & The City")
-    p.add_argument("--author", default="China Miéville")
+    p.add_argument("--title", default="Audiobook", help="Audiobook title (default: Audiobook)")
+    p.add_argument("--author", default="Unknown Author", help="Audiobook author (default: Unknown Author)")
     cover_group = p.add_mutually_exclusive_group()
     cover_group.add_argument("--cover-image", type=Path, help="Image file to embed as M4B cover art")
     cover_group.add_argument("--epub-file", "--ebook-file", dest="epub_file", type=Path, help="Source EPUB; extract its cover using Python")
@@ -240,7 +266,8 @@ def main() -> int:
     manifest_rows = manifest.get("rows", {})
     clip_paths: list[Path] = []
     clip_metadata: dict[Path, tuple[float, int, int]] = {}
-    for _, row in df.iterrows():
+    validation_progress = Progress("Validating clips", len(df))
+    for row_number, (_, row) in enumerate(df.iterrows(), start=1):
         aid = str(row.audio_id)
         path = a.clips_dir / (aid if aid.lower().endswith(".wav") else f"{aid}.wav")
         if not path.is_file(): raise FileNotFoundError(f"Missing generated clip {aid}: {path}")
@@ -256,8 +283,9 @@ def main() -> int:
             _, expected_sr, expected_ch = clip_metadata[clip_paths[0]]
             if (sr, channels) != (expected_sr, expected_ch): raise RuntimeError(f"Audio format mismatch in {path}")
         clip_paths.append(path)
+        validation_progress.update(row_number)
     if not clip_paths: raise RuntimeError("No clip rows in book.csv")
-    first_duration, sample_rate, channels = clip_metadata[clip_paths[0]]
+    _, sample_rate, channels = clip_metadata[clip_paths[0]]
     if channels not in (1, 2): raise RuntimeError(f"Only mono/stereo supported for silence insertion; first clip has {channels} channels")
     silence_seconds = max(0, a.silence_ms) / 1000.0
     a.output_dir.mkdir(parents=True, exist_ok=True)
@@ -300,10 +328,28 @@ def main() -> int:
         for ch, title, start, end in chapter_entries:
             metadata_lines += ["[CHAPTER]", "TIMEBASE=1/1000", f"START={start}", f"END={end}", f"title={ffmetadata_escape(f'Chapter {ch}: {title}')}" ]
         metadata_path.write_text("\n".join(metadata_lines) + "\n", encoding="utf-8")
-        output = a.output_dir / "The_City_and_The_City.m4b"
+        safe_title = re.sub(r"[^A-Za-z0-9._-]+", "_", a.title).strip("._") or "Audiobook"
+        output = a.output_dir / f"{safe_title}.m4b"
         cover_image = resolve_cover_image(a.cover_image, a.epub_file, tmp)
         cmd = build_ffmpeg_command(concat_path, metadata_path, output, cover_image)
-        subprocess.run(cmd, check=True)
+        cmd[1:1] = ["-progress", "pipe:1", "-nostats"]
+        encoding_progress = Progress("Encoding audiobook", max(1, timeline_ms))
+        process = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=None, text=True, bufsize=1)
+        assert process.stdout is not None
+        for line in process.stdout:
+            key, sep, value = line.strip().partition("=")
+            if not sep:
+                continue
+            if key == "out_time_ms":
+                try:
+                    encoding_progress.update(int(value) // 1000)
+                except ValueError:
+                    pass
+            elif key == "progress" and value == "end":
+                encoding_progress.update(timeline_ms)
+        return_code = process.wait()
+        if return_code:
+            raise subprocess.CalledProcessError(return_code, cmd)
     print(f"Created: {output}")
     print(f"Rows: {len(df)}; chapters: {len(chapter_entries)}; inserted inter-row silence: {a.silence_ms} ms")
     return 0
