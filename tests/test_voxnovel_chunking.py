@@ -79,10 +79,14 @@ class PunctuationPauseTests(unittest.TestCase):
 
     def test_pause_depends_on_preceding_punctuation(self):
         values = ["Done.", "Really?", "Stop!", "Wait…", "More;", "Maybe,", "cut here"]
-        self.assertEqual(
-            [punctuation_pause_ms(value) for value in values],
-            [320, 400, 400, 480, 240, 180, 160],
-        )
+        self.assertEqual([punctuation_pause_ms(value) for value in values], [320, 400, 400, 480, 240, 180, 160])
+
+    def test_each_pause_category_can_be_overridden(self):
+        overrides = {"ellipsis": 10, "question": 20, "exclamation": 30, "period": 40,
+                     "semicolon": 50, "colon": 60, "comma": 70, "fallback": 80}
+        values = ["Wait…", "Really?", "Stop!", "Done.", "More;", "Note:", "Maybe,", "cut here"]
+        self.assertEqual([punctuation_pause_ms(value, overrides) for value in values],
+                         [10, 20, 30, 40, 50, 60, 70, 80])
 
 
 if __name__ == "__main__":

@@ -1,0 +1,13 @@
+{
+  "chunk_pauses_ms": {
+    "ellipsis": 480,
+    "question": 400,
+    "exclamation": 400,
+    "period": 320,
+    "semicolon": 240,
+    "colon": 240,
+    "comma": 180,
+    "fallback": 160
+  },
+  "inter_row_pause_ms": 750
+}

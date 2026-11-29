@@ -15,6 +15,7 @@ import xml.etree.ElementTree as ET
 from urllib.parse import unquote, urlsplit
 from pathlib import Path
 import pandas as pd
+from voxnovel_pause_config import load_pause_config
 
 
 
@@ -248,9 +249,12 @@ def main() -> int:
     cover_group = p.add_mutually_exclusive_group()
     cover_group.add_argument("--cover-image", type=Path, help="Image file to embed as M4B cover art")
     cover_group.add_argument("--epub-file", "--ebook-file", dest="epub_file", type=Path, help="Source EPUB; extract its cover using Python")
-    p.add_argument("--silence-ms", type=int, default=750)
+    p.add_argument("--pause-config", type=Path, default=None, help="Optional JSON file with partial pause-duration overrides")
     p.add_argument("--allow-missing-manifest", action="store_true", help="Check files only; skip manifest state/hash verification")
     a = p.parse_args()
+    pause_config = load_pause_config(a.pause_config)
+    inter_row_pause_ms = pause_config["inter_row_pause_ms"]
+    print("Effective pause configuration: " + json.dumps(pause_config, sort_keys=True), flush=True)
     for exe in ("ffmpeg", "ffprobe"):
         if shutil.which(exe) is None: raise RuntimeError(f"Required executable not found: {exe}")
     a.book_csv = a.book_csv.resolve(); a.clips_dir = a.clips_dir.resolve(); a.output_dir = a.output_dir.resolve()
@@ -287,7 +291,7 @@ def main() -> int:
     if not clip_paths: raise RuntimeError("No clip rows in book.csv")
     _, sample_rate, channels = clip_metadata[clip_paths[0]]
     if channels not in (1, 2): raise RuntimeError(f"Only mono/stereo supported for silence insertion; first clip has {channels} channels")
-    silence_seconds = max(0, a.silence_ms) / 1000.0
+    silence_seconds = inter_row_pause_ms / 1000.0
     a.output_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="voxnovel_assemble_") as tmp_s:
         tmp = Path(tmp_s)
@@ -351,7 +355,7 @@ def main() -> int:
         if return_code:
             raise subprocess.CalledProcessError(return_code, cmd)
     print(f"Created: {output}")
-    print(f"Rows: {len(df)}; chapters: {len(chapter_entries)}; inserted inter-row silence: {a.silence_ms} ms")
+    print(f"Rows: {len(df)}; chapters: {len(chapter_entries)}; inserted inter-row silence: {inter_row_pause_ms} ms")
     return 0
 
 if __name__ == "__main__":
