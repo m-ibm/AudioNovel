@@ -220,6 +220,33 @@ class InterpreterResolutionTests(unittest.TestCase):
             self.assertEqual(selected, Path(os.path.abspath(venv_python)))
             self.assertTrue(selected.is_symlink())
 
+    def test_launching_symlinked_worker_keeps_virtual_environment_active(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env_dir = Path(tmp) / "common"
+            python_path = env_dir / "bin" / "python"
+            python_path.parent.mkdir(parents=True)
+            (env_dir / "pyvenv.cfg").write_text(
+                f"home = {Path(sys.executable).parent}\n"
+                "include-system-site-packages = false\n",
+                encoding="utf-8",
+            )
+            python_path.symlink_to(Path(sys.executable))
+
+            selected = engine.resolve_worker_python(env_dir, "pocket")
+            completed = engine.subprocess.run(
+                [
+                    str(selected),
+                    "-c",
+                    "import json, sys; print(json.dumps({'prefix': sys.prefix, 'base_prefix': sys.base_prefix}))",
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            info = __import__("json").loads(completed.stdout)
+            self.assertEqual(Path(info["prefix"]), env_dir)
+            self.assertNotEqual(info["prefix"], info["base_prefix"])
+
     def test_missing_common_environment_has_actionable_error(self):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"VOXNOVEL_COMMON_TTS_PYTHON": ""}):
             with self.assertRaisesRegex(FileNotFoundError, "VOXNOVEL_COMMON_TTS_PYTHON"):
