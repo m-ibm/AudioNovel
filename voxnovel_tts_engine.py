@@ -208,9 +208,9 @@ def inspect_worker_environment(project_root: Path, engine: str,
         ],
         # MeloTTS declares its distribution name as "melo" (not "melotts").
         "openvoice": [
-            "openvoice", "melo", "torch", "torchaudio", "numpy", "scipy",
+            "myshell-openvoice", "melo", "torch", "torchaudio", "numpy", "scipy",
             "soundfile", "librosa", "transformers", "cached-path", "nltk",
-            "setuptools", "pydub", "g2p-en", "unidic-lite", "unidic", "gradio",
+            "setuptools", "pydub", "g2p-en", "unidic-lite", "unidic", "gradio",\n            "faster-whisper", "wavmark", "whisper-timestamped",
         ],
     }[engine]
     code = (
