@@ -72,6 +72,14 @@ Edit: that colab doesn't work anymore: use my version that provides a fix: [http
 
 Explore and run the interactive version of the Headless VoxNovel project directly on Google Colab! Get started [here](https://colab.research.google.com/drive/15pp2hFBo2fD3legDQfWY5DMt-aI-HKKF?usp=sharing).
 
+## Native incremental audiobook generation
+
+For the resumable, command-line audiobook pipeline, AudioNovel also provides a native macOS path that does not require Docker/Colima. It supports Coqui XTTS v2, Pocket TTS, Kokoro 82M and OpenVoice V2 through one shared renderer, with isolated Python environments for the incompatible model dependencies.
+
+Start with the [VoxNovel commands guide](COMMANDS.md), especially the **Select the TTS engine (native macOS)** section. The guide covers environment installation, engine selection, voice assignment, smoke tests, output manifests and final M4B assembly.
+
+The native multi-engine path consumes a prepared Working_files/Book/book.csv with stable audio_id, Speaker, voice_actor and language columns. Book processing and character/voice assignment remain upstream of audio generation. Each engine writes the same one-WAV-per-row output contract, so the existing incremental M4B assembler is shared.
+
 ## GUI 
 
 <img width="200" alt="gui_1_select_file" src="https://github.com/DrewThomasson/VoxNovel/blob/e39b5e742c57cc3f88aa7549a5ce5517f392103e/readme_files/gui_1_select_file.png">
