@@ -171,16 +171,20 @@ def prepare_reference_assets(project_root: Path, actors: list[str], output_root:
 
 def resolve_worker_python(project_root: Path, engine: str,
                           explicit: str | Path | None = None) -> Path:
+    # Preserve the venv's bin/python path. On macOS, uv commonly creates this
+    # as a symlink to its managed base interpreter. Path.resolve() follows that
+    # symlink and makes Python run outside the venv, so imports then see the
+    # bare managed interpreter instead of the packages installed in the venv.
     if explicit:
-        path = Path(explicit).expanduser().resolve()
+        path = Path(os.path.abspath(Path(explicit).expanduser()))
     elif engine in {"pocket", "kokoro"}:
         env_value = os.environ.get("VOXNOVEL_COMMON_TTS_PYTHON", "")
         default = project_root / "tts_comparison" / ".venvs" / "common" / "bin" / "python"
-        path = Path(env_value).expanduser().resolve() if env_value else default.resolve()
+        path = Path(os.path.abspath(Path(env_value).expanduser())) if env_value else Path(os.path.abspath(default))
     elif engine == "openvoice":
         env_value = os.environ.get("VOXNOVEL_OPENVOICE_TTS_PYTHON", "")
         default = project_root / "tts_comparison" / ".venvs" / "openvoice" / "bin" / "python"
-        path = Path(env_value).expanduser().resolve() if env_value else default.resolve()
+        path = Path(os.path.abspath(Path(env_value).expanduser())) if env_value else Path(os.path.abspath(default))
     else:
         raise ValueError(f"No external worker interpreter for engine {engine!r}")
     if not path.is_file():
