@@ -1,0 +1,123 @@
+"""Unit tests for the multi-engine TTS adapter helpers."""
+from __future__ import annotations
+
+import os
+import sys
+import tempfile
+import unittest
+import wave
+from pathlib import Path
+from unittest.mock import patch
+
+import voxnovel_tts_engine as engine
+
+
+class KokoroAssignmentTests(unittest.TestCase):
+    def test_assignments_use_full_book_word_counts_and_gender(self):
+        rows = [
+            {"voice_actor": "narrator.F", "Text": "one two three four five"},
+            {"voice_actor": "support.F", "Text": "one two"},
+            {"voice_actor": "detective.M", "Text": "one two three"},
+        ]
+        assigned = engine.assign_kokoro_voices(rows, accent="american", main_per_gender=1)
+        self.assertEqual(assigned["narrator.F"]["voice_id"], "af_heart")
+        self.assertEqual(assigned["support.F"]["voice_id"], "af_bella")
+        self.assertEqual(assigned["detective.M"]["voice_id"], "am_fenrir")
+        self.assertEqual(assigned["narrator.F"]["role"], "main")
+        self.assertEqual(assigned["support.F"]["role"], "supporting")
+        self.assertEqual(assigned["narrator.F"]["full_book_word_count"], "5")
+        self.assertEqual(assigned["detective.M"]["gender"], "M")
+
+    def test_best_pool_still_matches_actor_gender(self):
+        assigned = engine.assign_kokoro_voices(
+            [{"voice_actor": "woman.F", "Text": "a b"}, {"voice_actor": "man.M", "Text": "a b"}],
+            accent="best",
+        )
+        self.assertEqual(assigned["woman.F"]["voice_id"][0], "a")
+        self.assertEqual(assigned["man.M"]["voice_id"][0], "b")
+
+    def test_unknown_gender_suffix_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, r"\.M/\.F"):
+            engine.assign_kokoro_voices([{"voice_actor": "unknown", "Text": "hello"}])
+
+    def test_invalid_accent_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "Unsupported Kokoro"):
+            engine.assign_kokoro_voices([], accent="Australian")
+
+
+class ReferenceAssetTests(unittest.TestCase):
+    def _fake_ffmpeg(self, command, check):
+        target = Path(command[-1])
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with wave.open(str(target), "wb") as output:
+            output.setnchannels(1)
+            output.setsampwidth(2)
+            output.setframerate(24000)
+            output.writeframes(b"\x01\x00" * 2400)
+
+    def test_pocket_assets_combine_references_with_pause(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            actor = root / "tortoise" / "voices" / "test.F"
+            actor.mkdir(parents=True)
+            (actor / "1.wav").write_bytes(b"source-one")
+            (actor / "2.mp3").write_bytes(b"source-two")
+            with patch.object(engine, "_ffmpeg_path", return_value="/fake/ffmpeg"), \
+                 patch.object(engine.subprocess, "run", side_effect=self._fake_ffmpeg):
+                assets = engine.prepare_reference_assets(
+                    root, ["test.F"], root / "Working_files" / ".work" / "refs", "pocket"
+                )
+            self.assertEqual(len(assets["test.F"]["reference_files"]), 2)
+            self.assertTrue(Path(assets["test.F"]["pocket_prompt"]).is_file())
+            with wave.open(assets["test.F"]["pocket_prompt"], "rb") as prompt:
+                self.assertEqual(prompt.getnframes(), 2400 + 8400 + 2400)
+            self.assertEqual(len(assets["test.F"]["reference_hashes"]), 2)
+
+    def test_missing_actor_reference_fails_fast(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(FileNotFoundError):
+                engine.actor_reference_files(Path(tmp), "missing.M")
+
+
+class WorkerProtocolTests(unittest.TestCase):
+    def test_persistent_jsonl_worker_init_synthesis_and_shutdown(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            script = root / "voxnovel_tts_worker.py"
+            script.write_text(
+                "import json,sys\n"
+                "for line in sys.stdin:\n"
+                " d=json.loads(line)\n"
+                " if d['op']=='init': print(json.dumps({'ok':True,'event':'ready','versions':{'fake':'1'}}),flush=True)\n"
+                " elif d['op']=='synthesize': print(json.dumps({'ok':True,'sample_rate':24000}),flush=True)\n"
+                " elif d['op']=='shutdown': print(json.dumps({'ok':True,'event':'shutdown'}),flush=True); break\n",
+                encoding="utf-8",
+            )
+            worker = engine.JsonlTTSWorker(root, "pocket", "cpu", {}, python=sys.executable)
+            try:
+                self.assertEqual(worker.info["versions"]["fake"], "1")
+                output = worker.synthesize("hello", "speaker.M", "en", root / "out.wav")
+                self.assertEqual(output["sample_rate"], 24000)
+            finally:
+                worker.close()
+            self.assertIsNone(worker.process)
+
+
+class InterpreterResolutionTests(unittest.TestCase):
+    def test_explicit_worker_python_is_resolved(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            executable = Path(tmp) / "python"
+            executable.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+            self.assertEqual(
+                engine.resolve_worker_python(Path(tmp), "pocket", executable),
+                executable.resolve(),
+            )
+
+    def test_missing_common_environment_has_actionable_error(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"VOXNOVEL_COMMON_TTS_PYTHON": ""}):
+            with self.assertRaisesRegex(FileNotFoundError, "VOXNOVEL_COMMON_TTS_PYTHON"):
+                engine.resolve_worker_python(Path(tmp), "kokoro")
+
+
+if __name__ == "__main__":
+    unittest.main()
