@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import importlib.metadata
+import inspect
 import json
 import sys
 import traceback
@@ -22,6 +23,47 @@ def package_version(distribution: str) -> str:
         return importlib.metadata.version(distribution)
     except importlib.metadata.PackageNotFoundError:
         return "unknown"
+
+
+def pocket_generation_kwargs(generate_audio: Any, options: dict[str, Any]) -> dict[str, Any]:
+    """Build only keyword arguments supported by the installed Pocket TTS API."""
+    try:
+        parameters = inspect.signature(generate_audio).parameters
+    except (TypeError, ValueError) as exc:
+        raise RuntimeError(
+            "Cannot inspect the installed Pocket TTS generate_audio() API; "
+            "refusing to guess which generation options it accepts."
+        ) from exc
+
+    accepts_extra = any(
+        parameter.kind is inspect.Parameter.VAR_KEYWORD
+        for parameter in parameters.values()
+    )
+    supports = lambda name: name in parameters or accepts_extra
+
+    if options.get("teacher_force_previous_chunk", False) and not supports(
+        "teacher_force_previous_chunk"
+    ):
+        raise RuntimeError(
+            "The installed Pocket TTS generate_audio() does not support "
+            "teacher_force_previous_chunk. Pocket TTS 4.0.1 does not expose "
+            "this parameter; leave the option disabled until a compatible "
+            "Pocket TTS release is installed."
+        )
+
+    kwargs: dict[str, Any] = {}
+    for name in ("max_tokens", "frames_after_eos"):
+        value = options.get(name)
+        if value is not None:
+            if not supports(name):
+                raise RuntimeError(
+                    f"The installed Pocket TTS generate_audio() does not support {name}."
+                )
+            kwargs[name] = value
+
+    if options.get("teacher_force_previous_chunk", False):
+        kwargs["teacher_force_previous_chunk"] = True
+    return kwargs
 
 
 class Runtime:
@@ -107,7 +149,7 @@ class Runtime:
             self.source_embedding = torch.load(
                 str(self.base_embedding_path), map_location="cpu", weights_only=False
             )
-            self.versions = {"melo": package_version("melo"), "openvoice": package_version("MyShell-OpenVoice"), "torch": torch.__version__, "torchaudio": package_version("torchaudio"), "numpy": package_version("numpy"), "transformers": package_version("transformers")}
+            self.versions = {"melotts": package_version("melotts"), "openvoice": package_version("MyShell-OpenVoice"), "torch": torch.__version__, "torchaudio": package_version("torchaudio"), "numpy": package_version("numpy"), "transformers": package_version("transformers")}
         else:
             raise ValueError(f"Unsupported TTS engine: {self.engine!r}")
         self.load_seconds = time.perf_counter() - import_started
@@ -159,7 +201,7 @@ class Runtime:
         if self.engine == "pocket":
             import soundfile as sf
             state = self._pocket_state(actor)
-            options = {key: value for key, value in self.pocket_options.items() if value is not None}
+            options = pocket_generation_kwargs(self.model.generate_audio, self.pocket_options)
             audio = self.model.generate_audio(state, text, copy_state=True, **options)
             if hasattr(audio, "detach"):
                 audio = audio.detach().cpu().numpy()
