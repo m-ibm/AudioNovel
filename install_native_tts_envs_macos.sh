@@ -116,7 +116,7 @@ done
 # inference, which allowed incomplete environments to pass installation.
 "$COMMON_ENV/bin/python" - <<'PY'
 import sys
-import numpy, scipy, soundfile, torch, transformers, spacy
+import numpy, scipy, soundfile, torch, transformers, spacy, en_core_web_sm
 from misaki import en
 from pocket_tts import TTSModel
 from kokoro import KPipeline
