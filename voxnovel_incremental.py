@@ -20,6 +20,7 @@ import atexit
 import argparse
 import csv
 import hashlib
+import importlib.metadata
 import json
 import os
 import re
@@ -47,6 +48,7 @@ from voxnovel_tts_engine import (
     assign_kokoro_voices,
     collect_reference_hashes,
     prepare_reference_assets,
+    inspect_worker_environment,
     sha256_file as engine_sha256_file,
 )
 
@@ -659,7 +661,24 @@ def main() -> int:
             if missing_assignments:
                 raise ValueError("Missing gender-safe Kokoro voice assignment(s): " + ", ".join(missing_assignments))
     model_label = args.model if is_xtts_engine else args.tts_engine
-    engine_script_hash = engine_sha256_file(project_root / "voxnovel_tts_worker.py") if not is_xtts_engine else ""
+    if is_xtts_engine:
+        engine_versions = {
+            "TTS": importlib.metadata.version("TTS"),
+            "torch": torch.__version__,
+            "torchaudio": torchaudio.__version__,
+            "numpy": np.__version__,
+        }
+        engine_script_hash = hash_payload({
+            "incremental": engine_sha256_file(Path(__file__).resolve()),
+            "xtts_backend": engine_sha256_file(project_root / "voxnovel_xtts_backend.py"),
+        })
+    else:
+        engine_versions = inspect_worker_environment(project_root, args.tts_engine, args.tts_python)
+        engine_script_hash = hash_payload({
+            "adapter": engine_sha256_file(project_root / "voxnovel_tts_engine.py"),
+            "worker": engine_sha256_file(project_root / "voxnovel_tts_worker.py"),
+            "incremental": engine_sha256_file(Path(__file__).resolve()),
+        })
     aligner: EnglishCTCAligner | None = None
     is_xtts = is_xtts_model
     queue: list[tuple[int, pd.Series, Path, str, str, list[str], list[int], list[bool]]] = []
@@ -722,6 +741,7 @@ def main() -> int:
             "tts_engine": args.tts_engine, "model": model_label, "device": str(device),
             "engine_adapter_version": ENGINE_ADAPTER_VERSION,
             "engine_worker_sha256": engine_script_hash,
+            "engine_runtime_versions": engine_versions,
             "engine_parameters": {
                 "kokoro_accent": args.kokoro_accent if args.tts_engine == "kokoro" else None,
                 "kokoro_main_per_gender": args.kokoro_main_per_gender if args.tts_engine == "kokoro" else None,
@@ -876,6 +896,7 @@ def main() -> int:
                 "silent_placeholder": not bool(fragments),
                 "completed_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
                 "tts_engine": args.tts_engine, "model": model_label, "device": str(device),
+                "engine_runtime_versions": engine_versions,
                 "engine_worker": external_worker.info if external_worker is not None else {},
             }
             manifest_rows[audio_id] = entry
