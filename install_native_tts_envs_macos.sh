@@ -43,7 +43,7 @@ ensure_env 3.11 "$COMMON_ENV"
 uv pip install --python "$COMMON_ENV/bin/python" --upgrade pip
 # Pocket TTS 4.x requires NumPy 2 and PyTorch 2.5+.
 # Kokoro's English G2P path requires Misaki's English extra, not just the base package.
-uv pip install --python "$COMMON_ENV/bin/python" "numpy>=2" "torch>=2.5" "pocket-tts[audio]==4.0.1" "kokoro==0.9.4" "misaki[en]==0.9.4" "soundfile>=0.12"
+uv pip install --python "$COMMON_ENV/bin/python" "numpy>=2" "torch>=2.5" "pocket-tts[audio]==4.0.1" "kokoro==0.9.4" "misaki[en]==0.9.4" "transformers>=4.50,<5" "soundfile>=0.12"
 
 echo "2/3: OpenVoice V2 + MeloTTS (Python 3.10 / NumPy 1.22)"
 ensure_env 3.10 "$OPENVOICE_ENV"
