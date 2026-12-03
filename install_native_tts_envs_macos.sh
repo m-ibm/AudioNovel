@@ -58,7 +58,9 @@ uv pip install --python "$OPENVOICE_ENV/bin/python" "torch==2.5.1" "torchaudio==
 uv pip install --python "$OPENVOICE_ENV/bin/python" "numpy==1.22.0" "scipy==1.10.1" "librosa==0.9.1" "soundfile" "pydub==0.25.1" "txtsplit" "transformers==4.27.4" "cached_path==1.6.2" "botocore==1.34.88" "huggingface_hub==0.21.4" "filelock==3.13.1" "num2words==0.5.12" "unidic_lite==1.0.8" "unidic==1.1.0" "mecab-python3==1.0.9" "pykakasi==2.2.1" "fugashi==1.3.0" "g2p_en==2.1.0" "anyascii==0.3.2" "jamo==0.4.1" "gruut[de,es,fr]==2.2.3" "g2pkk>=0.1.1" "eng_to_ipa==0.0.2" "inflect==7.0.0" "unidecode==1.3.7" "pypinyin==0.50.0" "cn2an==0.5.22" "jieba==0.42.1" "langid==1.1.6" "gradio==3.48.0" "tqdm" "tensorboard==2.16.2" "loguru==0.7.2"
 uv pip install --python "$OPENVOICE_ENV/bin/python" --no-deps -e "$OPENVOICE_DIR"
 uv pip install --python "$OPENVOICE_ENV/bin/python" --no-deps -e "$MELO_DIR"
-# MeloTTS upstream installation downloads the UniDic dictionary used by its multilingual cleaners.\n"$OPENVOICE_ENV/bin/python" -m unidic download\n
+# MeloTTS upstream installation downloads the UniDic dictionary used by its multilingual cleaners.
+"$OPENVOICE_ENV/bin/python" -m unidic download
+
 if [[ ! -f "$OPENVOICE_DIR/checkpoints_v2/converter/config.json" || ! -f "$OPENVOICE_DIR/checkpoints_v2/converter/checkpoint.pth" || ! -f "$OPENVOICE_DIR/checkpoints_v2/base_speakers/ses/en-us.pth" ]]; then
   echo "Downloading pinned OpenVoice V2 checkpoint mirror..."
   temp_zip="$CHECKPOINT_ZIP.partial"
