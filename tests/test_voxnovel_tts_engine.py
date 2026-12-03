@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import voxnovel_tts_engine as engine
+from voxnovel_tts_worker import pocket_generation_kwargs
 
 
 
@@ -111,6 +112,89 @@ class ReferenceAssetTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(FileNotFoundError):
                 engine.actor_reference_files(Path(tmp), "missing.M")
+
+
+class PocketAPICompatibilityTests(unittest.TestCase):
+    def test_pocket_401_default_does_not_pass_unsupported_false_option(self):
+        def pocket_401(model_state, text_to_generate, max_tokens=50,
+                       frames_after_eos=None, copy_state=True):
+            return None
+
+        options = {
+            "max_tokens": None,
+            "teacher_force_previous_chunk": False,
+            "frames_after_eos": None,
+        }
+        self.assertEqual(pocket_generation_kwargs(pocket_401, options), {})
+
+    def test_pocket_401_rejects_teacher_forcing_with_actionable_error(self):
+        def pocket_401(model_state, text_to_generate, max_tokens=50,
+                       frames_after_eos=None, copy_state=True):
+            return None
+
+        with self.assertRaisesRegex(RuntimeError, "Pocket TTS 4.0.1 does not expose"):
+            pocket_generation_kwargs(
+                pocket_401,
+                {"teacher_force_previous_chunk": True},
+            )
+
+    def test_pocket_generation_options_are_passed_when_supported(self):
+        def pocket_with_teacher_forcing(
+            model_state, text_to_generate, max_tokens=None, frames_after_eos=None,
+            copy_state=True, teacher_force_previous_chunk=False,
+        ):
+            return None
+
+        self.assertEqual(
+            pocket_generation_kwargs(
+                pocket_with_teacher_forcing,
+                {
+                    "max_tokens": 120,
+                    "frames_after_eos": 3,
+                    "teacher_force_previous_chunk": True,
+                },
+            ),
+            {
+                "max_tokens": 120,
+                "frames_after_eos": 3,
+                "teacher_force_previous_chunk": True,
+            },
+        )
+
+
+class WorkerDistributionNameTests(unittest.TestCase):
+    def _preflight_and_capture_names(self, engine_name: str) -> set[str]:
+        with tempfile.TemporaryDirectory() as tmp:
+            interpreter = Path(tmp) / "python"
+            interpreter.write_text("#!/bin/sh\\nexit 0\\n", encoding="utf-8")
+            captured: set[str] = set()
+
+            def fake_run(command, check, capture_output, text):
+                code = command[2]
+                names_line = next(line for line in code.splitlines() if line.startswith("names = "))
+                names = set(ast.literal_eval(names_line.split("=", 1)[1].strip()))
+                captured.update(names)
+                metadata = {"python": str(interpreter), **{name: "1.0" for name in names}}
+                if "importlib.metadata" in code:
+                    return engine.subprocess.CompletedProcess(
+                        command, 0, __import__("json").dumps(metadata) + "\\n", ""
+                    )
+                return engine.subprocess.CompletedProcess(command, 0, "", "")
+
+            with patch.object(engine, "resolve_worker_python", return_value=interpreter), \\
+                 patch.object(engine.subprocess, "run", side_effect=fake_run):
+                engine.inspect_worker_environment(Path(tmp), engine_name)
+            return captured
+
+    def test_kokoro_checks_attrs_distribution_not_attr_import_module(self):
+        names = self._preflight_and_capture_names("kokoro")
+        self.assertIn("attrs", names)
+        self.assertNotIn("attr", names)
+
+    def test_openvoice_checks_melotts_distribution_not_import_package_name(self):
+        names = self._preflight_and_capture_names("openvoice")
+        self.assertIn("melotts", names)
+        self.assertNotIn("melo", names)
 
 
 class WorkerEnvironmentPreflightTests(unittest.TestCase):
