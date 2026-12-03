@@ -197,25 +197,75 @@ def inspect_worker_environment(project_root: Path, engine: str,
     """Read installed package and source revisions without loading model weights."""
     interpreter = resolve_worker_python(project_root, engine, explicit_python)
     packages = {
-        "pocket": ["pocket-tts", "torch", "numpy"],
-        "kokoro": ["kokoro", "torch", "numpy"],
-        "openvoice": ["melotts", "torch", "numpy", "librosa", "setuptools"],
+        "pocket": [
+            "pocket-tts", "torch", "numpy", "scipy", "soundfile",
+            "transformers", "misaki", "spacy", "phonemizer-fork",
+            "espeakng-loader", "sentencepiece", "safetensors", "tokenizers",
+        ],
+        "kokoro": [
+            "kokoro", "torch", "numpy", "transformers", "misaki", "spacy",
+            "spacy-curated-transformers", "phonemizer-fork", "espeakng-loader",
+        ],
+        # MeloTTS declares its distribution name as "melo" (not "melotts").
+        "openvoice": [
+            "openvoice", "melo", "torch", "torchaudio", "numpy", "scipy",
+            "soundfile", "librosa", "transformers", "cached-path", "nltk",
+            "setuptools", "pydub", "g2p-en", "unidic-lite",
+        ],
     }[engine]
     code = (
-        "import importlib.metadata as m, json\n"
-        + "names = " + repr(packages) + "\n"
-        + "result = {}\n"
-        + "for name in names:\n"
-        + "    try:\n"
-        + "        result[name] = m.version(name)\n"
-        + "    except m.PackageNotFoundError:\n"
-        + "        result[name] = 'not-installed'\n"
-        + "print(json.dumps(result, sort_keys=True))\n"
+        "import importlib.metadata as m, json, sys\\n"
+        + "names = " + repr(packages) + "\\n"
+        + "result = {'python': sys.executable}\\n"
+        + "for name in names:\\n"
+        + "    try:\\n"
+        + "        result[name] = m.version(name)\\n"
+        + "    except m.PackageNotFoundError:\\n"
+        + "        result[name] = 'not-installed'\\n"
+        + "print(json.dumps(result, sort_keys=True))\\n"
     )
     completed = subprocess.run(
         [str(interpreter), "-c", code], check=True, capture_output=True, text=True,
     )
     versions = json.loads(completed.stdout.strip().splitlines()[-1])
+    missing = [name for name, version in versions.items()
+               if name != "python" and version == "not-installed"]
+    if missing:
+        raise RuntimeError(
+            f"{engine} worker environment is incomplete ({interpreter}); "
+            f"missing distributions: {', '.join(missing)}. "
+            "Run install_native_tts_envs_macos.sh again."
+        )
+
+    # Check the actual imports used at model initialization, not just package
+    # metadata. Several ML packages defer importing torch/NumPy until runtime.
+    import_checks = {
+        "pocket": (
+            "import numpy, scipy, soundfile, torch, transformers, spacy; "
+            "from misaki import en; from pocket_tts import TTSModel"
+        ),
+        "kokoro": (
+            "import numpy, torch, transformers, spacy; "
+            "from misaki import en; from kokoro import KPipeline"
+        ),
+        "openvoice": (
+            "import numpy, scipy, soundfile, librosa, torch, torchaudio, transformers, nltk; "
+            "from melo.api import TTS; "
+            "from openvoice.api import OpenVoiceBaseClass, ToneColorConverter"
+        ),
+    }
+    try:
+        subprocess.run(
+            [str(interpreter), "-c", import_checks[engine]],
+            check=True, capture_output=True, text=True,
+        )
+    except subprocess.CalledProcessError as exc:
+        detail = (exc.stderr or exc.stdout or str(exc)).strip()
+        raise RuntimeError(
+            f"{engine} worker dependencies failed their import check using "
+            f"{interpreter}:\\n{detail}\\n"
+            "Run install_native_tts_envs_macos.sh again."
+        ) from exc
     if engine == "openvoice":
         for name, folder in (
             ("openvoice_source", project_root / "tts_comparison" / "vendor" / "OpenVoice"),
