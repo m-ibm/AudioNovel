@@ -826,7 +826,6 @@ def main() -> int:
             kokoro_speed=args.kokoro_speed,
             melo_speaker=args.openvoice_melo_speaker,
             openvoice_speed=args.openvoice_melo_speed,
-            openvoice_speed=args.openvoice_melo_speed,
             pocket_max_tokens=args.pocket_max_tokens,
             pocket_teacher_force_previous_chunk=args.pocket_teacher_force_previous_chunk,
             pocket_frames_after_eos=args.pocket_frames_after_eos,
