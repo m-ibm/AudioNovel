@@ -510,6 +510,7 @@ def main() -> int:
     parser.add_argument("--kokoro-accent", choices=["american", "british", "best"], default="american")
     parser.add_argument("--kokoro-main-per-gender", type=int, default=2)
     parser.add_argument("--kokoro-speed", type=float, default=1.0)
+    parser.add_argument("--openvoice-melo-speed", type=float, default=1.0)
     parser.add_argument("--openvoice-melo-speaker", default="EN-US",
                         help="MeloTTS source accent, e.g. EN-US or EN-BR")
     parser.add_argument("--pocket-max-tokens", type=int, default=None,
@@ -546,6 +547,8 @@ def main() -> int:
         raise ValueError("--max-chunk-tokens must be at least 1")
     if args.kokoro_main_per_gender < 0 or args.kokoro_speed <= 0:
         raise ValueError("--kokoro-main-per-gender must be >=0 and --kokoro-speed must be >0")
+    if args.openvoice_melo_speed <= 0:
+        raise ValueError("--openvoice-melo-speed must be >0")
     if args.pocket_max_tokens is not None and args.pocket_max_tokens < 1:
         raise ValueError("--pocket-max-tokens must be positive")
     if args.pocket_frames_after_eos is not None and args.pocket_frames_after_eos < 0:
@@ -723,6 +726,7 @@ def main() -> int:
                 "kokoro_accent": args.kokoro_accent if args.tts_engine == "kokoro" else None,
                 "kokoro_main_per_gender": args.kokoro_main_per_gender if args.tts_engine == "kokoro" else None,
                 "kokoro_speed": args.kokoro_speed if args.tts_engine == "kokoro" else None,
+                "openvoice_melo_speed": args.openvoice_melo_speed if args.tts_engine == "openvoice" else None,
                 "kokoro_voice": kokoro_assignments.get(actor, {}).get("voice_id"),
                 "openvoice_melo_speaker": args.openvoice_melo_speaker if args.tts_engine == "openvoice" else None,
                 "pocket_max_tokens": args.pocket_max_tokens if args.tts_engine == "pocket" else None,
@@ -741,8 +745,8 @@ def main() -> int:
             "chunk_char_counts": chunk_char_counts,
             "padding_token_counts": padding_token_counts,
             "padding_char_counts": padding_char_counts,
-            "pause_policy": "punctuation_aware_v1" if is_xtts else None,
-            **({"chunk_pauses_ms": chunk_pauses_ms} if is_xtts and chunk_pauses_ms != DEFAULT_PAUSES["chunk_pauses_ms"] else {}),
+            "pause_policy": "punctuation_aware_v1" if is_xtts else "punctuation_aware_external_v1",
+            **({"chunk_pauses_ms": chunk_pauses_ms} if (not is_xtts or chunk_pauses_ms != DEFAULT_PAUSES["chunk_pauses_ms"]) else {}),
             "reference_files": ref_hashes.get(actor, []),
             "kokoro_assignment": kokoro_assignments.get(actor, {}),
         }
@@ -801,6 +805,7 @@ def main() -> int:
             python=args.tts_python,
             kokoro_speed=args.kokoro_speed,
             melo_speaker=args.openvoice_melo_speaker,
+            openvoice_speed=args.openvoice_melo_speed,
             pocket_max_tokens=args.pocket_max_tokens,
             pocket_teacher_force_previous_chunk=args.pocket_teacher_force_previous_chunk,
             pocket_frames_after_eos=args.pocket_frames_after_eos,
@@ -824,7 +829,7 @@ def main() -> int:
         try:
             for number, fragment in enumerate(fragments, start=1):
                 fragment_path = row_work / f"part_{number:03d}.wav"
-                if not args.no_padding and count_words(fragment) < args.min_pad_words and padding_fits[number - 1]:
+                if is_xtts and not args.no_padding and count_words(fragment) < args.min_pad_words and padding_fits[number - 1]:
                     assert aligner is not None
                     raw_path = row_work / "untrimmed" / f"part_{number:03d}_padded.wav"
                     was_padded = align_and_crop(backend, aligner, fragment, actor, language, raw_path,
