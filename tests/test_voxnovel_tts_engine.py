@@ -171,15 +171,15 @@ class WorkerDistributionNameTests(unittest.TestCase):
 
             def fake_run(command, check, capture_output, text):
                 code = command[2]
+                if "names = " not in code:
+                    return engine.subprocess.CompletedProcess(command, 0, "", "")
                 names_line = next(line for line in code.splitlines() if line.startswith("names = "))
                 names = set(ast.literal_eval(names_line.split("=", 1)[1].strip()))
                 captured.update(names)
                 metadata = {"python": str(interpreter), **{name: "1.0" for name in names}}
-                if "importlib.metadata" in code:
-                    return engine.subprocess.CompletedProcess(
-                        command, 0, __import__("json").dumps(metadata) + "\\n", ""
-                    )
-                return engine.subprocess.CompletedProcess(command, 0, "", "")
+                return engine.subprocess.CompletedProcess(
+                    command, 0, __import__("json").dumps(metadata) + "\\n", ""
+                )
 
             with patch.object(engine, "resolve_worker_python", return_value=interpreter), \\
                  patch.object(engine.subprocess, "run", side_effect=fake_run):
