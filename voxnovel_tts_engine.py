@@ -189,6 +189,42 @@ def resolve_worker_python(project_root: Path, engine: str,
     return path
 
 
+def inspect_worker_environment(project_root: Path, engine: str,
+                              explicit_python: str | Path | None = None) -> dict[str, str]:
+    """Read installed package and source revisions without loading model weights."""
+    interpreter = resolve_worker_python(project_root, engine, explicit_python)
+    packages = {
+        "pocket": ["pocket-tts", "torch", "numpy"],
+        "kokoro": ["kokoro", "torch", "numpy"],
+        "openvoice": ["melotts", "torch", "numpy", "librosa", "setuptools"],
+    }[engine]
+    code = (
+        "import importlib.metadata as m,json; "
+        "names=" + repr(packages) + "; "
+        "out={}; "
+        "forbidden=None; "
+        "exec('for n in names:\\n try: out[n]=m.version(n)\\n except m.PackageNotFoundError: out[n]=\\\"not-installed\\\"'); "
+        "print(json.dumps(out,sort_keys=True))"
+    )
+    completed = subprocess.run(
+        [str(interpreter), "-c", code], check=True, capture_output=True, text=True,
+    )
+    versions = json.loads(completed.stdout.strip().splitlines()[-1])
+    if engine == "openvoice":
+        for name, folder in (
+            ("openvoice_source", project_root / "tts_comparison" / "vendor" / "OpenVoice"),
+            ("melotts_source", project_root / "tts_comparison" / "vendor" / "MeloTTS"),
+        ):
+            if (folder / ".git").exists():
+                try:
+                    versions[name] = subprocess.check_output(
+                        ["git", "-C", str(folder), "rev-parse", "HEAD"], text=True,
+                    ).strip()
+                except (OSError, subprocess.CalledProcessError):
+                    versions[name] = "unavailable"
+    return versions
+
+
 class JsonlTTSWorker:
     """Persistent isolated Python worker using a request/response JSON-lines protocol."""
 
