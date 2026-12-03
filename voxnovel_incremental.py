@@ -28,7 +28,6 @@ import shutil
 import sys
 import time
 import unicodedata
-import wave
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -41,6 +40,7 @@ import torch
 import torchaudio
 from tqdm import tqdm
 
+from voxnovel_audio_io import valid_wav, wav_duration, wav_info
 from voxnovel_fragment_utils import merge_punctuation_fragments, write_silent_wav
 from voxnovel_chunking import greedy_token_chunks, padded_text_if_fits, punctuation_pause_ms, trim_trailing_silence
 from voxnovel_pause_config import DEFAULT_PAUSES, load_pause_config
@@ -319,29 +319,6 @@ def sha256_file(path: Path) -> str:
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
-
-
-def wav_info(path: Path) -> tuple[int, int, int]:
-    """Read basic PCM WAV metadata without relying on deprecated torchaudio.info."""
-    with wave.open(str(path), "rb") as handle:
-        return handle.getnframes(), handle.getframerate(), handle.getnchannels()
-
-
-def valid_wav(path: Path) -> bool:
-    if not path.is_file() or path.stat().st_size <= 44:
-        return False
-    try:
-        frames, sample_rate, channels = wav_info(path)
-        return frames > 0 and sample_rate > 0 and channels in (1, 2)
-    except Exception:
-        return False
-
-
-def wav_duration(path: Path) -> float:
-    frames, sample_rate, _ = wav_info(path)
-    if frames <= 0 or sample_rate <= 0:
-        raise RuntimeError(f"Invalid WAV duration metadata: {path}")
-    return float(frames) / float(sample_rate)
 
 
 def row_fragments(text: str) -> list[str]:
