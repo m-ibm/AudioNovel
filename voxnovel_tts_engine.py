@@ -80,10 +80,11 @@ def assign_kokoro_voices(rows: list[dict[str, Any]], accent: str = "american",
         if not actor:
             continue
         suffix = actor.rsplit(".", 1)[-1].upper()
+        # Match the comparison assignment: ignore non-gender-labelled actors
+        # during cast ranking, then let the caller fail if one of the selected
+        # actors actually needs a Kokoro voice. Never infer gender from names.
         if suffix not in {"M", "F"}:
-            raise ValueError(
-                f"Kokoro requires a gender-labelled voice_actor suffix (.M/.F); got {actor!r}"
-            )
+            continue
         genders[actor] = suffix
         actor_words[actor] = actor_words.get(actor, 0) + len(str(row.get("Text", "") or "").split())
 
@@ -107,6 +108,8 @@ def assign_kokoro_voices(rows: list[dict[str, Any]], accent: str = "american",
                 "rank_within_gender": str(rank),
                 "role": "main" if rank <= main_per_gender else "supporting",
                 "full_book_word_count": str(actor_words[actor]),
+                "ranking_source": "book.csv (all rows)",
+                "assignment_basis": "ranked by full-book spoken-word count; highest official Kokoro data grade first",
                 "voice_reused": "yes" if rank > len(pool) else "no",
             }
     return assignments
