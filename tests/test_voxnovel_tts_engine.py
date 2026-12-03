@@ -1,6 +1,7 @@
 """Unit tests for the multi-engine TTS adapter helpers."""
 from __future__ import annotations
 
+import ast
 import os
 import sys
 import tempfile
@@ -10,6 +11,35 @@ from pathlib import Path
 from unittest.mock import patch
 
 import voxnovel_tts_engine as engine
+
+
+
+class IncrementalImportIsolationTests(unittest.TestCase):
+    def test_xtts_backend_is_imported_only_inside_xtts_selection(self):
+        source_path = Path(__file__).resolve().parents[1] / "voxnovel_incremental.py"
+        tree = ast.parse(source_path.read_text(encoding="utf-8"), filename=str(source_path))
+        top_level_xtts_imports = [
+            node for node in tree.body
+            if isinstance(node, ast.ImportFrom) and node.module == "voxnovel_xtts_backend"
+        ]
+        self.assertEqual(top_level_xtts_imports, [], "XTTS backend must not load during module import")
+
+        main_function = next(
+            node for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name == "main"
+        )
+        guarded_imports = []
+        for node in ast.walk(main_function):
+            if not isinstance(node, ast.If):
+                continue
+            condition = ast.dump(node.test)
+            if "is_xtts_engine" not in condition:
+                continue
+            guarded_imports.extend(
+                child for child in ast.walk(node)
+                if isinstance(child, ast.ImportFrom) and child.module == "voxnovel_xtts_backend"
+            )
+        self.assertEqual(len(guarded_imports), 1, "XTTS backend import must be guarded by XTTS engine selection")
 
 
 class KokoroAssignmentTests(unittest.TestCase):
