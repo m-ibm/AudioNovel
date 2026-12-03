@@ -198,14 +198,19 @@ def inspect_worker_environment(project_root: Path, engine: str,
         "kokoro": ["kokoro", "torch", "numpy"],
         "openvoice": ["melotts", "torch", "numpy", "librosa", "setuptools"],
     }[engine]
-    code = (
-        "import importlib.metadata as m,json; "
-        "names=" + repr(packages) + "; "
-        "out={}; "
-        "forbidden=None; "
-        "exec('for n in names:\\n try: out[n]=m.version(n)\\n except m.PackageNotFoundError: out[n]=\\\"not-installed\\\"'); "
-        "print(json.dumps(out,sort_keys=True))"
-    )
+    code = """
+import importlib.metadata as metadata
+import json
+
+def version(name):
+    try:
+        return metadata.version(name)
+    except metadata.PackageNotFoundError:
+        return "not-installed"
+
+names =  + repr(packages) + 
+print(json.dumps({name: version(name) for name in names}, sort_keys=True))
+"""
     completed = subprocess.run(
         [str(interpreter), "-c", code], check=True, capture_output=True, text=True,
     )
