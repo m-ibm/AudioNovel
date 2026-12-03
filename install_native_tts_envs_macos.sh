@@ -48,7 +48,7 @@ ensure_env 3.10 "$OPENVOICE_ENV"
 if [[ ! -d "$OPENVOICE_DIR/.git" ]]; then git clone --depth 1 https://github.com/myshell-ai/OpenVoice.git "$OPENVOICE_DIR"; fi
 if [[ ! -d "$MELO_DIR/.git" ]]; then git clone --depth 1 https://github.com/myshell-ai/MeloTTS.git "$MELO_DIR"; fi
 uv pip install --python "$OPENVOICE_ENV/bin/python" --upgrade pip wheel
-# librosa 0.9.1 imports pkg_resources; setuptools 82 removed it.
+# librosa 0.9.1 imports pkg_resources; setuptools 81 removed it.
 uv pip install --python "$OPENVOICE_ENV/bin/python" "setuptools==80.9.0"
 uv pip install --python "$OPENVOICE_ENV/bin/python" "torch==2.5.1" "torchaudio==2.5.1"
 uv pip install --python "$OPENVOICE_ENV/bin/python" "numpy==1.22.0" "scipy==1.10.1" "librosa==0.9.1" "soundfile" "pydub==0.25.1" "txtsplit" "transformers==4.27.4" "cached_path==1.6.2" "botocore==1.34.88" "huggingface_hub==0.21.4" "filelock==3.13.1" "num2words==0.5.12" "unidic_lite==1.0.8" "mecab-python3==1.0.9" "pykakasi==2.2.1" "fugashi==1.3.0" "g2p_en==2.1.0" "anyascii==0.3.2" "jamo==0.4.1" "gruut[de,es,fr]==2.2.3" "g2pkk>=0.1.1" "eng_to_ipa==0.0.2" "inflect==7.0.0" "unidecode==1.3.7" "pypinyin==0.50.0" "cn2an==0.5.22" "jieba==0.42.1" "langid==1.1.6" "tqdm" "tensorboard==2.16.2" "loguru==0.7.2"
@@ -90,8 +90,9 @@ fi
 
 echo "3/3: Native XTTS + shared orchestrator (Python 3.10 / NumPy 1.22)"
 ensure_env 3.10 "$XTTS_ENV"
-uv pip install --python "$XTTS_ENV/bin/python" --upgrade pip setuptools wheel
+uv pip install --python "$XTTS_ENV/bin/python" --upgrade pip wheel "setuptools==80.9.0"
 # Coqui TTS 0.22.0 pins numpy==1.22.0 for Python <3.11.
+# librosa imports pkg_resources, so keep Setuptools below 81 in this legacy stack.
 # Keep this environment isolated from Pocket/Kokoro, which use NumPy 2.
 # Torch and torchaudio must match.
 uv pip install --python "$XTTS_ENV/bin/python" "numpy==1.22.0" "torch==2.1.0" "torchaudio==2.1.0" "TTS==0.22.0" "pandas==1.5.3" "tqdm>=4.66" "nltk==3.8.1" "soundfile>=0.12"
