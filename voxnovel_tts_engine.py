@@ -212,11 +212,11 @@ def inspect_worker_environment(project_root: Path, engine: str,
             "kokoro", "torch", "numpy", "transformers", "misaki", "spacy",
             "spacy-curated-transformers", "phonemizer-fork", "espeakng-loader",
             "huggingface-hub", "loguru", "pip", "num2words", "attr",
-            "addict", "regex",
+            "addict", "attrs", "regex",
         ],
         # MeloTTS declares its distribution name as "melo" (not "melotts").
         "openvoice": [
-            "myshell-openvoice", "melo", "torch", "torchaudio", "numpy", "scipy",
+            "myshell-openvoice", "melotts", "torch", "torchaudio", "numpy", "scipy",
             "soundfile", "librosa", "transformers", "cached-path", "nltk",
             "setuptools", "pydub", "g2p-en", "unidic-lite", "unidic", "gradio",
             "txtsplit",
