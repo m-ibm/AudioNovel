@@ -806,6 +806,7 @@ def main() -> int:
             kokoro_speed=args.kokoro_speed,
             melo_speaker=args.openvoice_melo_speaker,
             openvoice_speed=args.openvoice_melo_speed,
+            openvoice_speed=args.openvoice_melo_speed,
             pocket_max_tokens=args.pocket_max_tokens,
             pocket_teacher_force_previous_chunk=args.pocket_teacher_force_previous_chunk,
             pocket_frames_after_eos=args.pocket_frames_after_eos,
@@ -875,6 +876,7 @@ def main() -> int:
                 "silent_placeholder": not bool(fragments),
                 "completed_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
                 "tts_engine": args.tts_engine, "model": model_label, "device": str(device),
+                "engine_worker": external_worker.info if external_worker is not None else {},
             }
             manifest_rows[audio_id] = entry
             atomic_write_json(manifest_path, manifest)
