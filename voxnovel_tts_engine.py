@@ -214,15 +214,15 @@ def inspect_worker_environment(project_root: Path, engine: str,
         ],
     }[engine]
     code = (
-        "import importlib.metadata as m, json, sys\\n"
-        + "names = " + repr(packages) + "\\n"
-        + "result = {'python': sys.executable}\\n"
-        + "for name in names:\\n"
-        + "    try:\\n"
-        + "        result[name] = m.version(name)\\n"
-        + "    except m.PackageNotFoundError:\\n"
-        + "        result[name] = 'not-installed'\\n"
-        + "print(json.dumps(result, sort_keys=True))\\n"
+        "import importlib.metadata as m, json, sys\n"
+        + "names = " + repr(packages) + "\n"
+        + "result = {'python': sys.executable}\n"
+        + "for name in names:\n"
+        + "    try:\n"
+        + "        result[name] = m.version(name)\n"
+        + "    except m.PackageNotFoundError:\n"
+        + "        result[name] = 'not-installed'\n"
+        + "print(json.dumps(result, sort_keys=True))\n"
     )
     completed = subprocess.run(
         [str(interpreter), "-c", code], check=True, capture_output=True, text=True,
@@ -263,7 +263,7 @@ def inspect_worker_environment(project_root: Path, engine: str,
         detail = (exc.stderr or exc.stdout or str(exc)).strip()
         raise RuntimeError(
             f"{engine} worker dependencies failed their import check using "
-            f"{interpreter}:\\n{detail}\\n"
+            f"{interpreter}:\n{detail}\n"
             "Run install_native_tts_envs_macos.sh again."
         ) from exc
     if engine == "openvoice":
