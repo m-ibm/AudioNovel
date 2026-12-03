@@ -8,6 +8,7 @@ on:
       - "voxnovel_tts_worker.py"
       - "tests/test_voxnovel_tts_engine.py"
       - "install_native_xtts_env_macos.sh"
+      - "install_native_tts_envs_macos.sh"
       - ".github/workflows/tts-engine-checks.yml"
   pull_request:
     paths:
@@ -16,6 +17,7 @@ on:
       - "voxnovel_tts_worker.py"
       - "tests/test_voxnovel_tts_engine.py"
       - "install_native_xtts_env_macos.sh"
+      - "install_native_tts_envs_macos.sh"
       - ".github/workflows/tts-engine-checks.yml"
 
 jobs:
@@ -31,6 +33,8 @@ jobs:
           python -m py_compile voxnovel_incremental.py voxnovel_tts_engine.py voxnovel_tts_worker.py
           python -m py_compile tests/test_voxnovel_tts_engine.py
       - name: Check installer syntax
-        run: bash -n install_native_xtts_env_macos.sh
+        run: |
+          bash -n install_native_xtts_env_macos.sh
+          bash -n install_native_tts_envs_macos.sh
       - name: Run adapter tests
         run: python -m unittest discover -s tests -p "test_voxnovel_tts_engine.py" -v
