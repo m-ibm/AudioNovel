@@ -210,7 +210,8 @@ def inspect_worker_environment(project_root: Path, engine: str,
         "openvoice": [
             "myshell-openvoice", "melo", "torch", "torchaudio", "numpy", "scipy",
             "soundfile", "librosa", "transformers", "cached-path", "nltk",
-            "setuptools", "pydub", "g2p-en", "unidic-lite", "unidic", "gradio",\n            "faster-whisper", "wavmark", "whisper-timestamped",
+            "setuptools", "pydub", "g2p-en", "unidic-lite", "unidic", "gradio",
+            "faster-whisper", "wavmark", "whisper-timestamped",
         ],
     }[engine]
     code = (
