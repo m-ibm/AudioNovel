@@ -197,6 +197,7 @@ class JsonlTTSWorker:
                  kokoro_assignments: dict[str, dict[str, str]] | None = None,
                  python: str | Path | None = None,
                  kokoro_speed: float = 1.0,
+                 openvoice_speed: float = 1.0,
                  melo_speaker: str = "EN-US",
                  pocket_max_tokens: int | None = None,
                  pocket_teacher_force_previous_chunk: bool = False,
@@ -213,7 +214,7 @@ class JsonlTTSWorker:
             "--project-root", str(project_root),
             "--device", worker_device,
             "--openvoice-dir", str(project_root / "tts_comparison" / "vendor" / "OpenVoice"),
-            "--speed", str(kokoro_speed),
+            "--speed", str(kokoro_speed if engine == "kokoro" else openvoice_speed),
             "--melo-speaker", melo_speaker,
         ]
         environment = os.environ.copy()
