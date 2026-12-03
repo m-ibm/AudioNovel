@@ -88,11 +88,13 @@ if [[ ! -f "$OPENVOICE_DIR/checkpoints_v2/converter/config.json" || ! -f "$OPENV
   rm -rf "$stage"
 fi
 
-echo "3/3: Native XTTS + shared orchestrator (Python 3.10 / NumPy 1.26)"
+echo "3/3: Native XTTS + shared orchestrator (Python 3.10 / NumPy 1.22)"
 ensure_env 3.10 "$XTTS_ENV"
 uv pip install --python "$XTTS_ENV/bin/python" --upgrade pip setuptools wheel
-# Coqui TTS 0.22.0 supports Python <3.11; torch and torchaudio must match.
-uv pip install --python "$XTTS_ENV/bin/python" "numpy==1.26.4" "torch==2.1.0" "torchaudio==2.1.0" "TTS==0.22.0" "pandas==1.5.3" "tqdm>=4.66" "nltk==3.8.1" "soundfile>=0.12"
+# Coqui TTS 0.22.0 pins numpy==1.22.0 for Python <3.11.
+# Keep this environment isolated from Pocket/Kokoro, which use NumPy 2.
+# Torch and torchaudio must match.
+uv pip install --python "$XTTS_ENV/bin/python" "numpy==1.22.0" "torch==2.1.0" "torchaudio==2.1.0" "TTS==0.22.0" "pandas==1.5.3" "tqdm>=4.66" "nltk==3.8.1" "soundfile>=0.12"
 
 echo "Checking installed imports..."
 "$COMMON_ENV/bin/python" -c 'import torch; from pocket_tts import TTSModel; from kokoro import KPipeline; print("Pocket/Kokoro OK", torch.__version__)'
