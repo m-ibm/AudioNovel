@@ -2,7 +2,7 @@
 
 The stdlib :mod:`wave` reader on Python 3.10/3.11 only accepts PCM WAV.
 Audio written by torchaudio from float32 tensors may be IEEE-float WAV, and
-WAVE_FORMAT_EXTENSIBLE is also common. SoundFile/lib­sndfile understands these
+WAVE_FORMAT_EXTENSIBLE is also common. SoundFile/libsndfile understands these
 valid WAV variants without decoding the full clip.
 """
 from __future__ import annotations
