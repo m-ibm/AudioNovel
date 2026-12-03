@@ -16,6 +16,7 @@ never clears the clip/output directories.
 """
 from __future__ import annotations
 
+import atexit
 import argparse
 import csv
 import hashlib
@@ -40,6 +41,14 @@ from tqdm import tqdm
 from voxnovel_fragment_utils import merge_punctuation_fragments, write_silent_wav
 from voxnovel_chunking import greedy_token_chunks, padded_text_if_fits, punctuation_pause_ms, trim_trailing_silence
 from voxnovel_pause_config import DEFAULT_PAUSES, load_pause_config
+from voxnovel_tts_engine import (
+    ENGINE_ADAPTER_VERSION,
+    JsonlTTSWorker,
+    assign_kokoro_voices,
+    collect_reference_hashes,
+    prepare_reference_assets,
+    sha256_file as engine_sha256_file,
+)
 
 from voxnovel_xtts_backend import (
     VoxNovelTTSBackend,
@@ -492,7 +501,23 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--book-csv", type=Path, default=Path("Working_files/Book/book.csv"))
     parser.add_argument("--output-dir", type=Path, default=Path("Working_files/generated_audio_clips_incremental"))
-    parser.add_argument("--model", default=os.environ.get("VOXNOVEL_TTS_MODEL", "tts_models/multilingual/multi-dataset/xtts_v2"))
+    parser.add_argument("--model", default=os.environ.get("VOXNOVEL_TTS_MODEL", "tts_models/multilingual/multi-dataset/xtts_v2"),
+                        help="Coqui model identifier when --tts-engine xtts is selected")
+    parser.add_argument("--tts-engine", choices=["xtts", "pocket", "kokoro", "openvoice"], default="xtts",
+                        help="TTS engine; XTTS remains the default for backwards compatibility")
+    parser.add_argument("--tts-python", type=Path, default=None,
+                        help="Optional worker interpreter override for Pocket/Kokoro/OpenVoice")
+    parser.add_argument("--kokoro-accent", choices=["american", "british", "best"], default="american")
+    parser.add_argument("--kokoro-main-per-gender", type=int, default=2)
+    parser.add_argument("--kokoro-speed", type=float, default=1.0)
+    parser.add_argument("--openvoice-melo-speaker", default="EN-US",
+                        help="MeloTTS source accent, e.g. EN-US or EN-BR")
+    parser.add_argument("--pocket-max-tokens", type=int, default=None,
+                        help="Pocket internal chunk size; None uses the pinned model default")
+    parser.add_argument("--pocket-teacher-force-previous-chunk", action="store_true",
+                        help="Ask Pocket to continue each long-text chunk from the preceding chunk")
+    parser.add_argument("--pocket-frames-after-eos", type=int, default=None,
+                        help="Optional Pocket frames to render after EOS; default uses model setting")
     parser.add_argument("--language", default="", help="Fallback language if book.csv language is empty (default: en)")
     parser.add_argument("--device", choices=["auto", "cpu", "cuda", "mps"], default="auto",
                         help="Use MPS only from native macOS Python; Docker/Colima does not expose Apple MPS.")
@@ -519,8 +544,15 @@ def main() -> int:
         raise ValueError("--min-pad-words must be at least 1")
     if args.max_chunk_tokens < 1:
         raise ValueError("--max-chunk-tokens must be at least 1")
+    if args.kokoro_main_per_gender < 0 or args.kokoro_speed <= 0:
+        raise ValueError("--kokoro-main-per-gender must be >=0 and --kokoro-speed must be >0")
+    if args.pocket_max_tokens is not None and args.pocket_max_tokens < 1:
+        raise ValueError("--pocket-max-tokens must be positive")
+    if args.pocket_frames_after_eos is not None and args.pocket_frames_after_eos < 0:
+        raise ValueError("--pocket-frames-after-eos must be non-negative")
 
     df = pd.read_csv(args.book_csv, keep_default_na=False)
+    full_book_rows = df.to_dict(orient="records")
     required = {"Text", "Speaker", "audio_id", "voice_actor", "language"}
     missing = sorted(required - set(df.columns))
     if missing:
@@ -536,10 +568,21 @@ def main() -> int:
         if missing_ids:
             raise ValueError("Unknown --only-audio-ids: " + ", ".join(missing_ids))
         df = df[df.audio_id.astype(str).isin(wanted)].copy()
-    if not args.no_padding and args.model.lower().find("xtts") < 0:
+    is_xtts_engine = args.tts_engine == "xtts"
+    is_xtts_model = is_xtts_engine and "xtts" in args.model.lower()
+    if is_xtts_engine and not args.no_padding and not is_xtts_model:
         raise ValueError("Short-clip padding/cropping is implemented only for XTTS models")
+    if args.tts_engine in {"pocket", "openvoice"} and args.device in {"mps", "cuda"}:
+        raise ValueError(f"{args.tts_engine} currently runs on CPU; select --device auto or cpu")
+    if args.tts_engine == "kokoro" and args.device == "cuda":
+        raise ValueError("The configured Kokoro environment supports CPU/MPS, not CUDA")
 
-    if args.device == "auto":
+    if args.device == "auto" and args.tts_engine == "kokoro":
+        mps_backend = getattr(getattr(torch, "backends", None), "mps", None)
+        device = torch.device("mps" if mps_backend is not None and mps_backend.is_available() else "cpu")
+    elif args.device == "auto" and args.tts_engine in {"pocket", "openvoice"}:
+        device = torch.device("cpu")
+    elif args.device == "auto":
         device = choose_device()
     elif args.device == "cpu":
         device = torch.device("cpu")
@@ -547,7 +590,7 @@ def main() -> int:
         if not torch.cuda.is_available():
             raise RuntimeError("--device cuda requested, but torch.cuda.is_available() is false")
         device = torch.device("cuda")
-    else:
+    elif args.device == "mps":
         mps_backend = getattr(getattr(torch, "backends", None), "mps", None)
         if mps_backend is None or not mps_backend.is_available():
             raise RuntimeError("--device mps requested, but torch.backends.mps.is_available() is false")
@@ -565,6 +608,8 @@ def main() -> int:
     errors_path = args.output_dir / "generation_errors.csv"
 
     if args.preload_aligner_only:
+        if not is_xtts_model:
+            raise ValueError("--preload-aligner-only is only available for XTTS models")
         if args.no_padding:
             raise ValueError("--preload-aligner-only cannot be combined with --no-padding")
         print(f"Loading CTC aligner on {device}; first load may download its checkpoint.", flush=True)
@@ -577,28 +622,43 @@ def main() -> int:
     actors = [a for a in actors if a]
     if not actors:
         raise ValueError("No voice_actor values in book.csv")
-    probe = VoxNovelTTSBackend(args.model, device, project_root)
     ref_hashes: dict[str, list[dict[str, str]]] = {}
-    missing_voices: list[str] = []
-    for actor in actors:
-        try:
-            refs = probe.reference_files(actor)
-            if not refs:
+    kokoro_assignments: dict[str, dict[str, str]] = {}
+    if is_xtts_engine:
+        probe = VoxNovelTTSBackend(args.model, device, project_root)
+        missing_voices: list[str] = []
+        for actor in actors:
+            try:
+                refs = probe.reference_files(actor)
+                if not refs:
+                    missing_voices.append(actor)
+                    continue
+                ref_hashes[actor] = [{"path": Path(r).name, "sha256": sha256_file(Path(r))} for r in refs]
+            except Exception:
                 missing_voices.append(actor)
-                continue
-            ref_hashes[actor] = [{"path": Path(r).name, "sha256": sha256_file(Path(r))} for r in refs]
-        except Exception:
-            missing_voices.append(actor)
-    if missing_voices:
-        raise FileNotFoundError(
-            "Missing voice sample(s) for: " + ", ".join(missing_voices) +
-            ". Each voice_actor must have at least one .wav/.mp3 under tortoise/voices/<voice_actor>/."
-        )
-    del probe
-
+        if missing_voices:
+            raise FileNotFoundError(
+                "Missing voice sample(s) for: " + ", ".join(missing_voices) +
+                ". Each voice_actor must have at least one .wav/.mp3 under tortoise/voices/<voice_actor>/."
+            )
+        del probe
+        backend = VoxNovelTTSBackend(args.model, device, project_root)
+    else:
+        backend = None
+        if args.tts_engine in {"pocket", "openvoice"}:
+            ref_hashes = collect_reference_hashes(project_root, actors)
+        if args.tts_engine == "kokoro":
+            kokoro_assignments = assign_kokoro_voices(
+                full_book_rows, accent=args.kokoro_accent,
+                main_per_gender=args.kokoro_main_per_gender,
+            )
+            missing_assignments = sorted(set(actors) - set(kokoro_assignments))
+            if missing_assignments:
+                raise ValueError("Missing gender-safe Kokoro voice assignment(s): " + ", ".join(missing_assignments))
+    model_label = args.model if is_xtts_engine else args.tts_engine
+    engine_script_hash = engine_sha256_file(project_root / "voxnovel_tts_worker.py") if not is_xtts_engine else ""
     aligner: EnglishCTCAligner | None = None
-    backend = VoxNovelTTSBackend(args.model, device, project_root)
-    is_xtts = "xtts" in args.model.lower()
+    is_xtts = is_xtts_model
     queue: list[tuple[int, pd.Series, Path, str, str, list[str], list[int], list[bool]]] = []
     valid_skipped = 0
     stale_clips = 0
@@ -656,10 +716,24 @@ def main() -> int:
             char_limit = 0
         payload = {
             "audio_id": audio_id, "text": text, "voice_actor": actor, "language": language,
-            "model": args.model, "device": str(device), "padding_enabled": not args.no_padding,
-            "min_pad_words": args.min_pad_words, "padding_text": PADDING_TEXT if not args.no_padding else "",
-            "crop_tail_seconds": CROP_TAIL_SECONDS if not args.no_padding else None,
-            "chunking_strategy": "method_b_xtts" if is_xtts else "legacy_sentence_fragments",
+            "tts_engine": args.tts_engine, "model": model_label, "device": str(device),
+            "engine_adapter_version": ENGINE_ADAPTER_VERSION,
+            "engine_worker_sha256": engine_script_hash,
+            "engine_parameters": {
+                "kokoro_accent": args.kokoro_accent if args.tts_engine == "kokoro" else None,
+                "kokoro_main_per_gender": args.kokoro_main_per_gender if args.tts_engine == "kokoro" else None,
+                "kokoro_speed": args.kokoro_speed if args.tts_engine == "kokoro" else None,
+                "kokoro_voice": kokoro_assignments.get(actor, {}).get("voice_id"),
+                "openvoice_melo_speaker": args.openvoice_melo_speaker if args.tts_engine == "openvoice" else None,
+                "pocket_max_tokens": args.pocket_max_tokens if args.tts_engine == "pocket" else None,
+                "pocket_teacher_force_previous_chunk": args.pocket_teacher_force_previous_chunk if args.tts_engine == "pocket" else None,
+                "pocket_frames_after_eos": args.pocket_frames_after_eos if args.tts_engine == "pocket" else None,
+            },
+            "padding_enabled": is_xtts and not args.no_padding,
+            "min_pad_words": args.min_pad_words if is_xtts else None,
+            "padding_text": PADDING_TEXT if is_xtts and not args.no_padding else "",
+            "crop_tail_seconds": CROP_TAIL_SECONDS if is_xtts and not args.no_padding else None,
+            "chunking_strategy": "method_b_xtts" if is_xtts else "sentence_fragments_with_engine_internal_chunking",
             "max_chunk_tokens": effective_cap if is_xtts else None,
             "hard_token_limit": hard_limit if is_xtts else None,
             "max_chunk_chars": char_limit if is_xtts else None,
@@ -669,7 +743,8 @@ def main() -> int:
             "padding_char_counts": padding_char_counts,
             "pause_policy": "punctuation_aware_v1" if is_xtts else None,
             **({"chunk_pauses_ms": chunk_pauses_ms} if is_xtts and chunk_pauses_ms != DEFAULT_PAUSES["chunk_pauses_ms"] else {}),
-            "reference_files": ref_hashes[actor],
+            "reference_files": ref_hashes.get(actor, []),
+            "kokoro_assignment": kokoro_assignments.get(actor, {}),
         }
         fingerprint = hash_payload(payload)
         old = manifest_rows.get(audio_id, {})
@@ -689,7 +764,8 @@ def main() -> int:
     print(f"Valid manifest-matched WAVs skipped: {valid_skipped}")
     print(f"Existing untracked/stale WAVs moved aside: {stale_clips}")
     print(f"Rows queued for generation: {len(queue)}")
-    print(f"TTS model: {args.model}; device: {device}; padding: {'off' if args.no_padding else f'<{args.min_pad_words} words'}")
+    print(f"TTS engine: {args.tts_engine}; model: {model_label}; device: {device}; "
+          f"padding: {'off' if (args.no_padding or not is_xtts) else f'<{args.min_pad_words} words'}")
     if is_xtts:
         print(f"XTTS Method B: greedy sentence grouping; cap {args.max_chunk_tokens} tokens / {char_limit} characters; split_sentences=False")
     if args.max_rows > 0:
@@ -700,7 +776,7 @@ def main() -> int:
         return 0
 
     # Load CTC alignment only if at least one queued fragment actually needs padding.
-    needs_aligner = not args.no_padding and any(
+    needs_aligner = is_xtts and not args.no_padding and any(
         count_words(fragment) < args.min_pad_words and padding_fits[position]
         for _, _, _, _, _, fragments, _, padding_fits in queue
         for position, fragment in enumerate(fragments)
@@ -708,7 +784,29 @@ def main() -> int:
     if needs_aligner:
         print("Loading English wav2vec2 CTC aligner for padded fragments...", flush=True)
         aligner = EnglishCTCAligner(device)
-    backend.prepare_special_voice_lists(set(actors))
+    if backend is not None:
+        backend.prepare_special_voice_lists(set(actors))
+
+    external_worker: JsonlTTSWorker | None = None
+    if queue and not is_xtts_engine:
+        queued_actors = sorted({str(item[1].voice_actor).strip() for item in queue})
+        voice_assets = prepare_reference_assets(
+            project_root, queued_actors,
+            work_root / "tts_engine_references" / args.tts_engine,
+            args.tts_engine,
+        )
+        external_worker = JsonlTTSWorker(
+            project_root, args.tts_engine, str(device), voice_assets,
+            kokoro_assignments=kokoro_assignments,
+            python=args.tts_python,
+            kokoro_speed=args.kokoro_speed,
+            melo_speaker=args.openvoice_melo_speaker,
+            pocket_max_tokens=args.pocket_max_tokens,
+            pocket_teacher_force_previous_chunk=args.pocket_teacher_force_previous_chunk,
+            pocket_frames_after_eos=args.pocket_frames_after_eos,
+        )
+        atexit.register(external_worker.close, True)
+        print(f"External worker ready: {external_worker.info}", flush=True)
 
     errors = 0
     started = time.time()
@@ -736,18 +834,23 @@ def main() -> int:
                     else:
                         unpadded_fallback_count += 1
                 else:
-                    backend.generate_fragment(
-                        fragment, fragment_path, actor, language,
-                        split_sentences=False if is_xtts else True,
-                    )
+                    if is_xtts_engine:
+                        assert backend is not None
+                        backend.generate_fragment(
+                            fragment, fragment_path, actor, language,
+                            split_sentences=False if is_xtts else True,
+                        )
+                    else:
+                        assert external_worker is not None
+                        external_worker.synthesize(
+                            fragment, actor, language, fragment_path,
+                            kokoro_voice=kokoro_assignments.get(actor, {}).get("voice_id"),
+                        )
                     if not valid_wav(fragment_path):
                         raise RuntimeError(f"TTS returned an invalid fragment: {fragment_path}")
                 fragment_paths.append(fragment_path)
             if fragment_paths:
-                if is_xtts:
-                    combine_chunk_wavs(fragment_paths, fragments, output_path, chunk_pauses_ms)
-                else:
-                    combine_wavs(fragment_paths, output_path)
+                combine_chunk_wavs(fragment_paths, fragments, output_path, chunk_pauses_ms)
             else:
                 # Preserve the one-WAV-per-row contract without asking XTTS to
                 # pronounce formatting markers or an empty transcript.
@@ -761,12 +864,12 @@ def main() -> int:
                 "voice_actor": actor, "language": language, "text": clean_text(row.Text),
                 "fragments": len(fragments), "chunk_token_counts": chunk_token_counts,
                 "chunk_char_counts": chunk_char_counts,
-                "chunking_strategy": "method_b_xtts" if is_xtts else "legacy_sentence_fragments",
+                "chunking_strategy": "method_b_xtts" if is_xtts else "sentence_fragments_with_engine_internal_chunking",
                 "padded_fragments": padded_count,
                 "unpadded_fallback_fragments": unpadded_fallback_count,
                 "silent_placeholder": not bool(fragments),
                 "completed_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
-                "model": args.model, "device": str(device),
+                "tts_engine": args.tts_engine, "model": model_label, "device": str(device),
             }
             manifest_rows[audio_id] = entry
             atomic_write_json(manifest_path, manifest)
@@ -777,7 +880,7 @@ def main() -> int:
                 "status": "failed", "fingerprint": fingerprint, "voice_actor": actor,
                 "language": language, "text": clean_text(row.Text), "error": str(exc),
                 "failed_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "work_directory": str(row_work),
-                "model": args.model, "device": str(device),
+                "tts_engine": args.tts_engine, "model": model_label, "device": str(device),
             }
             atomic_write_json(manifest_path, manifest)
             write_csv_record(errors_path, ["audio_id", "csv_row", "voice_actor", "error", "work_directory"],
@@ -785,6 +888,10 @@ def main() -> int:
                               "error": repr(exc), "work_directory": str(row_work)})
             print(f"\nFAILED {audio_id} ({actor}): {exc}", file=sys.stderr, flush=True)
             # Continue to later rows. Rerunning the command retries every failed row.
+
+    if external_worker is not None:
+        external_worker.close()
+        external_worker = None
 
     elapsed = time.time() - started
     generated_now = sum(1 for item in manifest_rows.values() if item.get("status") == "generated")
