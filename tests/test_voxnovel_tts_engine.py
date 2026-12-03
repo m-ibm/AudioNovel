@@ -36,9 +36,13 @@ class KokoroAssignmentTests(unittest.TestCase):
         self.assertTrue(assigned["woman.F"]["voice_id"].startswith(("af_", "bf_")))
         self.assertTrue(assigned["man.M"]["voice_id"].startswith(("am_", "bm_")))
 
-    def test_unknown_gender_suffix_is_rejected(self):
-        with self.assertRaisesRegex(ValueError, r"\.M/\.F"):
-            engine.assign_kokoro_voices([{"voice_actor": "unknown", "Text": "hello"}])
+    def test_unknown_gender_suffix_is_ignored_during_cast_ranking(self):
+        assigned = engine.assign_kokoro_voices([
+            {"voice_actor": "unknown", "Text": "ignored"},
+            {"voice_actor": "woman.F", "Text": "hello"},
+        ])
+        self.assertNotIn("unknown", assigned)
+        self.assertEqual(assigned["woman.F"]["voice_id"], "af_heart")
 
     def test_invalid_accent_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "Unsupported Kokoro"):
