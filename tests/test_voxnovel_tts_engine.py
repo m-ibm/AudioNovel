@@ -166,7 +166,7 @@ class WorkerDistributionNameTests(unittest.TestCase):
     def _preflight_and_capture_names(self, engine_name: str) -> set[str]:
         with tempfile.TemporaryDirectory() as tmp:
             interpreter = Path(tmp) / "python"
-            interpreter.write_text("#!/bin/sh\\nexit 0\\n", encoding="utf-8")
+            interpreter.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
             captured: set[str] = set()
 
             def fake_run(command, check, capture_output, text):
@@ -178,12 +178,12 @@ class WorkerDistributionNameTests(unittest.TestCase):
                 captured.update(names)
                 metadata = {"python": str(interpreter), **{name: "1.0" for name in names}}
                 return engine.subprocess.CompletedProcess(
-                    command, 0, __import__("json").dumps(metadata) + "\\n", ""
+                    command, 0, __import__("json").dumps(metadata) + "\n", ""
                 )
 
-            with patch.object(engine, "resolve_worker_python", return_value=interpreter), \\
-                 patch.object(engine.subprocess, "run", side_effect=fake_run):
-                engine.inspect_worker_environment(Path(tmp), engine_name)
+            with patch.object(engine, "resolve_worker_python", return_value=interpreter):
+                with patch.object(engine.subprocess, "run", side_effect=fake_run):
+                    engine.inspect_worker_environment(Path(tmp), engine_name)
             return captured
 
     def test_kokoro_checks_attrs_distribution_not_attr_import_module(self):
