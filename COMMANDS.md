@@ -49,7 +49,7 @@ The incremental renderer does **not** run BookNLP or infer speaker/voice assignm
 
 Each `voice_actor` must have at least one reference audio file under `tortoise/voices/<voice_actor>/`. The incremental renderer validates these references before loading the TTS model.
 
-## 3. Incremental XTTS audio generation
+## 3. Incremental audiobook audio generation
 
 ### Standard full-book generation
 
@@ -172,7 +172,69 @@ All parameters below are defined by the script's argument parser.
 
 The model can also be selected through the `VOXNOVEL_TTS_MODEL` environment variable; an explicit `--model` argument takes precedence.
 
-## 4. Assemble the incremental clips into an M4B
+## 4. Select the TTS engine (native macOS)
+
+The incremental renderer now supports four engines behind the same row/manifest/assembly contract:
+
+- **xtts** — Coqui XTTS v2 (default, preserving existing command behavior).
+- **pocket** — Pocket TTS with voice cloning from the selected actor's XTTS reference recordings.
+- **kokoro** — Kokoro 82M with gender-matched preset voices. Assignments are calculated across the **full book** by spoken-word count, with the highest-ranked actors assigned main-cast voices first.
+- **openvoice** — OpenVoice V2 + MeloTTS, using the same actor reference recordings to extract target speaker embeddings.
+
+### Install the native environments
+
+On Apple Silicon macOS, from the repository root:
+
+    bash install_native_tts_envs_macos.sh
+
+This creates three isolated environments under tts_comparison/.venvs/:
+
+| Environment | Purpose |
+|---|---|
+| common | Pocket TTS + Kokoro; modern NumPy/PyTorch stack |
+| openvoice | OpenVoice V2 + MeloTTS; isolated legacy NumPy/librosa stack |
+| xtts | Shared incremental orchestrator + Coqui XTTS; Python 3.10 and matched Torch/TorchAudio |
+
+Run the incremental renderer with the **xtts environment's Python for all four engines**. It owns the prepared-book input, row manifests, audio validation and assembly-compatible WAV generation. Pocket/Kokoro and OpenVoice are launched as persistent subprocesses using their own environments. This is native host execution; Docker/Colima is not required.
+
+    tts_comparison/.venvs/xtts/bin/python voxnovel_incremental.py --tts-engine xtts
+    tts_comparison/.venvs/xtts/bin/python voxnovel_incremental.py --tts-engine pocket
+    tts_comparison/.venvs/xtts/bin/python voxnovel_incremental.py --tts-engine kokoro
+    tts_comparison/.venvs/xtts/bin/python voxnovel_incremental.py --tts-engine openvoice
+
+For an initial smoke test, use --max-rows 2 and/or --only-audio-ids before starting a full-book run. Each engine writes the same one-WAV-per-audio_id output directory and manifest consumed by the existing assembler.
+
+### Engine-specific parameters
+
+| Parameter | Applies to | Default | Purpose |
+|---|---|---:|---|
+| **--tts-engine** | All | xtts | Select the backend: xtts, pocket, kokoro or openvoice. |
+| **--tts-python PATH** | Pocket/Kokoro/OpenVoice | automatic | Override the corresponding worker interpreter. |
+| **--kokoro-accent** | Kokoro | american | Choose american, british or best English preset pool. |
+| **--kokoro-main-per-gender N** | Kokoro | 2 | Number of highest-spoken-word-count actors per gender assigned main-cast presets. |
+| **--kokoro-speed N** | Kokoro | 1.0 | Kokoro speech speed. |
+| **--openvoice-melo-speaker ID** | OpenVoice | EN-US | MeloTTS source accent/speaker. |
+| **--openvoice-melo-speed N** | OpenVoice | 1.0 | MeloTTS source generation speed. |
+| **--pocket-max-tokens N** | Pocket | model default | Internal text chunk token budget. |
+| **--pocket-teacher-force-previous-chunk** | Pocket | off | Enable Pocket's previous-chunk continuation mode. |
+| **--pocket-frames-after-eos N** | Pocket | model default | Optional frames generated after EOS detection. |
+| **--device** | Engine-dependent | auto | XTTS: CPU unless CUDA is available (MPS is explicit opt-in). Kokoro: MPS when available, otherwise CPU. Pocket/OpenVoice: CPU. |
+
+Pocket requires access to the gated voice-cloning checkpoint in kyutai/pocket-tts. Accept the model conditions and authenticate with Hugging Face in the same macOS user account before running Pocket. The worker fails explicitly if Pocket loads its catalog-voice fallback rather than voice-cloning weights.
+
+Kokoro cannot clone the selected XTTS references; it uses a gender-matched preset assignment. OpenVoice uses the actor references as the target identity, while the MeloTTS source speaker supplies accent/prosody rather than a separate male/female voice ID.
+
+### Text and batching policy
+
+The initial integration retains conservative sentence splitting for the non-XTTS engines while their per-engine long-input/continuation behavior is validated. Do not infer that the same text length is ideal for every engine. The specific limits, truncation/completeness checks and Pocket continuation comparisons are tracked in issue #21.
+
+Same-speaker batching of short rows is deliberately **not enabled** in this integration. It remains a separate experiment in issue #22 because generated speech must be reliably aligned back to original row boundaries before the one-WAV-per-row contract can be preserved.
+
+### Shared output and assembly
+
+All four engines keep the existing output contract: exactly one valid WAV per source audio_id, plus the same manifest.json, fingerprints, row-level retry behavior and error reporting. The final M4B assembler does not select or load a TTS model and remains shared across engines.
+
+## 5. Assemble the incremental clips into an M4B
 
 Run only after the required row WAVs have been generated:
 
@@ -231,7 +293,7 @@ python assemble_voxnovel_incremental.py \
 
 This flag disables the manifest state and hash checks; it does not repair missing or invalid WAVs.
 
-## 5. Legacy Docker launch examples from the upstream README
+## 6. Legacy Docker launch examples from the upstream README
 
 The following commands are documented in this repository's inherited `readme.md`. They are legacy upstream examples, not a guarantee that the current incremental scripts are installed in those images.
 
@@ -277,7 +339,7 @@ docker run --gpus all -v "${env:USERPROFILE}/VoxNovel/:/VoxNovel/" -it athomasso
 
 The README does not provide a current Colima-specific image build/run command for the incremental renderer. Colima deployments using a locally built image must use that image's actual name, mount, working directory and Python environment; those are deployment-specific and are deliberately not fabricated here.
 
-## 6. Checks before assembly
+## 7. Checks before assembly
 
 From the repository root:
 
@@ -297,7 +359,7 @@ ffprobe -version
 
 A matching manifest entry and SHA-256 hash are required by default. If assembly stops on a missing clip, failed manifest status, hash mismatch, or incompatible WAV format, fix or regenerate that clip rather than bypassing validation automatically.
 
-## 7. Scope and non-goals
+## 8. Scope and non-goals
 
 - `voxnovel_incremental.py` is the resumable row-level XTTS renderer documented here.
 - `assemble_voxnovel_incremental.py` assembles that incremental output only.
