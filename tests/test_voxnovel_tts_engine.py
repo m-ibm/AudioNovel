@@ -186,6 +186,40 @@ class InterpreterResolutionTests(unittest.TestCase):
                 executable.resolve(),
             )
 
+    def test_default_venv_interpreters_preserve_uv_python_symlinks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            base_python = root / ".uv" / "python3.11"
+            base_python.parent.mkdir(parents=True)
+            base_python.write_text("#!/bin/sh\\nexit 0\\n", encoding="utf-8")
+
+            for engine_name, env_name in (("pocket", "common"), ("kokoro", "common"),
+                                          ("openvoice", "openvoice")):
+                with self.subTest(engine=engine_name):
+                    venv_python = (
+                        root / "tts_comparison" / ".venvs" / env_name / "bin" / "python"
+                    )
+                    venv_python.parent.mkdir(parents=True, exist_ok=True)
+                    if not venv_python.exists():
+                        venv_python.symlink_to(base_python)
+                    selected = engine.resolve_worker_python(root, engine_name)
+                    self.assertEqual(selected, Path(os.path.abspath(venv_python)))
+                    self.assertTrue(selected.is_symlink())
+                    self.assertNotEqual(selected, base_python.resolve())
+
+    def test_explicit_worker_python_preserves_symlink(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            base_python = root / "uv-python"
+            base_python.write_text("#!/bin/sh\\nexit 0\\n", encoding="utf-8")
+            venv_python = root / "venv" / "bin" / "python"
+            venv_python.parent.mkdir(parents=True)
+            venv_python.symlink_to(base_python)
+
+            selected = engine.resolve_worker_python(root, "pocket", venv_python)
+            self.assertEqual(selected, Path(os.path.abspath(venv_python)))
+            self.assertTrue(selected.is_symlink())
+
     def test_missing_common_environment_has_actionable_error(self):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"VOXNOVEL_COMMON_TTS_PYTHON": ""}):
             with self.assertRaisesRegex(FileNotFoundError, "VOXNOVEL_COMMON_TTS_PYTHON"):
