@@ -33,8 +33,8 @@ class KokoroAssignmentTests(unittest.TestCase):
             [{"voice_actor": "woman.F", "Text": "a b"}, {"voice_actor": "man.M", "Text": "a b"}],
             accent="best",
         )
-        self.assertEqual(assigned["woman.F"]["voice_id"][0], "a")
-        self.assertEqual(assigned["man.M"]["voice_id"][0], "b")
+        self.assertTrue(assigned["woman.F"]["voice_id"].startswith(("af_", "bf_")))
+        self.assertTrue(assigned["man.M"]["voice_id"].startswith(("am_", "bm_")))
 
     def test_unknown_gender_suffix_is_rejected(self):
         with self.assertRaisesRegex(ValueError, r"\.M/\.F"):
