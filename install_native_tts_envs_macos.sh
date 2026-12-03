@@ -41,7 +41,9 @@ ensure_env() {
 echo "1/3: Pocket TTS + Kokoro (Python 3.11 / NumPy 2)"
 ensure_env 3.11 "$COMMON_ENV"
 uv pip install --python "$COMMON_ENV/bin/python" --upgrade pip
-uv pip install --python "$COMMON_ENV/bin/python" "numpy>=2" "torch>=2.5" "pocket-tts==4.0.1" "kokoro==0.9.4" "soundfile>=0.12"
+# Pocket TTS 4.x requires NumPy 2 and PyTorch 2.5+.
+# Kokoro's English G2P path requires Misaki's English extra, not just the base package.
+uv pip install --python "$COMMON_ENV/bin/python" "numpy>=2" "torch>=2.5" "pocket-tts[audio]==4.0.1" "kokoro==0.9.4" "misaki[en]==0.9.4" "soundfile>=0.12"
 
 echo "2/3: OpenVoice V2 + MeloTTS (Python 3.10 / NumPy 1.22)"
 ensure_env 3.10 "$OPENVOICE_ENV"
@@ -99,10 +101,51 @@ uv pip install --python "$XTTS_ENV/bin/python" --upgrade pip wheel "setuptools==
 # 4.44.2 remains compatible with the pinned PyTorch 2.1.0 stack.
 uv pip install --python "$XTTS_ENV/bin/python" "numpy==1.22.0" "torch==2.1.0" "torchaudio==2.1.0" "TTS==0.22.0" "transformers==4.44.2" "pandas==1.5.3" "tqdm>=4.66" "nltk==3.8.1" "soundfile>=0.12"
 
-echo "Checking installed imports..."
-"$COMMON_ENV/bin/python" -c 'import torch; from pocket_tts import TTSModel; from kokoro import KPipeline; print("Pocket/Kokoro OK", torch.__version__)'
-"$OPENVOICE_ENV/bin/python" -c 'import pkg_resources,librosa,torch; from melo.api import TTS; from openvoice.api import ToneColorConverter; print("OpenVoice/MeloTTS OK", torch.__version__, librosa.__version__)'
-"$XTTS_ENV/bin/python" -c 'import numpy,pandas,torch,torchaudio,nltk,transformers; from transformers import BeamSearchScorer; from TTS.api import TTS; print("XTTS orchestrator OK", torch.__version__, torchaudio.__version__, "transformers", transformers.__version__, "MPS:", torch.backends.mps.is_available())'
+echo "Checking dependency consistency and actual runtime imports..."
+for env_python in "$COMMON_ENV/bin/python" "$OPENVOICE_ENV/bin/python" "$XTTS_ENV/bin/python"; do
+  echo "Checking: $env_python"
+  uv pip check --python "$env_python"
+done
+
+# Import every direct runtime dependency used by the workers. Earlier checks only
+# imported the model entry points; some of those defer importing torch/NumPy until
+# inference, which allowed incomplete environments to pass installation.
+"$COMMON_ENV/bin/python" - <<'PY'
+import sys
+import numpy, scipy, soundfile, torch, transformers, spacy
+from misaki import en
+from pocket_tts import TTSModel
+from kokoro import KPipeline
+print("Pocket/Kokoro environment:", sys.executable)
+print("  numpy", numpy.__version__, "scipy", scipy.__version__)
+print("  torch", torch.__version__, "transformers", transformers.__version__)
+print("  soundfile", soundfile.__version__, "spaCy", spacy.__version__)
+print("  Pocket TTS and Kokoro/Misaki English imports OK")
+PY
+
+"$OPENVOICE_ENV/bin/python" - <<'PY'
+import sys
+import pkg_resources, numpy, scipy, soundfile, librosa, torch, torchaudio, transformers, nltk
+from melo.api import TTS
+from openvoice.api import OpenVoiceBaseClass, ToneColorConverter
+print("OpenVoice/MeloTTS environment:", sys.executable)
+print("  numpy", numpy.__version__, "scipy", scipy.__version__)
+print("  torch", torch.__version__, "torchaudio", torchaudio.__version__)
+print("  librosa", librosa.__version__, "transformers", transformers.__version__)
+print("  OpenVoice and MeloTTS runtime imports OK")
+PY
+
+"$XTTS_ENV/bin/python" - <<'PY'
+import sys
+import numpy, pandas, scipy, soundfile, torch, torchaudio, nltk, transformers, librosa
+from transformers import BeamSearchScorer
+from TTS.api import TTS
+print("XTTS environment:", sys.executable)
+print("  numpy", numpy.__version__, "pandas", pandas.__version__, "scipy", scipy.__version__)
+print("  torch", torch.__version__, "torchaudio", torchaudio.__version__)
+print("  librosa", librosa.__version__, "transformers", transformers.__version__)
+print("  Coqui XTTS runtime imports OK; MPS:", torch.backends.mps.is_available())
+PY
 
 echo
 echo "Three isolated environments are ready:"
