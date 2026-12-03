@@ -35,6 +35,8 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+import nltk
+from nltk.tokenize import sent_tokenize
 import torch
 import torchaudio
 from tqdm import tqdm
@@ -52,14 +54,42 @@ from voxnovel_tts_engine import (
     sha256_file as engine_sha256_file,
 )
 
-from voxnovel_xtts_backend import (
-    VoxNovelTTSBackend,
-    choose_device,
-    configure_cpu_threads,
-    ensure_nltk_punkt,
-    sent_tokenize,
-    split_long_sentence,
-)
+
+def ensure_nltk_punkt() -> None:
+    """Load the sentence tokenizer without importing the XTTS backend."""
+    try:
+        sent_tokenize("A short test sentence.")
+    except LookupError:
+        nltk.download("punkt", quiet=True)
+        nltk.download("punkt_tab", quiet=True)
+        sent_tokenize("A short test sentence.")
+
+
+def configure_cpu_threads() -> None:
+    count = max(1, int(os.environ.get("TORCH_NUM_THREADS", "4")))
+    torch.set_num_threads(count)
+    try:
+        torch.set_num_interop_threads(max(1, min(2, count)))
+    except RuntimeError:
+        pass
+
+
+def choose_device() -> torch.device:
+    return torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+
+def split_long_sentence(sentence: str, max_length: int = 230, max_pauses: int = 8) -> list[str]:
+    """Keep the existing conservative VoxNovel sentence-fragment policy."""
+    parts: list[str] = []
+    while len(sentence) > max_length or sum(sentence.count(c) for c in ",;.") > max_pauses:
+        possible = [i for i, ch in enumerate(sentence) if ch in ",;." and i < max_length]
+        split_at = possible[-1] + 1 if possible else max_length
+        parts.append(sentence[:split_at].strip())
+        sentence = sentence[split_at:].strip()
+    if sentence:
+        parts.append(sentence)
+    return parts
+
 
 PADDING_TEXT = "I am continuing to speak clearly for the rest of this recording."
 CROP_TAIL_SECONDS = 0.22
@@ -574,6 +604,9 @@ def main() -> int:
             raise ValueError("Unknown --only-audio-ids: " + ", ".join(missing_ids))
         df = df[df.audio_id.astype(str).isin(wanted)].copy()
     is_xtts_engine = args.tts_engine == "xtts"
+    if is_xtts_engine:
+        # Import Coqui only for the XTTS route. Other engines run in isolated workers.
+        from voxnovel_xtts_backend import VoxNovelTTSBackend
     is_xtts_model = is_xtts_engine and "xtts" in args.model.lower()
     if is_xtts_engine and not args.no_padding and not is_xtts_model:
         raise ValueError("Short-clip padding/cropping is implemented only for XTTS models")
@@ -666,6 +699,7 @@ def main() -> int:
             "TTS": importlib.metadata.version("TTS"),
             "torch": torch.__version__,
             "torchaudio": torchaudio.__version__,
+            "transformers": importlib.metadata.version("transformers"),
             "numpy": np.__version__,
         }
         engine_script_hash = hash_payload({
