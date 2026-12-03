@@ -113,6 +113,45 @@ class ReferenceAssetTests(unittest.TestCase):
                 engine.actor_reference_files(Path(tmp), "missing.M")
 
 
+class WorkerEnvironmentPreflightTests(unittest.TestCase):
+    def test_missing_worker_distribution_fails_before_model_startup(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            interpreter = Path(tmp) / "python"
+            interpreter.write_text("#!/bin/sh\\nexit 0\\n", encoding="utf-8")
+            completed = engine.subprocess.CompletedProcess(
+                args=[str(interpreter), "-c", "metadata-check"],
+                returncode=0,
+                stdout='{"python": "/fake/worker/python", "numpy": "not-installed"}\\n',
+                stderr="",
+            )
+            with patch.object(engine, "resolve_worker_python", return_value=interpreter), \\
+                 patch.object(engine.subprocess, "run", return_value=completed):
+                with self.assertRaisesRegex(RuntimeError, "missing distributions: numpy"):
+                    engine.inspect_worker_environment(Path(tmp), "pocket")
+
+    def test_runtime_import_failure_is_reported_with_selected_interpreter(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            interpreter = Path(tmp) / "python"
+            interpreter.write_text("#!/bin/sh\\nexit 0\\n", encoding="utf-8")
+            packages = [
+                "pocket-tts", "torch", "numpy", "scipy", "soundfile",
+                "transformers", "misaki", "spacy", "phonemizer-fork",
+                "espeakng-loader", "sentencepiece", "safetensors", "tokenizers",
+            ]
+            versions = {"python": str(interpreter), **{name: "1.0" for name in packages}}
+            metadata = engine.subprocess.CompletedProcess(
+                args=[], returncode=0, stdout=__import__("json").dumps(versions) + "\\n", stderr=""
+            )
+            import_failure = engine.subprocess.CalledProcessError(
+                1, [str(interpreter), "-c", "import-check"],
+                output="", stderr="ModuleNotFoundError: No module named 'numpy'",
+            )
+            with patch.object(engine, "resolve_worker_python", return_value=interpreter), \\
+                 patch.object(engine.subprocess, "run", side_effect=[metadata, import_failure]):
+                with self.assertRaisesRegex(RuntimeError, str(interpreter)):
+                    engine.inspect_worker_environment(Path(tmp), "pocket")
+
+
 class WorkerProtocolTests(unittest.TestCase):
     def test_persistent_jsonl_worker_init_synthesis_and_shutdown(self):
         with tempfile.TemporaryDirectory() as tmp:
