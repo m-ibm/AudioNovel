@@ -678,9 +678,11 @@ def main() -> int:
             "torchaudio": torchaudio.__version__,
             "transformers": importlib.metadata.version("transformers"),
             "numpy": np.__version__,
+            "soundfile": importlib.metadata.version("soundfile"),
         }
         engine_script_hash = hash_payload({
             "incremental": engine_sha256_file(Path(__file__).resolve()),
+            "audio_io": engine_sha256_file(project_root / "voxnovel_audio_io.py"),
             "xtts_backend": engine_sha256_file(project_root / "voxnovel_xtts_backend.py"),
         })
     else:
@@ -689,6 +691,7 @@ def main() -> int:
             "adapter": engine_sha256_file(project_root / "voxnovel_tts_engine.py"),
             "worker": engine_sha256_file(project_root / "voxnovel_tts_worker.py"),
             "incremental": engine_sha256_file(Path(__file__).resolve()),
+            "audio_io": engine_sha256_file(project_root / "voxnovel_audio_io.py"),
         })
     aligner: EnglishCTCAligner | None = None
     is_xtts = is_xtts_model
