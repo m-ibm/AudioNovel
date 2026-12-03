@@ -95,12 +95,14 @@ uv pip install --python "$XTTS_ENV/bin/python" --upgrade pip wheel "setuptools==
 # librosa imports pkg_resources, so keep Setuptools below 81 in this legacy stack.
 # Keep this environment isolated from Pocket/Kokoro, which use NumPy 2.
 # Torch and torchaudio must match.
-uv pip install --python "$XTTS_ENV/bin/python" "numpy==1.22.0" "torch==2.1.0" "torchaudio==2.1.0" "TTS==0.22.0" "pandas==1.5.3" "tqdm>=4.66" "nltk==3.8.1" "soundfile>=0.12"
+# Coqui TTS 0.22.0 imports BeamSearchScorer; Transformers 4.57+ removed its top-level export.
+# 4.44.2 remains compatible with the pinned PyTorch 2.1.0 stack.
+uv pip install --python "$XTTS_ENV/bin/python" "numpy==1.22.0" "torch==2.1.0" "torchaudio==2.1.0" "TTS==0.22.0" "transformers==4.44.2" "pandas==1.5.3" "tqdm>=4.66" "nltk==3.8.1" "soundfile>=0.12"
 
 echo "Checking installed imports..."
 "$COMMON_ENV/bin/python" -c 'import torch; from pocket_tts import TTSModel; from kokoro import KPipeline; print("Pocket/Kokoro OK", torch.__version__)'
 "$OPENVOICE_ENV/bin/python" -c 'import pkg_resources,librosa,torch; from melo.api import TTS; from openvoice.api import ToneColorConverter; print("OpenVoice/MeloTTS OK", torch.__version__, librosa.__version__)'
-"$XTTS_ENV/bin/python" -c 'import numpy,pandas,torch,torchaudio,nltk; from TTS.api import TTS; print("XTTS orchestrator OK", torch.__version__, torchaudio.__version__, "MPS:", torch.backends.mps.is_available())'
+"$XTTS_ENV/bin/python" -c 'import numpy,pandas,torch,torchaudio,nltk,transformers; from transformers import BeamSearchScorer; from TTS.api import TTS; print("XTTS orchestrator OK", torch.__version__, torchaudio.__version__, "transformers", transformers.__version__, "MPS:", torch.backends.mps.is_available())'
 
 echo
 echo "Three isolated environments are ready:"
