@@ -220,7 +220,9 @@ For an initial smoke test, use --max-rows 2 and/or --only-audio-ids before start
 | **--pocket-frames-after-eos N** | Pocket | model default | Optional frames generated after EOS detection. |
 | **--device** | Engine-dependent | auto | XTTS: CPU unless CUDA is available (MPS is explicit opt-in). Kokoro: MPS when available, otherwise CPU. Pocket/OpenVoice: CPU. |
 
-The Pocket worker detects the installed `generate_audio()` signature and omits disabled optional flags. The `--pocket-teacher-force-previous-chunk` option is not supported by the pinned `pocket-tts==4.0.1` API; use it only after installing a release that exposes that parameter. Long-text continuation remains under issue #21.\n\nPocket requires access to the gated voice-cloning checkpoint in kyutai/pocket-tts. Accept the model conditions and authenticate with Hugging Face in the same macOS user account before running Pocket. The worker fails explicitly if Pocket loads its catalog-voice fallback rather than voice-cloning weights.
+The Pocket worker detects the installed `generate_audio()` signature and omits disabled optional flags. The `--pocket-teacher-force-previous-chunk` option is not supported by the pinned `pocket-tts==4.0.1` API; use it only after installing a release that exposes that parameter. Long-text continuation remains under issue #21.
+
+Pocket requires access to the gated voice-cloning checkpoint in kyutai/pocket-tts. Accept the model conditions and authenticate with Hugging Face in the same macOS user account before running Pocket. The worker fails explicitly if Pocket loads its catalog-voice fallback rather than voice-cloning weights.
 
 Kokoro cannot clone the selected XTTS references; it uses a gender-matched preset assignment. OpenVoice uses the actor references as the target identity, while the MeloTTS source speaker supplies accent/prosody rather than a separate male/female voice ID.
 
