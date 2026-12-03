@@ -107,7 +107,7 @@ class Runtime:
             self.source_embedding = torch.load(
                 str(self.base_embedding_path), map_location="cpu", weights_only=False
             )
-            self.versions = {"melotts": package_version("melotts"), "torch": torch.__version__}
+            self.versions = {"melo": package_version("melo"), "openvoice": package_version("MyShell-OpenVoice"), "torch": torch.__version__, "torchaudio": package_version("torchaudio"), "numpy": package_version("numpy"), "transformers": package_version("transformers")}
         else:
             raise ValueError(f"Unsupported TTS engine: {self.engine!r}")
         self.load_seconds = time.perf_counter() - import_started
