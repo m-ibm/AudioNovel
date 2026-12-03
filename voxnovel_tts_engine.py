@@ -198,13 +198,17 @@ def inspect_worker_environment(project_root: Path, engine: str,
     interpreter = resolve_worker_python(project_root, engine, explicit_python)
     packages = {
         "pocket": [
-            "pocket-tts", "torch", "numpy", "scipy", "soundfile",
-            "transformers", "misaki", "spacy", "phonemizer-fork",
-            "espeakng-loader", "sentencepiece", "safetensors", "tokenizers",
+            "pocket-tts", "torch", "numpy", "scipy", "soundfile", "transformers",
+            "misaki", "spacy", "phonemizer-fork", "espeakng-loader",
+            "sentencepiece", "safetensors", "tokenizers", "einops", "fastapi",
+            "huggingface-hub", "pydantic", "python-multipart", "requests",
+            "typer", "typing-extensions", "uvicorn",
         ],
         "kokoro": [
             "kokoro", "torch", "numpy", "transformers", "misaki", "spacy",
             "spacy-curated-transformers", "phonemizer-fork", "espeakng-loader",
+            "huggingface-hub", "loguru", "pip", "num2words", "attr",
+            "addict", "regex",
         ],
         # MeloTTS declares its distribution name as "melo" (not "melotts").
         "openvoice": [
