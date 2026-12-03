@@ -222,7 +222,8 @@ class InterpreterResolutionTests(unittest.TestCase):
 
     def test_launching_symlinked_worker_keeps_virtual_environment_active(self):
         with tempfile.TemporaryDirectory() as tmp:
-            env_dir = Path(tmp) / "common"
+            project_root = Path(tmp)
+            env_dir = project_root / "tts_comparison" / ".venvs" / "common"
             python_path = env_dir / "bin" / "python"
             python_path.parent.mkdir(parents=True)
             (env_dir / "pyvenv.cfg").write_text(
@@ -232,7 +233,7 @@ class InterpreterResolutionTests(unittest.TestCase):
             )
             python_path.symlink_to(Path(sys.executable))
 
-            selected = engine.resolve_worker_python(env_dir, "pocket")
+            selected = engine.resolve_worker_python(project_root, "pocket")
             completed = engine.subprocess.run(
                 [
                     str(selected),
