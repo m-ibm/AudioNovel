@@ -1,0 +1,111 @@
+name: Voice library audit
+
+on:
+  workflow_dispatch:
+    inputs:
+      pool:
+        description: Candidate pool to audit
+        type: choice
+        required: true
+        default: all
+        options:
+          - all
+          - unmute
+          - vctk
+          - ears
+      limit:
+        description: Maximum profiles per pool (0 means all)
+        type: string
+        required: true
+        default: "0"
+      whisper_model:
+        description: Multilingual faster-whisper model
+        type: choice
+        required: true
+        default: tiny
+        options:
+          - tiny
+          - base
+          - small
+  pull_request:
+    paths:
+      - "scripts/voice_library/**"
+      - "voice_library/voice_registry.json"
+      - "voice_library/voice_registry.schema.json"
+      - "tests/test_voice_library_audit.py"
+      - "tests/test_voice_library_registry.py"
+      - ".github/workflows/voice-library-audit.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Install FFmpeg
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y ffmpeg
+          fi
+      - name: Install audit dependencies
+        run: python -m pip install "faster-whisper>=1.1,<2" "huggingface_hub>=0.27,<2"
+      - name: Check Python syntax
+        run: |
+          python -m py_compile scripts/voice_library/inventory.py
+          python -m py_compile scripts/voice_library/registry.py
+          python -m py_compile scripts/voice_library/audit_kyutai.py
+          python -m py_compile scripts/voice_library/audition.py
+          python -m py_compile scripts/voice_library/set_review.py
+          python -m py_compile scripts/voice_library/list_assignable.py
+          python -m py_compile tests/test_voice_library_audit.py
+          python -m py_compile tests/test_voice_library_registry.py
+      - name: Run voice-library tests
+        run: |
+          python -m unittest discover -s tests -p "test_voice_library_inventory.py" -v
+          python -m unittest discover -s tests -p "test_voice_library_audit.py" -v
+          python -m unittest discover -s tests -p "test_voice_library_registry.py" -v
+
+  candidate-audit:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Install FFmpeg
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y ffmpeg
+          fi
+      - name: Install audit dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "faster-whisper>=1.1,<2" "huggingface_hub>=0.27,<2"
+      - name: Run source enumeration and audit
+        env:
+          HF_HUB_DISABLE_TELEMETRY: "1"
+        run: |
+          python scripts/voice_library/audit_kyutai.py \
+            --pool "${{ github.event.inputs.pool }}" \
+            --limit "${{ github.event.inputs.limit }}" \
+            --whisper-model "${{ github.event.inputs.whisper_model }}"
+      - name: Upload incremental audit results and voice registry
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: voice-library-audit-${{ github.run_id }}
+          path: |
+            voice_library/voice_registry.json
+            Working_files/voice_library/audit/**
+          if-no-files-found: warn
+          retention-days: 30
