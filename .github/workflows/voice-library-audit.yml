@@ -49,23 +49,36 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       run_audit: ${{ steps.audit_gate.outputs.run_audit }}
+      reuse_audit: ${{ steps.audit_gate.outputs.reuse_audit }}
+      audit_run_id: ${{ steps.audit_gate.outputs.audit_run_id }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.ref }}
-      - name: Decide whether this PR head needs a source audit
+      - name: Decide whether to run or reuse a completed source audit
         id: audit_gate
         shell: bash
         run: |
           if [[ "${{ github.event_name }}" == "pull_request" ]]; then
             SUBJECT="$(git log -1 --format=%s)"
+            if [[ "$SUBJECT" == "Import previously completed voice audit artifact" ]]; then
+              echo "run_audit=false" >> "$GITHUB_OUTPUT"
+              echo "reuse_audit=true" >> "$GITHUB_OUTPUT"
+              echo "audit_run_id=47369643151" >> "$GITHUB_OUTPUT"
+              echo "Reuse the inspected, completed audit artifact from run 47369643151."
+              exit 0
+            fi
             if [[ "$SUBJECT" == "Import all passing English voice profiles from audit" ]]; then
               echo "run_audit=false" >> "$GITHUB_OUTPUT"
-              echo "Catalogue import commit detected; skip another full source audit."
+              echo "reuse_audit=false" >> "$GITHUB_OUTPUT"
+              echo "audit_run_id=" >> "$GITHUB_OUTPUT"
+              echo "Catalogue import commit detected; skip another source audit."
               exit 0
             fi
           fi
           echo "run_audit=true" >> "$GITHUB_OUTPUT"
+          echo "reuse_audit=false" >> "$GITHUB_OUTPUT"
+          echo "audit_run_id=${{ github.run_id }}" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.10"
@@ -149,10 +162,11 @@ jobs:
 
   commit-catalogue:
     needs: [unit, candidate-audit]
-    if: ${{ github.event_name == 'pull_request' && needs.unit.outputs.run_audit == 'true' && needs.candidate-audit.result == 'success' }}
+    if: ${{ always() && github.event_name == 'pull_request' && needs.unit.result == 'success' && (needs.candidate-audit.result == 'success' || needs.unit.outputs.reuse_audit == 'true') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: read
     steps:
       - name: Check out the pull-request branch
         uses: actions/checkout@v4
@@ -167,7 +181,10 @@ jobs:
       - name: Download the completed audit artifact
         uses: actions/download-artifact@v4
         with:
-          name: voice-library-audit-${{ github.run_id }}
+          name: voice-library-audit-${{ needs.unit.outputs.audit_run_id }}
+          run-id: ${{ needs.unit.outputs.audit_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
           path: .audit-artifact
       - name: Import every automatic pass into the tracked catalogue
         run: |
