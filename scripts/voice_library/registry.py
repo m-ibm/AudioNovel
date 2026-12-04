@@ -108,6 +108,7 @@ def add_automatic_pass(registry: dict[str, Any], profile: dict[str, Any]) -> boo
         for engine in ENGINES:
             old_state = previous.get("engines", {}).get(engine, {})
             profile.setdefault("engines", {})[engine] = {
+                "reference_compatibility": old_state.get("reference_compatibility", "not_tested"),
                 "generation_test": old_state.get("generation_test", "not_run"),
                 "user_review": old_state.get("user_review", "pending"),
                 "assignment_ready": False,
