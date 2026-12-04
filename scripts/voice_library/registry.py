@@ -145,6 +145,10 @@ def update_engine_result(
         if generation_test not in {"not_run", "passed", "failed"}:
             raise ValueError(f"Invalid generation test status: {generation_test}")
         state["generation_test"] = generation_test
+        if generation_test == "passed":
+            state["reference_compatibility"] = "confirmed"
+        elif generation_test == "failed":
+            state["reference_compatibility"] = "failed"
     if user_review is not None:
         if user_review not in {"pending", "approved", "rejected"}:
             raise ValueError(f"Invalid user review status: {user_review}")
