@@ -22,12 +22,21 @@ class VoiceRegistryTests(unittest.TestCase):
         self.assertEqual(data["engines"]["pocket"]["auto_candidate_profile_ids"], ["voice-1"])
         self.assertEqual(data["engines"]["openvoice"]["auto_candidate_profile_ids"], ["voice-1"])
         self.assertEqual(data["engines"]["xtts"]["auto_candidate_profile_ids"], ["voice-1"])
+        for engine in registry.ENGINES:
+            self.assertEqual(
+                data["profiles"]["voice-1"]["engines"][engine]["reference_compatibility"],
+                "not_tested",
+            )
         self.assertEqual(registry.assignable_profiles(data, "pocket"), [])
 
     def test_pass_and_approval_are_engine_specific(self):
         data = registry.empty_registry()
         registry.add_automatic_pass(data, self.profile())
         registry.update_engine_result(data, "voice-1", "pocket", generation_test="passed")
+        self.assertEqual(
+            data["profiles"]["voice-1"]["engines"]["pocket"]["reference_compatibility"],
+            "confirmed",
+        )
         self.assertEqual(registry.assignable_profiles(data, "pocket"), [])
         registry.update_engine_result(data, "voice-1", "pocket", user_review="approved")
         self.assertEqual([p["profile_id"] for p in registry.assignable_profiles(data, "pocket")], ["voice-1"])
