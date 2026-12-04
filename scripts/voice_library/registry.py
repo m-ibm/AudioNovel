@@ -84,7 +84,10 @@ def refresh_engine_indexes(registry: dict[str, Any]) -> None:
         generated: list[str] = []
         assignment_ready: list[str] = []
         for profile_id, profile in registry["profiles"].items():
-            if profile.get("automatic_status") != "pass":
+            automatic_status = profile.get("automatic_status")
+            if automatic_status is None:
+                automatic_status = profile.get("automatic_audit", {}).get("status")
+            if automatic_status != "pass":
                 continue
             state = profile.get("engines", {}).get(engine, {})
             candidates.append(profile_id)
