@@ -309,7 +309,9 @@ def import_artifact(
                 "the configured pXXX_023.wav selection, while the source survey reports 110 speakers. "
                 "The five-entry difference remains unresolved; do not infer or create missing profiles."
             )
-            source_row["notes"] = (source_row.get("notes", "").rstrip() + " " + note).strip()
+            existing_note = source_row.get("notes", "").strip()
+            if note not in existing_note:
+                source_row["notes"] = (existing_note + " " + note).strip()
     _write_csv(sources_path, source_fields, source_rows)
 
     counts = Counter(row["automatic_status"] for row in audit_rows)
