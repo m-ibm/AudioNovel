@@ -47,8 +47,25 @@ jobs:
   unit:
     if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    outputs:
+      run_audit: ${{ steps.audit_gate.outputs.run_audit }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.ref }}
+      - name: Decide whether this PR head needs a source audit
+        id: audit_gate
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            SUBJECT="$(git log -1 --format=%s)"
+            if [[ "$SUBJECT" == "Import all passing English voice profiles from audit" ]]; then
+              echo "run_audit=false" >> "$GITHUB_OUTPUT"
+              echo "Catalogue import commit detected; skip another full source audit."
+              exit 0
+            fi
+          fi
+          echo "run_audit=true" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.10"
@@ -86,7 +103,7 @@ jobs:
 
   candidate-audit:
     needs: unit
-    if: ${{ needs.unit.result == 'success' }}
+    if: ${{ needs.unit.result == 'success' && needs.unit.outputs.run_audit == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
@@ -131,8 +148,8 @@ jobs:
           retention-days: 30
 
   commit-catalogue:
-    needs: candidate-audit
-    if: ${{ github.event_name == 'pull_request' && needs.candidate-audit.result == 'success' }}
+    needs: [unit, candidate-audit]
+    if: ${{ github.event_name == 'pull_request' && needs.unit.outputs.run_audit == 'true' && needs.candidate-audit.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
