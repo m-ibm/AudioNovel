@@ -76,7 +76,8 @@ def _audit_rows(audit_dir: Path) -> tuple[list[dict[str, str]], dict[str, Any]]:
         path = audit_dir / f"{pool}-audit-results.csv"
         if not path.is_file():
             raise FileNotFoundError(f"Missing per-pool audit CSV: {path}")
-        pool_rows = list(csv.DictReader(path.open(encoding="utf-8-sig", newline="")))
+        with path.open(encoding="utf-8-sig", newline="") as handle:
+            pool_rows = list(csv.DictReader(handle))
         counts = Counter(row["automatic_status"] for row in pool_rows)
         expected = summary["pools"][pool]
         for key in ("discovered", "automatic_pass", "review", "fail"):
@@ -172,6 +173,7 @@ def import_artifact(
     artifact_root: Path,
     repository_root: Path,
     run_id: str,
+    import_run_id: str = "",
 ) -> dict[str, int]:
     audit_dir = artifact_root / "Working_files" / "voice_library" / "audit"
     artifact_registry_path = artifact_root / "voice_library" / "voice_registry.json"
@@ -261,7 +263,8 @@ def import_artifact(
     for name in ("summary.json", "unmute-audit-results.csv", "vctk-audit-results.csv", "ears-audit-results.csv"):
         shutil.copy2(audit_dir / name, run_dir / name)
     manifest = {
-        "workflow_run_id": str(run_id),
+        "source_audit_run_id": str(run_id),
+        "catalogue_import_workflow_run_id": str(import_run_id or run_id),
         "source_repository": summary["source_repository"],
         "source_revision": revision,
         "audit_model": summary["audit_model"],
@@ -274,6 +277,26 @@ def import_artifact(
     (run_dir / "import-manifest.json").write_text(
         json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
     )
+
+    # A previous import may have used the import-workflow run ID as the
+    # directory name. Remove only a duplicate record of this exact source
+    # audit (same pinned revision and generated_at), never a different audit.
+    audit_results_root = repository_root / "voice_library" / "audit-results"
+    for previous_dir in audit_results_root.glob("run-*"):
+        if previous_dir == run_dir or not previous_dir.is_dir():
+            continue
+        previous_manifest_path = previous_dir / "import-manifest.json"
+        if not previous_manifest_path.is_file():
+            continue
+        try:
+            previous_manifest = json.loads(previous_manifest_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if (
+            previous_manifest.get("source_revision") == revision
+            and previous_manifest.get("generated_at") == summary["generated_at"]
+        ):
+            shutil.rmtree(previous_dir)
 
     # Extend the source register with the measured inventory at this exact revision.
     sources_path = repository_root / "voice_library" / "sources.csv"
@@ -329,9 +352,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--artifact-root", type=Path, required=True)
     parser.add_argument("--repository-root", type=Path, default=Path("."))
-    parser.add_argument("--run-id", required=True)
+    parser.add_argument("--run-id", required=True, help="Workflow run ID that produced the source audit artifact")
+    parser.add_argument("--import-run-id", default="", help="Workflow run ID performing this catalogue import")
     args = parser.parse_args()
-    counts = import_artifact(args.artifact_root, args.repository_root, args.run_id)
+    counts = import_artifact(
+        args.artifact_root, args.repository_root, args.run_id, args.import_run_id
+    )
     print(json.dumps(counts, indent=2), flush=True)
     return 0
 
