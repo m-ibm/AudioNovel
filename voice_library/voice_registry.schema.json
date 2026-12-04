@@ -1,0 +1,163 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/m-ibm/AudioNovel/blob/main/voice_library/voice_registry.schema.json",
+  "title": "AudioNovel engine-aware voice registry",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "source_repository",
+    "source_revision",
+    "profiles",
+    "engines"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "source_repository": {
+      "type": "string"
+    },
+    "source_revision": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "profiles": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "profile_id",
+          "source",
+          "reference",
+          "automatic_audit",
+          "engines"
+        ],
+        "properties": {
+          "profile_id": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "source": {
+            "type": "object"
+          },
+          "reference": {
+            "type": "object",
+            "required": [
+              "url",
+              "sha256",
+              "local_path"
+            ]
+          },
+          "automatic_audit": {
+            "type": "object",
+            "required": [
+              "status",
+              "audited_at",
+              "language",
+              "audio",
+              "checks"
+            ]
+          },
+          "engines": {
+            "type": "object",
+            "properties": {
+              "pocket": {
+                "$ref": "#/$defs/engineStatus"
+              },
+              "openvoice": {
+                "$ref": "#/$defs/engineStatus"
+              },
+              "xtts": {
+                "$ref": "#/$defs/engineStatus"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    "engines": {
+      "type": "object",
+      "properties": {
+        "pocket": {
+          "$ref": "#/$defs/engineIndex"
+        },
+        "openvoice": {
+          "$ref": "#/$defs/engineIndex"
+        },
+        "xtts": {
+          "$ref": "#/$defs/engineIndex"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "$defs": {
+    "engineStatus": {
+      "type": "object",
+      "required": [
+        "generation_test",
+        "user_review",
+        "assignment_ready"
+      ],
+      "properties": {
+        "reference_compatible": {
+          "type": "boolean"
+        },
+        "generation_test": {
+          "enum": [
+            "not_run",
+            "passed",
+            "failed"
+          ]
+        },
+        "user_review": {
+          "enum": [
+            "pending",
+            "approved",
+            "rejected"
+          ]
+        },
+        "assignment_ready": {
+          "type": "boolean"
+        }
+      }
+    },
+    "engineIndex": {
+      "type": "object",
+      "required": [
+        "auto_candidate_profile_ids",
+        "generation_passed_profile_ids",
+        "assignment_ready_profile_ids"
+      ],
+      "properties": {
+        "auto_candidate_profile_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "generation_passed_profile_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "assignment_ready_profile_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        }
+      }
+    }
+  },
+  "additionalProperties": false
+}
