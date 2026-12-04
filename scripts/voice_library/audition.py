@@ -16,6 +16,10 @@ import subprocess
 import sys
 import uuid
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 from urllib.request import Request, urlopen
 from typing import Any
 
@@ -26,7 +30,6 @@ from scripts.voice_library.registry import (
     update_engine_result,
 )
 
-ROOT = Path(__file__).resolve().parents[2]
 REGISTRY_PATH = ROOT / "voice_library" / "voice_registry.json"
 REFERENCE_ROOT = ROOT / "Working_files" / "voice_library" / "references"
 AUDITION_ROOT = ROOT / "Working_files" / "voice_library" / "auditions"
