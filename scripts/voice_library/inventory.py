@@ -54,18 +54,18 @@ def _optional_float(value: str | None) -> float | None:
 
 def parse_ffmpeg_measurements(stderr: str, duration_seconds: float) -> dict[str, float | None]:
     """Parse volumedetect and silencedetect output from a single FFmpeg pass."""
-    mean_match = re.search(r"mean_volume:\\s*(-?\\d+(?:\\.\\d+)?)\\s*dB", stderr)
-    peak_match = re.search(r"max_volume:\\s*(-?\\d+(?:\\.\\d+)?)\\s*dB", stderr)
+    mean_match = re.search(r"mean_volume:\s*(-?\d+(?:\.\d+)?)\s*dB", stderr)
+    peak_match = re.search(r"max_volume:\s*(-?\d+(?:\.\d+)?)\s*dB", stderr)
     mean_volume = _optional_float(mean_match.group(1)) if mean_match else None
     peak_volume = _optional_float(peak_match.group(1)) if peak_match else None
 
     silence_total = 0.0
     open_silence_start: float | None = None
     for line in stderr.splitlines():
-        start_match = re.search(r"silence_start:\\s*(-?\\d+(?:\\.\\d+)?)", line)
+        start_match = re.search(r"silence_start:\s*(-?\d+(?:\.\d+)?)", line)
         if start_match and open_silence_start is None:
             open_silence_start = float(start_match.group(1))
-        end_match = re.search(r"silence_end:\\s*(-?\\d+(?:\\.\\d+)?).*?silence_duration:\\s*(-?\\d+(?:\\.\\d+)?)", line)
+        end_match = re.search(r"silence_end:\s*(-?\d+(?:\.\d+)?).*?silence_duration:\s*(-?\d+(?:\.\d+)?)", line)
         if end_match and open_silence_start is not None:
             silence_total += max(0.0, float(end_match.group(2)))
             open_silence_start = None
