@@ -191,7 +191,8 @@ jobs:
           python scripts/voice_library/import_audit_catalogue.py \
             --artifact-root .audit-artifact \
             --repository-root . \
-            --run-id "${{ github.run_id }}"
+            --run-id "${{ needs.unit.outputs.audit_run_id }}" \
+            --import-run-id "${{ github.run_id }}"
       - name: Commit the populated catalogue and audit evidence
         env:
           BRANCH: ${{ github.event.pull_request.head.ref }}
