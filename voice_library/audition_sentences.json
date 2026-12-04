@@ -1,0 +1,22 @@
+{
+  "version": "voice-library-audition-v2",
+  "description": "Same four original passages are synthesized separately for every selected profile and engine.",
+  "sentences": [
+    {
+      "id": "narration",
+      "text": "The train pulled away from the platform, leaving a thin ribbon of steam drifting beneath the station lights."
+    },
+    {
+      "id": "question",
+      "text": "Mara stopped at the doorway and asked, \"Did you hear someone calling from the other side of the river?\""
+    },
+    {
+      "id": "dialogue",
+      "text": "\"I read the letter twice,\" Daniel said, \"but it still does not explain why they chose tonight.\""
+    },
+    {
+      "id": "long_line",
+      "text": "By the time the rain eased and the street lamps came on, the little town had settled into a silence that felt almost deliberate."
+    }
+  ]
+}
