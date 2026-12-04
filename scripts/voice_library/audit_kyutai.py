@@ -16,9 +16,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from faster_whisper import WhisperModel
-from huggingface_hub import HfApi, hf_hub_download
-
 from scripts.voice_library.inventory import inspect_reference
 from scripts.voice_library.registry import (
     ENGINES,
@@ -148,6 +145,8 @@ def download_variant(
     repo_path: str,
     download_dir: Path,
 ) -> Path:
+    from huggingface_hub import hf_hub_download
+
     return Path(
         hf_hub_download(
             repo_id=REPO_ID,
@@ -161,6 +160,8 @@ def download_variant(
 
 class EnglishLanguageDetector:
     def __init__(self, model_name: str = "tiny") -> None:
+        from faster_whisper import WhisperModel
+
         self.model = WhisperModel(
             model_name,
             device="cpu",
@@ -414,13 +415,15 @@ def main(argv: list[str] | None = None) -> int:
     args.download_dir.mkdir(parents=True, exist_ok=True)
     args.output_dir.mkdir(parents=True, exist_ok=True)
 
+    from huggingface_hub import HfApi
+
     api = HfApi()
     detector: EnglishLanguageDetector | None = None
     registry = load_registry(args.registry, REPO_REVISION)
-    rows: list[dict[str, Any]] = []
     summaries: dict[str, Any] = {}
 
     for pool in pools:
+        rows: list[dict[str, Any]] = []
         candidates = source_candidates(api, pool)
         if args.limit:
             candidates = candidates[:args.limit]
