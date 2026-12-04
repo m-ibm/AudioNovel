@@ -206,3 +206,24 @@ $PY scripts/voice_library/set_review.py \
 Approval is refused until that engine has generated all audition sentences successfully. A rejected voice remains in the catalog but is excluded from assignment. The engine-specific assignment index updates as soon as you record the review.
 
 Reference audio is downloaded to `Working_files/voice_library/references/` and verified against its recorded SHA-256 before audition. Temporary symlinks and the generated test book CSV are removed when the runner exits; generated WAVs and the audit index are retained.
+
+## Completed English-source audit (2026-12-04)
+
+The completed audit used the pinned Kyutai revision `323332d33f997de8394f24a193e1a76df720e01a` and multilingual `faster-whisper/tiny` language identification. The [completed GitHub Actions run](https://github.com/m-ibm/AudioNovel/actions/runs/47369643151) produced the row-level results now retained under `voice_library/audit-results/`.
+
+| Source pool | Files found at pinned revision | Automatic pass | Review only | Failed |
+|---|---:|---:|---:|---:|
+| Unmute donations | 228 | 143 | 63 | 22 |
+| VCTK | 105 | 105 | 0 | 0 |
+| EARS | 107 | 106 | 1 | 0 |
+| **Total** | **440** | **354** | **64** | **22** |
+
+The source survey reports 445 entries (228 + 110 + 107), but the pinned Kyutai tree contained only 105 files matching the selected VCTK `pXXX_023.wav` naming pattern. The five-entry difference is unresolved; no missing VCTK profiles were invented or added. The audit's 440 is the number of actual source records screened by this run, not a revised upstream dataset claim.
+
+All **354 automatic passes** are now in `profiles.csv` and `voice_registry.json`, with source speaker ID, collection, licence, attribution, selected original/enhanced variant, SHA-256, language confidence, transcript word count and audio measurements. The catalogue has 380 records in total: the original 26 legacy profiles plus 354 newly screened source profiles. Fifty-three of the passing profiles use an enhanced source variant; those remain the same source speakers, not extra profiles.
+
+The 64 review-only entries and 22 failures are retained in the per-pool audit CSVs under `audit-results/`; they are not included in the automatic candidate indexes. Review reasons include uncertain/low-confidence English detection, substantial silence, near-full-scale peaks and insufficient recognized speech. Confidently non-English examples are excluded.
+
+**What this result means:** an automatic pass establishes that the selected source recording passed the stated language, transcript and technical-file gates. It does not establish that the voice sounds natural, is suitable for long-form narration, is distinct from another dataset contributor, or works with Pocket, OpenVoice or XTTS. Every new profile still has `not_tested` engine states and `not_auditioned` listener status. The engine-specific audition and manual review remain the next step before any profile is assignment-ready.
+
+The importer checks that every `automatic_status=pass` CSV profile appears exactly once in the artifact registry and in all three engine candidate indexes before updating the tracked files. It preserves any existing human review fields when the selected reference SHA-256 is unchanged.
