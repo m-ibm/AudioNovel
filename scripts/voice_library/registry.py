@@ -116,6 +116,7 @@ def add_automatic_pass(registry: dict[str, Any], profile: dict[str, Any]) -> boo
     else:
         profile["engines"] = {
             engine: {
+                "reference_compatibility": "not_tested",
                 "generation_test": "not_run",
                 "user_review": "pending",
                 "assignment_ready": False,
