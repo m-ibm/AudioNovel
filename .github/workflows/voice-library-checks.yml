@@ -22,9 +22,27 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.10"
+      - name: Install FFmpeg if needed
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y ffmpeg
+          fi
       - name: Check Python syntax
         run: |
           python -m py_compile scripts/voice_library/inventory.py
           python -m py_compile tests/test_voice_library_inventory.py
       - name: Test inventory parsing and traversal
         run: python -m unittest discover -s tests -p "test_voice_library_inventory.py" -v
+      - name: Inventory bundled reference audio
+        run: |
+          python scripts/voice_library/inventory.py \
+            --voices-dir tortoise/voices \
+            --output Working_files/voice_library/legacy-reference-inventory.csv
+      - name: Upload bundled reference inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: voice-library-legacy-inventory
+          path: Working_files/voice_library/legacy-reference-inventory.csv
+          if-no-files-found: error
+          retention-days: 30
