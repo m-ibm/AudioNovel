@@ -6,6 +6,10 @@ import argparse
 import json
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 from scripts.voice_library.registry import assignable_profiles, load_registry
 
 ROOT = Path(__file__).resolve().parents[2]
