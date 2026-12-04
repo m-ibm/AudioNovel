@@ -29,6 +29,20 @@ class VoiceRegistryTests(unittest.TestCase):
             )
         self.assertEqual(registry.assignable_profiles(data, "pocket"), [])
 
+    def test_scanner_profile_automatic_audit_status_is_indexed(self):
+        data = registry.empty_registry()
+        profile = {
+            "profile_id": "unmute-0a67",
+            "reference": {"sha256": "c" * 64},
+            "automatic_audit": {"status": "pass"},
+        }
+        registry.add_automatic_pass(data, profile)
+        for engine in registry.ENGINES:
+            self.assertEqual(
+                data["engines"][engine]["auto_candidate_profile_ids"],
+                ["unmute-0a67"],
+            )
+
     def test_pass_and_approval_are_engine_specific(self):
         data = registry.empty_registry()
         registry.add_automatic_pass(data, self.profile())
