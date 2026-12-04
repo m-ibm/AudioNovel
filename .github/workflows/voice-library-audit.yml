@@ -45,7 +45,7 @@ permissions:
 
 jobs:
   unit:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -75,9 +75,14 @@ jobs:
           python -m unittest discover -s tests -p "test_voice_library_inventory.py" -v
           python -m unittest discover -s tests -p "test_voice_library_audit.py" -v
           python -m unittest discover -s tests -p "test_voice_library_registry.py" -v
+          python scripts/voice_library/audit_kyutai.py --help >/dev/null
+          python scripts/voice_library/audition.py --help >/dev/null
+          python scripts/voice_library/set_review.py --help >/dev/null
+          python scripts/voice_library/list_assignable.py --help >/dev/null
 
   candidate-audit:
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
+    needs: unit
+    if: ${{ always() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && needs.unit.result == 'success')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
