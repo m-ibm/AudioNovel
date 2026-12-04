@@ -1,0 +1,8 @@
+# Local virtual environments, model repositories, and downloaded checkpoints
+.venvs/
+vendor/
+__pycache__/
+*.py[cod]
+run_*/
+references/
+*.partial
