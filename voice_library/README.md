@@ -101,3 +101,108 @@ For Pocket and OpenVoice, the current adapter performs required decoding/resampl
 6. Curate the final set for sustained audiobook narration, not just a pleasing ten-second clip. Review longer continuous generated passages for intelligibility, fatigue, identity consistency and artifacts.
 
 The first implementation slice establishes the source register, the existing-profile baseline, a non-destructive technical inventory, and a reproducible audition text. It does not claim that 100 voices have already been selected or that any external profile has passed engine testing.
+
+
+## Incremental English-candidate audit
+
+The pinned Kyutai source revision is `323332d33f997de8394f24a193e1a76df720e01a`. The scanner enumerates one source recording per speaker from each pool:
+
+- Unmute donations: the original `voice-donations/<id>.wav` for each donor (228 expected). The matching `_enhanced.wav`, where present, is an alternate version of that same person, not a second candidate.
+- VCTK: `vctk/pXXX_023.wav` (110 expected), the selected mic1 sentence 23 recording. The enhanced copy is an alternate for the same speaker.
+- EARS: `ears/pXXX/freeform_speech_01.wav` (107 expected), the selected middle ten seconds. The enhanced copy is an alternate for the same speaker.
+
+The scanner uses the source file list, not the count written in the README, to enumerate actual candidates. If the tree differs from the expected counts, it prints the discovered count rather than fabricating missing profiles. It does not include Expresso because the 445 pool refers specifically to Unmute + VCTK + EARS; we can add further source pools as a separate expansion.
+
+### Automatic pass criteria
+
+Each original recording is checked first; an available enhanced alternative is tested only as a fallback if the original does not pass. The selection is not an extra voice. The scanner then performs multilingual Whisper language identification and transcription.
+
+A profile is added immediately to `voice_registry.json` only when all pass criteria are met:
+
+- Detected language is English (`en`) with language probability at least 0.70.
+- At least four words are transcribed and the mean Whisper no-speech probability is below 0.60.
+- Duration is 5–30 seconds.
+- Sample rate is at least 16 kHz and the file has one or two channels.
+- Mean level is between -45 and -8 dBFS.
+- Detected silence is at most 35%.
+- FFprobe and FFmpeg can decode and measure the file.
+
+Hard failures (such as a confidently non-English recording, duration below 3 seconds or above 60 seconds, an unsupported sample format, extreme level or more than 60% silence) are excluded. Borderline clips, uncertain language and near-full-scale peaks go to **review**, not the automatic-pass registry. These checks screen for language and basic file usability; they do not establish naturalness, accent quality, lack of background noise, speaker identity consistency or audiobook suitability. The thresholds are deliberately conservative and may be tuned based on the audit report.
+
+Run the full scan locally (requires `ffmpeg`, `ffprobe`, `faster-whisper` and `huggingface_hub`):
+
+```bash
+python -m pip install "faster-whisper>=1.1,<2" "huggingface_hub>=0.27,<2"
+python scripts/voice_library/audit_kyutai.py --pool all
+```
+
+The GitHub Actions workflow **Voice library audit** runs the complete scan after the pull-request unit tests pass. It also supports a manually triggered run for one pool or a limited sample. Results are uploaded as a workflow artifact; the JSON registry is written and flushed atomically after each passing profile, so a partial run preserves earlier passes.
+
+The registry is append/update by stable profile ID and source SHA. Re-running the same source hash preserves per-engine generation results and your existing listening decisions. If the chosen source audio hash changes, prior engine results and approvals are reset.
+
+## Machine-readable engine assignment registry
+
+`voice_registry.json` is the source of truth for the assignment phase. `voice_registry.schema.json` describes its structure. There are three independent engine indexes:
+
+- `engines.pocket.auto_candidate_profile_ids`
+- `engines.openvoice.auto_candidate_profile_ids`
+- `engines.xtts.auto_candidate_profile_ids`
+
+An automatic pass puts the profile into the candidate index for each reference-cloning engine. It does **not** claim that engine compatibility has been tested. Each profile starts with `reference_compatibility: "not_tested"`, `generation_test: "not_run"` and `user_review: "pending"`.
+
+After the audition runner generates every sentence successfully for one engine, its `generation_test` becomes `"passed"` and reference compatibility becomes `"confirmed"`. It is still not assignable until the human listening decision for that same engine is `"approved"`. The assignment phase must read `engines.<engine>.assignment_ready_profile_ids` (or call the helper below), not the automatic candidate index.
+
+To list the approved references for a target engine:
+
+```bash
+python scripts/voice_library/list_assignable.py --engine pocket
+python scripts/voice_library/list_assignable.py --engine openvoice --format ids
+python scripts/voice_library/list_assignable.py --engine xtts
+```
+
+## Generate comparable audition samples
+
+The test runner creates four separate English sentences for each selected profile and runs them through the **production incremental renderer**. It therefore exercises the same reference preparation and the same engine adapters as audiobook generation. It does not use Kokoro: Kokoro is preset-voice synthesis, not voice cloning from these references.
+
+Run from the repository root, using the established XTTS/orchestrator environment:
+
+```bash
+PY=tts_comparison/.venvs/xtts/bin/python
+
+# First five profiles present in all three engine candidate lists:
+$PY scripts/voice_library/audition.py --engine all --limit 5
+
+# Generate a set for one engine only:
+$PY scripts/voice_library/audition.py --engine pocket --limit 5
+
+# Test specific automatic-pass candidates:
+$PY scripts/voice_library/audition.py --engine all \
+  --profile-id unmute-0a67 --profile-id vctk-p225
+
+# Run every automatic-pass candidate (potentially a large render):
+$PY scripts/voice_library/audition.py --engine all --all
+```
+
+Each profile produces four individual WAVs per engine:
+
+- `Working_files/voice_library/auditions/pocket/`
+- `Working_files/voice_library/auditions/openvoice/`
+- `Working_files/voice_library/auditions/xtts/`
+
+The corresponding `audition-index-*.csv` records the sentence, profile, engine, output path and generation status. The four passages are stored in `audition_sentences.json`. The script saves an engine-specific generation result in `voice_registry.json`; a failed render for one engine does not invalidate another engine's result.
+
+### Record listening approval
+
+After listening to a profile's samples, record your decision separately for each engine:
+
+```bash
+$PY scripts/voice_library/set_review.py \
+  --profile-id unmute-0a67 --engine pocket --decision approved
+
+$PY scripts/voice_library/set_review.py \
+  --profile-id unmute-0a67 --engine openvoice --decision rejected
+```
+
+Approval is refused until that engine has generated all audition sentences successfully. A rejected voice remains in the catalog but is excluded from assignment. The engine-specific assignment index updates as soon as you record the review.
+
+Reference audio is downloaded to `Working_files/voice_library/references/` and verified against its recorded SHA-256 before audition. Temporary symlinks and the generated test book CSV are removed when the runner exits; generated WAVs and the audit index are retained.
