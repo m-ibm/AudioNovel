@@ -1,0 +1,78 @@
+"""Focused tests for engine-specific voice assignment eligibility."""
+from __future__ import annotations
+
+import tempfile
+import unittest
+from pathlib import Path
+
+from scripts.voice_library import registry
+
+
+class VoiceRegistryTests(unittest.TestCase):
+    def profile(self, profile_id="voice-1", digest="a" * 64):
+        return {
+            "profile_id": profile_id,
+            "reference": {"sha256": digest},
+            "automatic_status": "pass",
+        }
+
+    def test_auto_pass_is_listed_as_candidate_for_all_reference_cloning_engines(self):
+        data = registry.empty_registry("pinned-revision")
+        registry.add_automatic_pass(data, self.profile())
+        self.assertEqual(data["engines"]["pocket"]["auto_candidate_profile_ids"], ["voice-1"])
+        self.assertEqual(data["engines"]["openvoice"]["auto_candidate_profile_ids"], ["voice-1"])
+        self.assertEqual(data["engines"]["xtts"]["auto_candidate_profile_ids"], ["voice-1"])
+        self.assertEqual(registry.assignable_profiles(data, "pocket"), [])
+
+    def test_pass_and_approval_are_engine_specific(self):
+        data = registry.empty_registry()
+        registry.add_automatic_pass(data, self.profile())
+        registry.update_engine_result(data, "voice-1", "pocket", generation_test="passed")
+        self.assertEqual(registry.assignable_profiles(data, "pocket"), [])
+        registry.update_engine_result(data, "voice-1", "pocket", user_review="approved")
+        self.assertEqual([p["profile_id"] for p in registry.assignable_profiles(data, "pocket")], ["voice-1"])
+        self.assertEqual(registry.assignable_profiles(data, "openvoice"), [])
+        self.assertEqual(registry.assignable_profiles(data, "xtts"), [])
+
+    def test_approval_is_rejected_when_engine_generation_has_not_passed(self):
+        data = registry.empty_registry()
+        registry.add_automatic_pass(data, self.profile())
+        with self.assertRaisesRegex(ValueError, "Invalid generation"):
+            registry.update_engine_result(data, "voice-1", "pocket", generation_test="unknown")
+
+    def test_same_sha_rerun_preserves_review_decisions(self):
+        data = registry.empty_registry()
+        registry.add_automatic_pass(data, self.profile())
+        registry.update_engine_result(
+            data, "voice-1", "xtts", generation_test="passed", user_review="approved"
+        )
+        registry.add_automatic_pass(data, self.profile())
+        state = data["profiles"]["voice-1"]["engines"]["xtts"]
+        self.assertEqual(state["generation_test"], "passed")
+        self.assertEqual(state["user_review"], "approved")
+
+    def test_changed_sha_resets_review_decisions(self):
+        data = registry.empty_registry()
+        registry.add_automatic_pass(data, self.profile())
+        registry.update_engine_result(
+            data, "voice-1", "xtts", generation_test="passed", user_review="approved"
+        )
+        registry.add_automatic_pass(data, self.profile(digest="b" * 64))
+        state = data["profiles"]["voice-1"]["engines"]["xtts"]
+        self.assertEqual(state["generation_test"], "not_run")
+        self.assertEqual(state["user_review"], "pending")
+
+    def test_registry_is_written_atomically_and_reloaded(self):
+        data = registry.empty_registry("revision")
+        registry.add_automatic_pass(data, self.profile())
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "nested" / "voice_registry.json"
+            registry.save_registry(data, path)
+            self.assertTrue(path.is_file())
+            self.assertFalse(list(path.parent.glob("*.tmp")))
+            loaded = registry.load_registry(path)
+        self.assertEqual(loaded, data)
+
+
+if __name__ == "__main__":
+    unittest.main()
