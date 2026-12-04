@@ -327,7 +327,7 @@ def build_profile(
     now = datetime.now(timezone.utc).isoformat()
     engine_states = {
         engine: {
-            "reference_compatible": True,
+            "reference_compatibility": "not_tested",
             "generation_test": "not_run",
             "user_review": "pending",
             "assignment_ready": False,
