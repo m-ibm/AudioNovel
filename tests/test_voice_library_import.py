@@ -208,7 +208,7 @@ class ImportAuditCatalogueTests(unittest.TestCase):
             self.assertEqual(imported["pocket_status"], "not_tested")
             self.assertEqual(imported["audition_status"], "not_auditioned")
             self.assertEqual(imported["recording_quality_review"], "not_assessed")
-            self.assertNotIn("ears-p001", ids - {"legacy.M"})
+            self.assertNotIn("unmute-noise", ids)
 
     def test_reimport_of_same_sha_preserves_human_review_fields(self):
         with tempfile.TemporaryDirectory() as tmp:
