@@ -99,10 +99,17 @@ jobs:
         env:
           HF_HUB_DISABLE_TELEMETRY: "1"
         run: |
+          POOL="${{ github.event.inputs.pool }}"
+          LIMIT="${{ github.event.inputs.limit }}"
+          WHISPER="${{ github.event.inputs.whisper_model }}"
+          : "${POOL:=all}"
+          : "${LIMIT:=0}"
+          : "${WHISPER:=tiny}"
+          echo "Pool=$POOL limit=$LIMIT Whisper=$WHISPER"
           python scripts/voice_library/audit_kyutai.py \
-            --pool "${{ github.event.inputs.pool }}" \
-            --limit "${{ github.event.inputs.limit }}" \
-            --whisper-model "${{ github.event.inputs.whisper_model }}"
+            --pool "$POOL" \
+            --limit "$LIMIT" \
+            --whisper-model "$WHISPER"
       - name: Upload incremental audit results and voice registry
         if: always()
         uses: actions/upload-artifact@v4
