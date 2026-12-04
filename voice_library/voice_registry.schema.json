@@ -100,14 +100,12 @@
     "engineStatus": {
       "type": "object",
       "required": [
+        "reference_compatibility",
         "generation_test",
         "user_review",
         "assignment_ready"
       ],
       "properties": {
-        "reference_compatible": {
-          "type": "boolean"
-        },
         "generation_test": {
           "enum": [
             "not_run",
@@ -124,6 +122,13 @@
         },
         "assignment_ready": {
           "type": "boolean"
+        },
+        "reference_compatibility": {
+          "enum": [
+            "not_tested",
+            "confirmed",
+            "failed"
+          ]
         }
       }
     },
