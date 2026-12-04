@@ -1,0 +1,30 @@
+name: Voice library checks
+
+on:
+  push:
+    paths:
+      - "voice_library/**"
+      - "scripts/voice_library/**"
+      - "tests/test_voice_library_inventory.py"
+      - ".github/workflows/voice-library-checks.yml"
+  pull_request:
+    paths:
+      - "voice_library/**"
+      - "scripts/voice_library/**"
+      - "tests/test_voice_library_inventory.py"
+      - ".github/workflows/voice-library-checks.yml"
+
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Check Python syntax
+        run: |
+          python -m py_compile scripts/voice_library/inventory.py
+          python -m py_compile tests/test_voice_library_inventory.py
+      - name: Test inventory parsing and traversal
+        run: python -m unittest discover -s tests -p "test_voice_library_inventory.py" -v
