@@ -44,6 +44,12 @@ Useful source references:
 - [CML-TTS](https://openslr.org/146/)
 - [Voice-Zero](https://github.com/OwenTyme/voice-zero)
 
+## Measured baseline scan
+
+The tracked reference audio has now been scanned by CI: 81 files across the 26 existing profiles, with no decode/probe errors. The measured durations, sample formats, short-clip flags and findings for the two known Pocket failures are recorded in [`legacy-reference-scan.md`](legacy-reference-scan.md). Download the row-level CSV from the linked [workflow run](https://github.com/m-ibm/AudioNovel/actions/runs/47361602210).
+
+These measurements do not establish voice quality or engine compatibility. In particular, the two known Pocket failures are not explained by an obvious uniquely low or near-full-scale input level; issue #26 still requires controlled renderer-level reproduction.
+
 ## Metadata policy
 
 Keep **source metadata** separate from **listening impressions**:
