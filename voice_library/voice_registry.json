@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "source_repository": "kyutai/tts-voices",
+  "source_revision": "323332d33f997de8394f24a193e1a76df720e01a",
+  "profiles": {},
+  "engines": {
+    "pocket": {
+      "auto_candidate_profile_ids": [],
+      "generation_passed_profile_ids": [],
+      "assignment_ready_profile_ids": []
+    },
+    "openvoice": {
+      "auto_candidate_profile_ids": [],
+      "generation_passed_profile_ids": [],
+      "assignment_ready_profile_ids": []
+    },
+    "xtts": {
+      "auto_candidate_profile_ids": [],
+      "generation_passed_profile_ids": [],
+      "assignment_ready_profile_ids": []
+    }
+  }
+}
