@@ -279,12 +279,13 @@ def resolve_speaker_aliases(
     resolved: dict[str, str] = {}
     for speaker in speakers:
         current = speaker
-        visited: set[str] = set()
+        visited: list[str] = []
         while current in direct:
             if current in visited:
-                cycle = " -> ".join([*visited, current])
+                cycle_start = visited.index(current)
+                cycle = " -> ".join([*visited[cycle_start:], current])
                 raise AssignmentError(f"Speaker alias cycle detected: {cycle}")
-            visited.add(current)
+            visited.append(current)
             current = direct[current]
         resolved[speaker] = current
     return resolved
@@ -500,9 +501,11 @@ def plan_assignments(
                 for profile_id in tiers[tier]:
                     if profile_gender(profile_id, profiles[profile_id], engine) == gender:
                         chosen = (profile_id, f"reused_{tier}")
+                        word_count = word_counts[speaker]
+                        word_label = "word" if word_count == 1 else "words"
                         warnings.append(
                             f"No unused {gender} voice remained for character #{character_number} "
-                            f"{speaker!r} ({word_counts[speaker]:,} words); reusing {profile_id!r}."
+                            f"{speaker!r} ({word_count:,} {word_label}); reusing {profile_id!r}."
                         )
                         break
                 if chosen:
