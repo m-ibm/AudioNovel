@@ -97,7 +97,7 @@ def format_cast_table(
         max(len(headers[4]), max((len(row[4]) for row in table_rows), default=0)),
         max(len(headers[5]), max((len(row[5]) for row in table_rows), default=0)),
     ]
-    def render(values: tuple[str, ...], header: bool = False) -> str:
+    def render(values: tuple[str, ...]) -> str:
         return (
             f"{values[0]:>{widths[0]}}  "
             f"{values[1]:<{widths[1]}}  "
