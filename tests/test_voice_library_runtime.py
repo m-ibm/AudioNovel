@@ -102,6 +102,48 @@ class VoiceRuntimeTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "escapes the project root"):
                 runtime.resolve_profile_reference_files(root, profile)
 
+    def test_assignment_requires_approved_external_but_allows_pending_train_manual_choice(self):
+        profiles = {
+            "ears-p004": {
+                "profile_type": "external",
+                "source": {"assignment_permitted": True},
+                "engines": {
+                    "pocket": {"generation_test": "passed", "user_review": "approved"}
+                },
+            },
+            "unmute-0001": {
+                "profile_type": "external",
+                "source": {"assignment_permitted": True},
+                "engines": {
+                    "pocket": {"generation_test": "not_run", "user_review": "pending"}
+                },
+            },
+            "train_atkins.F": {
+                "profile_type": "legacy",
+                "source": {"assignment_permitted": False},
+                "engines": {
+                    "pocket": {"generation_test": "not_run", "user_review": "pending"}
+                },
+            },
+            "william.M": {
+                "profile_type": "legacy",
+                "source": {"assignment_permitted": False},
+                "engines": {
+                    "pocket": {"generation_test": "not_run", "user_review": "rejected"}
+                },
+            },
+        }
+        self.assertEqual(
+            runtime.voice_assignment_issues(
+                profiles, ["ears-p004", "train_atkins.F"], "pocket"
+            ),
+            {},
+        )
+        issues = runtime.voice_assignment_issues(
+            profiles, ["unmute-0001", "william.M"], "pocket"
+        )
+        self.assertEqual(set(issues), {"unmute-0001", "william.M"})
+
     def test_rejected_profiles_are_engine_specific(self):
         profiles = {
             "william.M": {
