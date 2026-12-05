@@ -85,6 +85,50 @@ class VoiceRegistryTests(unittest.TestCase):
         self.assertEqual(state["generation_test"], "not_run")
         self.assertEqual(state["user_review"], "pending")
 
+    def test_legacy_profile_is_catalogued_but_not_an_automatic_candidate(self):
+        data = registry.empty_registry()
+        legacy = {
+            "profile_id": "original.M",
+            "profile_type": "legacy",
+            "automatic_audit": {"status": "not_assessed"},
+            "source": {"assignment_priority": 0, "assignment_permitted": False},
+            "engines": {
+                engine: {
+                    "reference_compatibility": "not_tested",
+                    "generation_test": "not_run",
+                    "user_review": "pending",
+                    "assignment_ready": False,
+                }
+                for engine in registry.ENGINES
+            },
+        }
+        data["profiles"]["original.M"] = legacy
+        registry.refresh_engine_indexes(data)
+        for engine in registry.ENGINES:
+            self.assertEqual(data["engines"][engine]["auto_candidate_profile_ids"], [])
+            self.assertEqual(registry.assignable_profiles(data, engine), [])
+
+    def test_original_profiles_rank_before_external_after_compatibility_and_permission(self):
+        data = registry.empty_registry()
+        data["profiles"] = {
+            "ears-p001": {
+                "profile_id": "ears-p001",
+                "source": {"assignment_priority": 1, "assignment_permitted": True},
+                "engines": {"pocket": {"generation_test": "passed", "user_review": "approved"}},
+            },
+            "original.M": {
+                "profile_id": "original.M",
+                "profile_type": "legacy",
+                "source": {"assignment_priority": 0, "assignment_permitted": True},
+                "engines": {"pocket": {"generation_test": "passed", "user_review": "approved"}},
+            },
+        }
+        registry.refresh_engine_indexes(data)
+        self.assertEqual(
+            [p["profile_id"] for p in registry.assignable_profiles(data, "pocket")],
+            ["original.M", "ears-p001"],
+        )
+
     def test_registry_is_written_atomically_and_reloaded(self):
         data = registry.empty_registry("revision")
         registry.add_automatic_pass(data, self.profile())
