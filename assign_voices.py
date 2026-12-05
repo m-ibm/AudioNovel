@@ -108,7 +108,7 @@ def format_cast_table(
         )
     lines = [render(headers), render(tuple("-" * width for width in widths))]
     lines.extend(render(row) for row in table_rows)
-    return "\\n".join(lines)
+    return "\n".join(lines)
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
