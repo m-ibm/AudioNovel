@@ -59,16 +59,18 @@ From the repository root, using the XTTS/orchestrator Python environment:
 
 ```bash
 PY=tts_comparison/.venvs/xtts/bin/python
-$PY assign_voices.py --tts-engine pocket
+$PY assign_voices.py --tts-engine pocket --force
 ```
 
 Preview without changing the CSV:
 
 ```bash
-$PY assign_voices.py --tts-engine pocket --dry-run
+$PY assign_voices.py --tts-engine pocket --force --dry-run
 ```
 
-The default priority is applied separately within the reviewed speaker-gender pool:
+**Characters are ranked by importance before any voice is assigned.** The command counts whitespace-delimited words in every `Text` row for each `Speaker`, sums them across the complete book, then sorts characters by descending total spoken-word count. Ties are broken deterministically by the speaker ID, not by CSV order. The rank is calculated separately within each `assigned_gender` pool, following the existing full-book cast-ranking logic retained for [issue #24](https://github.com/m-ibm/AudioNovel/issues/24) and [issue #25](https://github.com/m-ibm/AudioNovel/issues/25).
+
+The voice priority is then applied to characters in that importance order, separately within each gender pool:
 
 1. VCTK voices with a listening score of **9**.
 2. Original `train_*` voices.
@@ -76,7 +78,9 @@ The default priority is applied separately within the reviewed speaker-gender po
 4. VCTK voices with a listening score of **7**.
 5. Other approved external voices (for example, Unmute and EARS) only after the earlier pools are exhausted.
 
-A voice is not reused for another speaker while an unused eligible voice of the matching gender remains. Reuse is reported only after that pool is exhausted. VCTK scores are the recorded Pocket listening ratings; each selected external voice must also be generation-passed and approved for the requested engine. Rejected, failed, pending external and permission-blocked external profiles are never auto-assigned.
+Thus the most important female character receives the highest-priority available female voice, and the most important male character receives the highest-priority available male voice. A voice is not reused for another character while an unused eligible voice of the matching gender remains. Reuse is reported only after that pool is exhausted. VCTK scores are the recorded Pocket listening ratings; each selected external voice must also be generation-passed and approved for the requested engine. Rejected, failed, pending external and permission-blocked external profiles are never auto-assigned.
+
+The command prints the cast ranking and records `voice_assignment_importance_rank` (within gender) and `voice_assignment_word_count` (whole-book total) in `book.csv`, so the allocation can be audited.
 
 The original `train_*` references remain marked in the registry as provenance/permission-hold and are included in this local assignment order only because this project explicitly requested them. Their current registry note limits them to local/internal testing pending provenance review; this does not clear commercial or redistribution rights.
 
@@ -86,7 +90,7 @@ The `assigned_gender` column is authoritative and accepts `Male` / `Female` (or 
 $PY assign_voices.py --tts-engine pocket --override 'Narrator=train_atkins.F'
 ```
 
-Existing valid assignments are preserved when rerunning for the same engine. Use `--force` to rebuild every speaker mapping according to the priority order. The command also accepts `--book-csv PATH`, `--registry PATH`, multiple `--override SPEAKER=PROFILE_ID` options, and `--dry-run`. It writes `voice_actor`, `voice_assignment_engine` and `voice_assignment_tier` to `book.csv`.
+Existing valid assignments are preserved when rerunning for the same engine. When replacing a previous/legacy cast mapping and applying the new importance ranking, use `--force` (including on the first `--dry-run` preview) to rebuild every speaker mapping according to the full-book importance ranking and priority order. The command also accepts `--book-csv PATH`, `--registry PATH`, multiple `--override SPEAKER=PROFILE_ID` options, and `--dry-run`. It writes `voice_actor`, `voice_assignment_engine`, `voice_assignment_tier`, `voice_assignment_importance_rank` and `voice_assignment_word_count` to `book.csv`.
 
 The cloned-reference assignment command supports Pocket, XTTS and OpenVoice. Kokoro uses its own preset-voice assignment path in the renderer and is not assigned by this command. The legacy GUI/headless paths remain separate and do not call this command; use the four-stage incremental path for this deterministic assignment workflow.
 

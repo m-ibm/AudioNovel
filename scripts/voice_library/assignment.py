@@ -238,6 +238,47 @@ def _ordered_speakers(rows: list[dict[str, Any]]) -> list[str]:
     return list(result)
 
 
+def speaker_importance(
+    rows: list[dict[str, Any]],
+    genders_by_speaker: dict[str, str | None] | None = None,
+) -> tuple[list[str], dict[str, int], dict[str, int]]:
+    """Rank characters by total spoken words across the complete book.
+
+    Word counting deliberately matches the existing Kokoro cast ranking:
+    whitespace-delimited tokens across every Text row for a Speaker.
+    Ties are deterministic by speaker ID, never by CSV row order. The rank
+    resets within each known gender pool because voice candidates are gendered.
+    """
+    speakers = _ordered_speakers(rows)
+    genders = genders_by_speaker if genders_by_speaker is not None else speaker_genders(rows)
+    word_counts = {speaker: 0 for speaker in speakers}
+    for row in rows:
+        speaker = str(row.get("Speaker", "") or "").strip()
+        text = str(row.get("Text", "") or "")
+        word_counts[speaker] += len(text.split())
+
+    rank_by_gender: dict[str, int] = {}
+    for gender in ("female", "male"):
+        ranked = sorted(
+            (
+                speaker for speaker in speakers
+                if genders.get(speaker) == gender
+            ),
+            key=lambda speaker: (-word_counts[speaker], speaker.casefold(), speaker),
+        )
+        for rank, speaker in enumerate(ranked, start=1):
+            rank_by_gender[speaker] = rank
+
+    # Assignment iteration is by overall importance, with stable speaker-ID
+    # tie-breaking. Since candidate pools are gender-specific, this preserves
+    # the same priority order independently for male and female speakers.
+    ordered = sorted(
+        speakers,
+        key=lambda speaker: (-word_counts[speaker], speaker.casefold(), speaker),
+    )
+    return ordered, rank_by_gender, word_counts
+
+
 def _existing_actor(rows: list[dict[str, Any]], speaker: str) -> str | None:
     actors = {
         str(row.get("voice_actor", "") or "").strip()
@@ -284,6 +325,7 @@ def plan_assignments(
         )
     speakers = _ordered_speakers(rows)
     genders_by_speaker = speaker_genders(rows)
+    ranked_speakers, _gender_ranks, _word_counts = speaker_importance(rows, genders_by_speaker)
     override_map = _override_map(overrides)
     unknown_overrides = sorted(set(override_map) - set(speakers))
     if unknown_overrides:
@@ -315,7 +357,7 @@ def plan_assignments(
         )
 
     # Preserve one valid mapping per speaker unless forced or switching engines.
-    for speaker in speakers:
+    for speaker in ranked_speakers:
         if speaker in override_map:
             actor = override_map[speaker]
             if not _manual_actor_is_valid(actor, profiles, engine, project_root):
@@ -342,7 +384,7 @@ def plan_assignments(
                     continue
                 warnings.append(f"Replacing invalid/rejected existing assignment {speaker!r}={existing!r}.")
 
-    for speaker in speakers:
+    for speaker in ranked_speakers:
         if speaker in assignments:
             continue
         gender = genders_by_speaker.get(speaker)
@@ -396,4 +438,6 @@ def plan_assignments(
         assignments[speaker] = chosen
         used_profiles.add(chosen[0])
 
+    # Keep CLI/report order aligned with the full-book importance ranking.
+    assignments = {speaker: assignments[speaker] for speaker in ranked_speakers}
     return assignments, warnings
