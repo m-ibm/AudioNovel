@@ -27,8 +27,12 @@ def read_book(path: Path) -> tuple[list[str], list[dict[str, Any]]]:
         reader = csv.DictReader(handle)
         if not reader.fieldnames:
             raise AssignmentError(f"book.csv has no header: {path}")
-        if "Speaker" not in reader.fieldnames:
-            raise AssignmentError("book.csv must contain a 'Speaker' column")
+        missing = {"Speaker", "Text"} - set(reader.fieldnames)
+        if missing:
+            raise AssignmentError(
+                "book.csv is missing required column(s) for importance-based voice assignment: "
+                + ", ".join(sorted(missing))
+            )
         fieldnames = list(reader.fieldnames)
         rows = list(reader)
     if not rows:
