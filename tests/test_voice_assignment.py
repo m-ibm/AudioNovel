@@ -108,6 +108,16 @@ class VoiceAssignmentTests(unittest.TestCase):
         self.assertEqual(reversed_ranks, ranks)
         self.assertEqual(reversed_counts, counts)
 
+    def test_equal_importance_ties_break_by_speaker_id_not_csv_order(self):
+        rows = [
+            {"Speaker": "char-b.M", "assigned_gender": "Male", "Text": "same spoken words"},
+            {"Speaker": "char-a.M", "assigned_gender": "Male", "Text": "same spoken words"},
+        ]
+        forward = speaker_importance(rows)
+        reverse = speaker_importance(list(reversed(rows)))
+        self.assertEqual(forward[0], ["char-a.M", "char-b.M"])
+        self.assertEqual(reverse, forward)
+
     def test_most_important_character_gets_highest_priority_voice_not_first_csv_speaker(self):
         profiles = {
             "vctk-p225": self.add_external(external_profile("vctk-p225", "vctk", 9, "male")),
