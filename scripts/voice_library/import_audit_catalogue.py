@@ -248,6 +248,10 @@ def import_artifact(
 
     catalogue = {row["profile_id"]: row for row in existing_rows}
     for profile_id, profile in profiles.items():
+        # Legacy entries already have curated CSV rows and do not have Kyutai
+        # automatic-audit fields. Preserve them as registry/catalogue records.
+        if profile.get("profile_type") == "legacy":
+            continue
         new_row = _build_profile_row(profile, revision)
         old = catalogue.get(profile_id)
         if old:
