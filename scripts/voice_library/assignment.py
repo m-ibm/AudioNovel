@@ -274,7 +274,7 @@ def speaker_importance(
     # the same priority order independently for male and female speakers.
     ordered = sorted(
         speakers,
-        key=lambda speaker: (-word_counts[speaker], speaker.casefold()),
+        key=lambda speaker: (-word_counts[speaker], speaker.casefold(), speaker),
     )
     return ordered, rank_by_gender, word_counts
 
