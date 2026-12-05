@@ -1,0 +1,348 @@
+"""Deterministic, engine-aware speaker-to-voice assignment for prepared books."""
+from __future__ import annotations
+
+import re
+from collections import OrderedDict
+from pathlib import Path
+from typing import Any, Iterable
+
+from scripts.voice_library.registry import ENGINES
+
+AUDIO_SUFFIXES = {".wav", ".mp3"}
+TIER_ORDER = (
+    "vctk_rating_9",
+    "train_original",
+    "vctk_rating_8",
+    "vctk_rating_7",
+    "other_approved",
+)
+TIER_LABELS = {
+    "vctk_rating_9": "VCTK rating 9",
+    "train_original": "original train_* voice",
+    "vctk_rating_8": "VCTK rating 8",
+    "vctk_rating_7": "VCTK rating 7",
+    "other_approved": "other approved voice (fallback)",
+}
+
+
+class AssignmentError(ValueError):
+    """Raised when a book cannot be assigned without guessing."""
+
+
+def speaker_gender(speaker: str) -> str | None:
+    """Read the explicit legacy .M/.F speaker suffix; do not infer from names."""
+    value = str(speaker or "").strip()
+    if re.search(r"\.M$", value, re.IGNORECASE):
+        return "male"
+    if re.search(r"\.F$", value, re.IGNORECASE):
+        return "female"
+    return None
+
+
+def profile_gender(profile_id: str, profile: dict[str, Any], engine: str) -> str | None:
+    """Use reviewed source-gender metadata; legacy train IDs retain their old suffix convention."""
+    if profile.get("profile_type") == "legacy" and profile_id.startswith("train_"):
+        if re.search(r"\.M$", profile_id, re.IGNORECASE):
+            return "male"
+        if re.search(r"\.F$", profile_id, re.IGNORECASE):
+            return "female"
+        return None
+
+    assessments = profile.get("user_assessments", {})
+    # Pocket listening reviews describe the source reference, so the reviewed
+    # presentation remains relevant when cloning that same reference elsewhere.
+    for key in (engine, "pocket"):
+        assessment = assessments.get(key, {}) if isinstance(assessments, dict) else {}
+        gender = assessment.get("perceived_gender") if isinstance(assessment, dict) else None
+        if gender in {"male", "female"}:
+            return gender
+    return None
+
+
+def _engine_state(profile: dict[str, Any], engine: str) -> dict[str, Any]:
+    engines = profile.get("engines", {})
+    state = engines.get(engine, {}) if isinstance(engines, dict) else {}
+    return state if isinstance(state, dict) else {}
+
+
+def is_engine_eligible(profile_id: str, profile: dict[str, Any], engine: str) -> bool:
+    """Enforce engine review; permit pending train_* legacy voices as requested."""
+    state = _engine_state(profile, engine)
+    if state.get("user_review") == "rejected" or state.get("generation_test") == "failed":
+        return False
+
+    is_train_legacy = profile.get("profile_type") == "legacy" and profile_id.startswith("train_")
+    if is_train_legacy:
+        # The user explicitly requested the original train_* pool as tier two.
+        # These profiles remain marked provenance-hold/local-internal in the registry.
+        return True
+
+    return (
+        profile.get("source", {}).get("assignment_permitted", True) is not False
+        and state.get("generation_test") == "passed"
+        and state.get("user_review") == "approved"
+    )
+
+
+def _safe_project_path(project_root: Path, relative: str) -> Path:
+    root = Path(project_root).resolve()
+    candidate = (root / relative).resolve()
+    try:
+        candidate.relative_to(root)
+    except ValueError as exc:
+        raise AssignmentError(f"Voice reference path escapes the project root: {relative!r}") from exc
+    return candidate
+
+
+def _contains_audio(path: Path) -> bool:
+    if path.is_file():
+        return path.suffix.lower() in AUDIO_SUFFIXES
+    if path.is_dir():
+        return any(
+            item.is_file() and item.suffix.lower() in AUDIO_SUFFIXES
+            for item in path.iterdir()
+        )
+    return False
+
+
+def has_usable_reference(project_root: Path, profile: dict[str, Any]) -> bool:
+    """Check local legacy audio or a pinned external reference without downloading it."""
+    reference = profile.get("reference", {})
+    if not isinstance(reference, dict):
+        return False
+
+    declared_files = reference.get("files")
+    if isinstance(declared_files, list):
+        for item in declared_files:
+            relative = item.get("path") if isinstance(item, dict) else item
+            if relative and _contains_audio(_safe_project_path(project_root, str(relative))):
+                return True
+
+    relative_path = reference.get("local_path")
+    if relative_path and _contains_audio(_safe_project_path(project_root, str(relative_path))):
+        return True
+
+    if profile.get("profile_type") != "legacy":
+        return bool(reference.get("url") and reference.get("sha256") and relative_path)
+    return False
+
+
+def profile_tier(profile_id: str, profile: dict[str, Any]) -> str:
+    """Return the user's requested priority tier for one candidate profile."""
+    if profile.get("profile_type") == "legacy" and profile_id.startswith("train_"):
+        return "train_original"
+
+    pool = str(profile.get("source", {}).get("pool", "")).lower()
+    if pool == "vctk" or profile_id.startswith("vctk-"):
+        assessment = profile.get("user_assessments", {}).get("pocket", {})
+        rating = assessment.get("rating") if isinstance(assessment, dict) else None
+        if rating == 9:
+            return "vctk_rating_9"
+        if rating == 8:
+            return "vctk_rating_8"
+        if rating == 7:
+            return "vctk_rating_7"
+    return "other_approved"
+
+
+def build_candidate_tiers(
+    profiles: dict[str, dict[str, Any]],
+    engine: str,
+    project_root: Path,
+) -> dict[str, list[str]]:
+    if engine not in ENGINES:
+        raise AssignmentError(
+            f"Unsupported cloned-reference engine {engine!r}; choose one of {', '.join(ENGINES)}"
+        )
+
+    tiers = {tier: [] for tier in TIER_ORDER}
+    for profile_id, profile in profiles.items():
+        if not is_engine_eligible(profile_id, profile, engine):
+            continue
+        if not has_usable_reference(project_root, profile):
+            continue
+        tiers[profile_tier(profile_id, profile)].append(profile_id)
+
+    # Same-tier ordering is stable and does not pretend to rank equal scores.
+    for tier in TIER_ORDER:
+        tiers[tier].sort(key=str.casefold)
+    return tiers
+
+
+def _manual_actor_is_valid(
+    actor: str,
+    profiles: dict[str, dict[str, Any]],
+    engine: str,
+    project_root: Path,
+) -> bool:
+    profile = profiles.get(actor)
+    if profile is not None:
+        return is_engine_eligible(actor, profile, engine) and has_usable_reference(project_root, profile)
+    # Preserve a user-created local reference directory as an explicit manual
+    # choice, but never select it automatically from the candidate registry.
+    return _contains_audio(_safe_project_path(project_root, f"tortoise/voices/{actor}"))
+
+
+def _ordered_speakers(rows: list[dict[str, Any]]) -> list[str]:
+    result: OrderedDict[str, None] = OrderedDict()
+    for row_number, row in enumerate(rows, start=2):
+        speaker = str(row.get("Speaker", "") or "").strip()
+        if not speaker:
+            raise AssignmentError(f"book.csv row {row_number} has an empty Speaker value")
+        result.setdefault(speaker, None)
+    return list(result)
+
+
+def _existing_actor(rows: list[dict[str, Any]], speaker: str) -> str | None:
+    actors = {
+        str(row.get("voice_actor", "") or "").strip()
+        for row in rows
+        if str(row.get("Speaker", "") or "").strip() == speaker
+        and str(row.get("voice_actor", "") or "").strip()
+    }
+    if len(actors) > 1:
+        raise AssignmentError(
+            f"Speaker {speaker!r} already has multiple voice_actor values: {', '.join(sorted(actors))}. "
+            "Resolve the conflict or rerun with --force."
+        )
+    return next(iter(actors), None)
+
+
+def _override_map(values: Iterable[str] | dict[str, str]) -> dict[str, str]:
+    if isinstance(values, dict):
+        return {str(key): str(value) for key, value in values.items()}
+    result: dict[str, str] = {}
+    for value in values:
+        speaker, separator, actor = str(value).partition("=")
+        if not separator or not speaker.strip() or not actor.strip():
+            raise AssignmentError(f"Invalid --override {value!r}; expected SPEAKER=PROFILE_ID")
+        speaker, actor = speaker.strip(), actor.strip()
+        if speaker in result and result[speaker] != actor:
+            raise AssignmentError(f"Multiple --override values were provided for speaker {speaker!r}")
+        result[speaker] = actor
+    return result
+
+
+def plan_assignments(
+    rows: list[dict[str, Any]],
+    profiles: dict[str, dict[str, Any]],
+    engine: str,
+    project_root: Path,
+    *,
+    force: bool = False,
+    overrides: Iterable[str] | dict[str, str] = (),
+) -> tuple[dict[str, tuple[str, str]], list[str]]:
+    """Return {speaker: (profile_id, tier)} and warnings without mutating rows."""
+    if engine not in ENGINES:
+        raise AssignmentError(
+            f"Unsupported cloned-reference engine {engine!r}; choose one of {', '.join(ENGINES)}"
+        )
+    speakers = _ordered_speakers(rows)
+    override_map = _override_map(overrides)
+    unknown_overrides = sorted(set(override_map) - set(speakers))
+    if unknown_overrides:
+        raise AssignmentError(
+            "Overrides refer to speakers not present in book.csv: " + ", ".join(unknown_overrides)
+        )
+
+    assignment_engine_values = {
+        str(row.get("voice_assignment_engine", "") or "").strip()
+        for row in rows
+        if str(row.get("voice_assignment_engine", "") or "").strip()
+    }
+    if len(assignment_engine_values) > 1 and not force:
+        raise AssignmentError(
+            "book.csv contains mixed voice_assignment_engine values. Use --force to rebuild all assignments."
+        )
+    engine_changed = bool(assignment_engine_values and assignment_engine_values != {engine})
+    preserve_existing = not force and not engine_changed
+
+    tiers = build_candidate_tiers(profiles, engine, project_root)
+    used_profiles: set[str] = set()
+    assignments: dict[str, tuple[str, str]] = {}
+    warnings: list[str] = []
+
+    if engine_changed:
+        warnings.append(
+            f"Existing assignments target {', '.join(sorted(assignment_engine_values))}; "
+            f"rebuilding them for {engine}."
+        )
+
+    # Preserve one valid mapping per speaker unless forced or switching engines.
+    for speaker in speakers:
+        if speaker in override_map:
+            actor = override_map[speaker]
+            if not _manual_actor_is_valid(actor, profiles, engine, project_root):
+                raise AssignmentError(
+                    f"Override {speaker!r}={actor!r} is not usable for {engine}; "
+                    "external profiles require generation pass and listening approval."
+                )
+            assignments[speaker] = (actor, "manual_override")
+            used_profiles.add(actor)
+            continue
+
+        existing = _existing_actor(rows, speaker)
+        if preserve_existing and existing:
+            if _manual_actor_is_valid(existing, profiles, engine, project_root):
+                old_tier = next((
+                    str(row.get("voice_assignment_tier", "") or "").strip()
+                    for row in rows
+                    if str(row.get("Speaker", "") or "").strip() == speaker
+                    and str(row.get("voice_assignment_tier", "") or "").strip()
+                ), "")
+                assignments[speaker] = (existing, old_tier or "preserved_existing")
+                used_profiles.add(existing)
+                continue
+            warnings.append(f"Replacing invalid/rejected existing assignment {speaker!r}={existing!r}.")
+
+    for speaker in speakers:
+        if speaker in assignments:
+            continue
+        gender = speaker_gender(speaker)
+        if gender is None:
+            raise AssignmentError(
+                f"Cannot infer the gender of speaker {speaker!r} from its Speaker metadata. "
+                "Set it explicitly with --override 'SPEAKER=PROFILE_ID' or edit voice_actor manually."
+            )
+
+        chosen: tuple[str, str] | None = None
+        for tier in TIER_ORDER:
+            for profile_id in tiers[tier]:
+                if profile_id in used_profiles:
+                    continue
+                if profile_gender(profile_id, profiles[profile_id], engine) == gender:
+                    chosen = (profile_id, tier)
+                    break
+            if chosen:
+                break
+
+        if chosen is None:
+            # Reuse only after all matching voices across all tiers are consumed.
+            for tier in TIER_ORDER:
+                for profile_id in tiers[tier]:
+                    if profile_gender(profile_id, profiles[profile_id], engine) == gender:
+                        chosen = (profile_id, f"reused_{tier}")
+                        warnings.append(
+                            f"No unused {gender} voice remained for {speaker!r}; reusing {profile_id!r}."
+                        )
+                        break
+                if chosen:
+                    break
+
+        if chosen is None:
+            counts = {
+                tier: sum(
+                    profile_gender(profile_id, profiles[profile_id], engine) == gender
+                    for profile_id in tiers[tier]
+                )
+                for tier in TIER_ORDER
+            }
+            raise AssignmentError(
+                f"No eligible {gender} voice is available for speaker {speaker!r}. "
+                f"Available candidate counts by tier: {counts}. Add a reviewed voice or use --override."
+            )
+
+        assignments[speaker] = chosen
+        used_profiles.add(chosen[0])
+
+    return assignments, warnings
