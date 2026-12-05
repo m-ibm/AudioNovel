@@ -238,6 +238,69 @@ def _ordered_speakers(rows: list[dict[str, Any]]) -> list[str]:
     return list(result)
 
 
+
+def resolve_speaker_aliases(
+    rows: list[dict[str, Any]],
+    aliases: Iterable[str] | dict[str, str] = (),
+) -> dict[str, str]:
+    """Resolve ALIAS=CANONICAL declarations to one canonical ID per CSV speaker."""
+    speakers = _ordered_speakers(rows)
+    known = set(speakers)
+    if isinstance(aliases, dict):
+        declarations = [f"{key}={value}" for key, value in aliases.items()]
+    else:
+        declarations = list(aliases)
+
+    direct: dict[str, str] = {}
+    for declaration in declarations:
+        alias, separator, canonical = str(declaration).partition("=")
+        alias, canonical = alias.strip(), canonical.strip()
+        if not separator or not alias or not canonical:
+            raise AssignmentError(
+                f"Invalid --alias {declaration!r}; expected ALIAS=CANONICAL"
+            )
+        if alias not in known:
+            raise AssignmentError(
+                f"Alias source {alias!r} is not present in the book.csv Speaker column"
+            )
+        if canonical not in known:
+            raise AssignmentError(
+                f"Alias target {canonical!r} is not present in the book.csv Speaker column"
+            )
+        if alias == canonical:
+            raise AssignmentError(f"Alias {alias!r} cannot refer to itself")
+        if alias in direct and direct[alias] != canonical:
+            raise AssignmentError(
+                f"Conflicting --alias declarations for {alias!r}: "
+                f"{direct[alias]!r} and {canonical!r}"
+            )
+        direct[alias] = canonical
+
+    resolved: dict[str, str] = {}
+    for speaker in speakers:
+        current = speaker
+        visited: set[str] = set()
+        while current in direct:
+            if current in visited:
+                cycle = " -> ".join([*visited, current])
+                raise AssignmentError(f"Speaker alias cycle detected: {cycle}")
+            visited.add(current)
+            current = direct[current]
+        resolved[speaker] = current
+    return resolved
+
+
+def canonicalize_speaker_rows(
+    rows: list[dict[str, Any]],
+    aliases: dict[str, str],
+) -> list[dict[str, Any]]:
+    """Copy rows with Speaker replaced by the resolved identity for aggregation."""
+    canonical_rows: list[dict[str, Any]] = []
+    for row in rows:
+        speaker = str(row.get("Speaker", "") or "").strip()
+        canonical_rows.append({**row, "Speaker": aliases[speaker]})
+    return canonical_rows
+
 def speaker_importance(
     rows: list[dict[str, Any]],
     genders_by_speaker: dict[str, str | None] | None = None,
@@ -317,21 +380,43 @@ def plan_assignments(
     *,
     force: bool = False,
     overrides: Iterable[str] | dict[str, str] = (),
+    aliases: Iterable[str] | dict[str, str] = (),
 ) -> tuple[dict[str, tuple[str, str]], list[str]]:
-    """Return {speaker: (profile_id, tier)} and warnings without mutating rows."""
+    """Return {original_speaker: (profile_id, tier)} and warnings without mutating rows.
+
+    Alias groups are ranked and assigned as one identity; the selected assignment
+    is then returned for every original Speaker label in that group.
+    """
     if engine not in ENGINES:
         raise AssignmentError(
             f"Unsupported cloned-reference engine {engine!r}; choose one of {', '.join(ENGINES)}"
         )
-    speakers = _ordered_speakers(rows)
-    genders_by_speaker = speaker_genders(rows)
-    ranked_speakers, _gender_ranks, _word_counts = speaker_importance(rows, genders_by_speaker)
-    override_map = _override_map(overrides)
-    unknown_overrides = sorted(set(override_map) - set(speakers))
+    original_speakers = _ordered_speakers(rows)
+    alias_map = resolve_speaker_aliases(rows, aliases)
+    canonical_rows = canonicalize_speaker_rows(rows, alias_map)
+    speakers = _ordered_speakers(canonical_rows)
+    genders_by_speaker = speaker_genders(canonical_rows)
+    ranked_speakers, _gender_ranks, word_counts = speaker_importance(
+        canonical_rows, genders_by_speaker
+    )
+    requested_overrides = _override_map(overrides)
+    unknown_overrides = sorted(set(requested_overrides) - set(original_speakers))
     if unknown_overrides:
         raise AssignmentError(
             "Overrides refer to speakers not present in book.csv: " + ", ".join(unknown_overrides)
         )
+    override_map: dict[str, str] = {}
+    for original, actor in requested_overrides.items():
+        canonical = alias_map[original]
+        if canonical in override_map and override_map[canonical] != actor:
+            raise AssignmentError(
+                f"Aliases for {canonical!r} have conflicting --override voices: "
+                f"{override_map[canonical]!r} and {actor!r}"
+            )
+        override_map[canonical] = actor
+    members_by_canonical: dict[str, list[str]] = {speaker: [] for speaker in speakers}
+    for original in original_speakers:
+        members_by_canonical[alias_map[original]].append(original)
 
     assignment_engine_values = {
         str(row.get("voice_assignment_engine", "") or "").strip()
@@ -357,7 +442,7 @@ def plan_assignments(
         )
 
     # Preserve one valid mapping per speaker unless forced or switching engines.
-    for speaker in ranked_speakers:
+    for character_number, speaker in enumerate(ranked_speakers, start=1):
         if speaker in override_map:
             actor = override_map[speaker]
             if not _manual_actor_is_valid(actor, profiles, engine, project_root):
@@ -416,7 +501,8 @@ def plan_assignments(
                     if profile_gender(profile_id, profiles[profile_id], engine) == gender:
                         chosen = (profile_id, f"reused_{tier}")
                         warnings.append(
-                            f"No unused {gender} voice remained for {speaker!r}; reusing {profile_id!r}."
+                            f"No unused {gender} voice remained for character #{character_number} "
+                            f"{speaker!r} ({word_counts[speaker]:,} words); reusing {profile_id!r}."
                         )
                         break
                 if chosen:
@@ -438,6 +524,10 @@ def plan_assignments(
         assignments[speaker] = chosen
         used_profiles.add(chosen[0])
 
-    # Keep CLI/report order aligned with the full-book importance ranking.
-    assignments = {speaker: assignments[speaker] for speaker in ranked_speakers}
-    return assignments, warnings
+    # Expand each one-per-identity assignment back to all original CSV labels.
+    canonical_assignments = assignments
+    expanded_assignments: dict[str, tuple[str, str]] = {}
+    for canonical in ranked_speakers:
+        for original in members_by_canonical[canonical]:
+            expanded_assignments[original] = canonical_assignments[canonical]
+    return expanded_assignments, warnings
