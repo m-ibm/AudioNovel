@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import shutil
+import tempfile
 from pathlib import Path
 from typing import Any
 from urllib.request import Request, urlopen
@@ -38,6 +39,16 @@ def is_registry_profile(project_root: Path, profile_id: str) -> bool:
     return profile_id in load_profiles(project_root)
 
 
+def _project_path(project_root: Path, relative_path: str) -> Path:
+    root = Path(project_root).resolve()
+    candidate = (root / relative_path).resolve()
+    try:
+        candidate.relative_to(root)
+    except ValueError as exc:
+        raise ValueError(f"Voice reference path escapes the project root: {relative_path!r}") from exc
+    return candidate
+
+
 def _audio_files(folder: Path) -> list[Path]:
     if not folder.is_dir():
         return []
@@ -58,13 +69,17 @@ def _download_verified(profile: dict[str, Any], project_root: Path) -> Path:
             f"Reference for {profile.get('profile_id', '<unknown>')} is missing locally "
             "and has no pinned URL/SHA-256 fallback"
         )
-    destination = project_root / str(relative_path)
+    destination = _project_path(project_root, str(relative_path))
     destination.parent.mkdir(parents=True, exist_ok=True)
-    temporary = destination.with_name(destination.name + ".part")
+    fd, temporary_name = tempfile.mkstemp(
+        prefix=destination.name + ".", suffix=".part", dir=str(destination.parent)
+    )
+    temporary = Path(temporary_name)
     request = Request(str(url), headers={"User-Agent": "AudioNovel-voice-library/1"})
     try:
-        with urlopen(request, timeout=90) as response, temporary.open("wb") as output:
-            shutil.copyfileobj(response, output)
+        with os.fdopen(fd, "wb") as output:
+            with urlopen(request, timeout=90) as response:
+                shutil.copyfileobj(response, output)
         actual = sha256_file(temporary)
         if actual.lower() != str(expected).lower():
             raise RuntimeError(
@@ -90,7 +105,7 @@ def resolve_profile_reference_files(
             relative = item.get("path") if isinstance(item, dict) else item
             if not relative:
                 continue
-            path = project_root / str(relative)
+            path = _project_path(project_root, str(relative))
             if not path.is_file():
                 continue
             expected = item.get("sha256") if isinstance(item, dict) else None
@@ -103,7 +118,7 @@ def resolve_profile_reference_files(
 
     relative_path = reference.get("local_path")
     if relative_path:
-        local_path = project_root / str(relative_path)
+        local_path = _project_path(project_root, str(relative_path))
         if local_path.is_dir():
             files = _audio_files(local_path)
             if files:
