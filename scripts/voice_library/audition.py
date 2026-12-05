@@ -7,6 +7,7 @@ are invoked through the same production incremental renderer used for books.
 from __future__ import annotations
 
 import argparse
+from fnmatch import fnmatchcase
 import csv
 import json
 import os
@@ -74,28 +75,72 @@ def select_profiles(
     limit: int,
     all_profiles: bool,
 ) -> list[dict[str, Any]]:
-    if profile_ids:
-        ids = list(dict.fromkeys(profile_ids))
-        for engine in engines:
-            allowed = set(registry["engines"][engine]["auto_candidate_profile_ids"])
-            allowed.update(
-                profile_id for profile_id in ids
-                if registry["profiles"].get(profile_id, {}).get("profile_type") == "legacy"
-            )
-            missing = sorted(set(ids) - allowed)
-            if missing:
-                raise ValueError(
-                    f"Not eligible for audition on {engine}: {', '.join(missing)}"
-                )
-    else:
-        sets = [
-            set(registry["engines"][engine]["auto_candidate_profile_ids"])
+    """Select exact IDs or glob patterns, intersected with the requested engines."""
+    if limit < 1 and not all_profiles:
+        raise ValueError("--limit must be at least 1")
+
+    candidate_sets = [
+        set(registry["engines"][engine]["auto_candidate_profile_ids"])
+        for engine in engines
+    ]
+    common_candidates = set.intersection(*candidate_sets) if candidate_sets else set()
+
+    # Original profiles are auditionable explicitly while they remain pending,
+    # but a profile the user has already rejected for any requested engine is
+    # excluded from wildcard sampling. Exact IDs still require an eligible state.
+    legacy_candidates = set()
+    for profile_id, profile in registry["profiles"].items():
+        if profile.get("profile_type") != "legacy":
+            continue
+        states = profile.get("engines", {})
+        if all(
+            states.get(engine, {}).get("user_review") != "rejected"
+            and states.get(engine, {}).get("generation_test") != "failed"
             for engine in engines
-        ]
-        common = set.intersection(*sets) if sets else set()
-        ids = sorted(common)
+        ):
+            legacy_candidates.add(profile_id)
+    eligible = common_candidates | legacy_candidates
+
+    if profile_ids:
+        ids: list[str] = []
+        used_pattern = False
+        for token in profile_ids:
+            is_pattern = any(char in token for char in "*?[")
+            if is_pattern:
+                used_pattern = True
+                matches = sorted(
+                    profile_id for profile_id in eligible
+                    if fnmatchcase(profile_id, token)
+                )
+                if not matches:
+                    existing_matches = sorted(
+                        profile_id for profile_id in registry["profiles"]
+                        if fnmatchcase(profile_id, token)
+                    )
+                    detail = (
+                        f" Matching profiles exist but none are eligible: {', '.join(existing_matches[:10])}"
+                        if existing_matches else " No profile IDs match this pattern."
+                    )
+                    raise ValueError(f"No eligible profiles match --profile-id {token!r}.{detail}")
+                ids.extend(matches)
+            else:
+                if token not in registry["profiles"]:
+                    raise ValueError(f"Unknown profile ID: {token}")
+                if token not in eligible:
+                    raise ValueError(
+                        f"Profile {token!r} is not eligible for audition on "
+                        f"{', '.join(engines)} (it may be rejected or not be an automatic-pass candidate)."
+                    )
+                ids.append(token)
+
+        ids = list(dict.fromkeys(ids))
+        if used_pattern and not all_profiles:
+            ids = ids[:limit]
+    else:
+        ids = sorted(common_candidates)
         if not all_profiles:
             ids = ids[:limit]
+
     if not ids:
         raise ValueError(
             "No eligible profiles selected. Run the Kyutai audit first, or pass --profile-id."
@@ -144,9 +189,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--engine", choices=["all", *ENGINES], default="all")
     parser.add_argument("--profile-id", action="append", default=[],
-                        help="Specific passing profile ID; may be repeated.")
+                        help="Profile ID or quoted glob pattern (e.g. 'unmute*'); may be repeated.")
     parser.add_argument("--limit", type=int, default=5,
-                        help="Number of profiles when --profile-id/--all are not supplied (default: 5).")
+                        help="Maximum matches returned by each run (also caps glob expansions; default: 5).")
     parser.add_argument("--all", action="store_true",
                         help="Generate samples for every automatic-pass candidate.")
     parser.add_argument("--model", default="tts_models/multilingual/multi-dataset/xtts_v2")
