@@ -433,6 +433,7 @@ def plan_assignments(
 
     tiers = build_candidate_tiers(profiles, engine, project_root)
     used_profiles: set[str] = set()
+    assignment_counts: dict[str, int] = {}
     assignments: dict[str, tuple[str, str]] = {}
     warnings: list[str] = []
 
@@ -453,6 +454,7 @@ def plan_assignments(
                 )
             assignments[speaker] = (actor, "manual_override")
             used_profiles.add(actor)
+            assignment_counts[actor] = assignment_counts.get(actor, 0) + 1
             continue
 
         if preserve_existing:
@@ -467,6 +469,7 @@ def plan_assignments(
                     ), "")
                     assignments[speaker] = (existing, old_tier or "preserved_existing")
                     used_profiles.add(existing)
+                    assignment_counts[existing] = assignment_counts.get(existing, 0) + 1
                     continue
                 warnings.append(f"Replacing invalid/rejected existing assignment {speaker!r}={existing!r}.")
 
@@ -496,20 +499,48 @@ def plan_assignments(
                 break
 
         if chosen is None:
-            # Reuse only after all matching voices across all tiers are consumed.
-            for tier in TIER_ORDER:
-                for profile_id in tiers[tier]:
-                    if profile_gender(profile_id, profiles[profile_id], engine) == gender:
-                        chosen = (profile_id, f"reused_{tier}")
-                        word_count = word_counts[speaker]
-                        word_label = "word" if word_count == 1 else "words"
-                        warnings.append(
-                            f"No unused {gender} voice remained for character #{character_number} "
-                            f"{speaker!r} ({word_count:,} {word_label}); reusing {profile_id!r}."
-                        )
-                        break
-                if chosen:
-                    break
+            # Protect the highest-priority half of each gender-matched candidate
+            # pool. Only the lower-priority half is eligible for reuse.
+            gender_candidates = [
+                profile_id
+                for tier in TIER_ORDER
+                for profile_id in tiers[tier]
+                if profile_gender(profile_id, profiles[profile_id], engine) == gender
+            ]
+            protected_count = (len(gender_candidates) + 1) // 2
+            reusable_candidates = gender_candidates[protected_count:]
+            if not gender_candidates:
+                reusable_candidates = []
+            elif not reusable_candidates:
+                raise AssignmentError(
+                    f"No reusable {gender} voice is available for character #{character_number} "
+                    f"{speaker!r} ({word_counts[speaker]:,} words): the {len(gender_candidates)} "
+                    "eligible voice is in the protected top 50%. Add more eligible voices or "
+                    "provide an explicit override; protected voices are never reused."
+                )
+            else:
+                # Spread reuse across the lower half instead of repeatedly
+                # assigning every occasional role to its first profile.
+                profile_id = min(
+                    reusable_candidates,
+                    key=lambda candidate: (
+                        assignment_counts.get(candidate, 0),
+                        reusable_candidates.index(candidate),
+                    ),
+                )
+                tier_by_profile = {
+                    candidate: tier
+                    for tier in TIER_ORDER
+                    for candidate in tiers[tier]
+                }
+                chosen = (profile_id, f"reused_{tier_by_profile[profile_id]}")
+                assignment_counts[profile_id] = assignment_counts.get(profile_id, 0) + 1
+                word_count = word_counts[speaker]
+                word_label = "word" if word_count == 1 else "words"
+                warnings.append(
+                    f"No unused {gender} voice remained for character #{character_number} "
+                    f"{speaker!r} ({word_count:,} {word_label}); reusing lower-half voice {profile_id!r}."
+                )
 
         if chosen is None:
             counts = {
@@ -526,6 +557,7 @@ def plan_assignments(
 
         assignments[speaker] = chosen
         used_profiles.add(chosen[0])
+        assignment_counts[chosen[0]] = assignment_counts.get(chosen[0], 0) + 1
 
     # Expand each one-per-identity assignment back to all original CSV labels.
     canonical_assignments = assignments
