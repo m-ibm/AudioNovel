@@ -438,4 +438,6 @@ def plan_assignments(
         assignments[speaker] = chosen
         used_profiles.add(chosen[0])
 
+    # Keep CLI/report order aligned with the full-book importance ranking.
+    assignments = {speaker: assignments[speaker] for speaker in ranked_speakers}
     return assignments, warnings
