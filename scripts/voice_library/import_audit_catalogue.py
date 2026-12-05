@@ -237,6 +237,18 @@ def import_artifact(
                 for key in ("assignment_priority", "assignment_permitted"):
                     if key in previous.get("source", {}):
                         current.setdefault("source", {})[key] = previous["source"][key]
+    # Keep every external source path in the canonical, Git-bundleable/cache directory.
+    # Only files explicitly selected for version control need to be committed there.
+    for profile_id, profile in profiles.items():
+        if profile.get("profile_type") == "legacy":
+            continue
+        profile["profile_type"] = "external"
+        profile.setdefault("reference", {})["local_path"] = (
+            f"voice_library/references/{profile_id}.wav"
+        )
+        source = profile.setdefault("source", {})
+        source.setdefault("assignment_priority", 1)
+        source.setdefault("assignment_permitted", True)
     refresh_engine_indexes(registry)
 
     csv_path = repository_root / "voice_library" / "profiles.csv"
