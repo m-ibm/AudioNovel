@@ -14,6 +14,8 @@ import wave
 from pathlib import Path
 from typing import Any
 
+from scripts.voice_library.runtime import actor_reference_files as resolve_actor_reference_files
+
 
 ENGINE_ADAPTER_VERSION = "1"
 KOKORO_VOICES = {
@@ -45,16 +47,8 @@ def sha256_file(path: Path) -> str:
 
 
 def actor_reference_files(project_root: Path, actor: str) -> list[Path]:
-    folder = project_root / "tortoise" / "voices" / actor
-    if not folder.is_dir():
-        raise FileNotFoundError(f"Voice reference folder does not exist for {actor!r}: {folder}")
-    files = sorted(
-        (p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in {".wav", ".mp3"}),
-        key=lambda p: p.name.casefold(),
-    )
-    if not files:
-        raise FileNotFoundError(f"No .wav/.mp3 reference recordings found for {actor!r}: {folder}")
-    return files
+    """Resolve original folders first, then verified/downloaded library profiles."""
+    return resolve_actor_reference_files(project_root, actor)
 
 
 def collect_reference_hashes(project_root: Path, actors: list[str]) -> dict[str, list[dict[str, str]]]:
