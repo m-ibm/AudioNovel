@@ -11,7 +11,7 @@ on:
     paths:
       - "voice_library/**"
       - "scripts/voice_library/**"
-      - "tests/test_voice_library_inventory.py"
+      - "tests/test_voice_library_*.py"
       - ".github/workflows/voice-library-checks.yml"
 
 jobs:
