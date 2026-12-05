@@ -534,7 +534,6 @@ def plan_assignments(
                     for candidate in tiers[tier]
                 }
                 chosen = (profile_id, f"reused_{tier_by_profile[profile_id]}")
-                assignment_counts[profile_id] = assignment_counts.get(profile_id, 0) + 1
                 word_count = word_counts[speaker]
                 word_label = "word" if word_count == 1 else "words"
                 warnings.append(
