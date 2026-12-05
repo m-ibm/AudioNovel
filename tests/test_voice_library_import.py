@@ -232,6 +232,61 @@ class ImportAuditCatalogueTests(unittest.TestCase):
             self.assertEqual(row["pocket_status"], "approved")
             self.assertEqual(row["audition_status"], "auditioned")
 
+    def test_reimport_preserves_legacy_profiles_and_engine_approvals(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            artifact, repository = self._make_fixture(Path(tmp))
+            import_artifact(artifact, repository, "42")
+            registry_path = repository / "voice_library" / "voice_registry.json"
+            current = json.loads(registry_path.read_text(encoding="utf-8"))
+            ears = current["profiles"]["ears-p001"]
+            ears["engines"]["pocket"].update({
+                "reference_compatibility": "confirmed",
+                "generation_test": "passed",
+                "user_review": "approved",
+                "assignment_ready": True,
+            })
+            current["profiles"]["legacy.M"] = {
+                "profile_id": "legacy.M",
+                "profile_type": "legacy",
+                "source": {"assignment_priority": 0, "assignment_permitted": False},
+                "reference": {
+                    "url": None, "sha256": None,
+                    "local_path": "tortoise/voices/legacy.M",
+                    "files": [{"path": "tortoise/voices/legacy.M/1.wav"}],
+                },
+                "automatic_audit": {
+                    "status": "not_assessed", "audited_at": None,
+                    "language": {}, "audio": {}, "checks": {},
+                },
+                "engines": {
+                    engine: {
+                        "reference_compatibility": "not_tested",
+                        "generation_test": "not_run",
+                        "user_review": "pending",
+                        "assignment_ready": False,
+                    } for engine in ("pocket", "openvoice", "xtts")
+                },
+            }
+            registry_path.write_text(json.dumps(current), encoding="utf-8")
+
+            import_artifact(artifact, repository, "43")
+            merged = json.loads(registry_path.read_text(encoding="utf-8"))
+            self.assertIn("legacy.M", merged["profiles"])
+            self.assertEqual(
+                merged["profiles"]["ears-p001"]["engines"]["pocket"]["user_review"],
+                "approved",
+            )
+            self.assertEqual(
+                merged["engines"]["pocket"]["assignment_ready_profile_ids"],
+                ["ears-p001"],
+            )
+            rows = list(csv.DictReader(
+                (repository / "voice_library" / "profiles.csv").open(encoding="utf-8")
+            ))
+            ears_row = next(row for row in rows if row["profile_id"] == "ears-p001")
+            self.assertEqual(ears_row["pocket_status"], "pass")
+            self.assertEqual(ears_row["audition_status"], "auditioned")
+
     def test_registry_and_csv_pass_sets_must_match(self):
         with tempfile.TemporaryDirectory() as tmp:
             artifact, repository = self._make_fixture(Path(tmp))
