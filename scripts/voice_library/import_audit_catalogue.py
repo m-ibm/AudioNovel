@@ -10,6 +10,8 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+from scripts.voice_library.registry import refresh_engine_indexes
+
 SOURCE_INFO = {
     "unmute": {
         "source_id": "kyutai_voice_donations",
@@ -103,7 +105,7 @@ def _build_profile_row(profile: dict[str, Any], revision: str) -> dict[str, str]
     profile_id = profile["profile_id"]
     return {
         "profile_id": profile_id,
-        "reference_root": "Working_files/voice_library/references",
+        "reference_root": "voice_library/references",
         "reference_files": f"{profile_id}.wav",
         "legacy_actor_suffix": "",
         "source_id": info["source_id"],
@@ -121,11 +123,11 @@ def _build_profile_row(profile: dict[str, Any], revision: str) -> dict[str, str]
         "recording_quality_review": "not_assessed",
         "narration_suitability_review": "not_assessed",
         "identity_consistency_review": "not_assessed",
-        "pocket_status": "not_tested",
-        "openvoice_status": "not_tested",
-        "xtts_status": "not_tested",
+        "pocket_status": "pass" if profile.get("engines", {}).get("pocket", {}).get("generation_test") == "passed" and profile.get("engines", {}).get("pocket", {}).get("user_review") == "approved" else "not_tested",
+        "openvoice_status": "pass" if profile.get("engines", {}).get("openvoice", {}).get("generation_test") == "passed" and profile.get("engines", {}).get("openvoice", {}).get("user_review") == "approved" else "not_tested",
+        "xtts_status": "pass" if profile.get("engines", {}).get("xtts", {}).get("generation_test") == "passed" and profile.get("engines", {}).get("xtts", {}).get("user_review") == "approved" else "not_tested",
         "kokoro_reference_mode": "not_reference_based",
-        "audition_status": "not_auditioned",
+        "audition_status": "auditioned" if any(state.get("generation_test") in {"passed", "failed"} for state in profile.get("engines", {}).values()) else "not_auditioned",
         "audition_notes": "",
         "automatic_audit_status": "pass",
         "automatic_audit_model": str(language.get("model", "")),
@@ -216,6 +218,27 @@ def import_artifact(
                 if state.get("generation_test") not in {"passed", "failed"} or state.get("user_review") not in {"approved", "rejected", "pending"}:
                     raise ValueError(f"Unexpected engine state for {profile_id}/{engine}")
 
+    # Preserve original profiles and human audition decisions on repeated audit imports.
+    previous_registry_path = repository_root / "voice_library" / "voice_registry.json"
+    if previous_registry_path.is_file():
+        previous_registry = json.loads(previous_registry_path.read_text(encoding="utf-8"))
+        previous_profiles = previous_registry.get("profiles", {})
+        for profile_id, previous in previous_profiles.items():
+            current = profiles.get(profile_id)
+            if current is None:
+                if previous.get("profile_type") == "legacy":
+                    profiles[profile_id] = previous
+                continue
+            old_sha = previous.get("reference", {}).get("sha256")
+            new_sha = current.get("reference", {}).get("sha256")
+            if old_sha and old_sha == new_sha:
+                current["engines"] = previous.get("engines", current.get("engines", {}))
+                current["profile_type"] = previous.get("profile_type", "external")
+                for key in ("assignment_priority", "assignment_permitted"):
+                    if key in previous.get("source", {}):
+                        current.setdefault("source", {})[key] = previous["source"][key]
+    refresh_engine_indexes(registry)
+
     csv_path = repository_root / "voice_library" / "profiles.csv"
     existing_fields, existing_rows = _read_csv(csv_path)
     fields = list(existing_fields)
@@ -237,8 +260,7 @@ def import_artifact(
                         "perceived_gender_presentation", "perceived_age_range", "vocal_character",
                         "source_metadata_age", "source_metadata_gender", "source_metadata_accent",
                         "recording_quality_review", "narration_suitability_review",
-                        "identity_consistency_review", "pocket_status", "openvoice_status",
-                        "xtts_status", "audition_status", "audition_notes",
+                        "identity_consistency_review", "audition_notes",
                     }:
                         old[key] = value
             else:
@@ -251,10 +273,13 @@ def import_artifact(
     ordered_rows = [catalogue[key] for key in sorted(catalogue)]
     _write_csv(csv_path, fields, ordered_rows)
 
-    # Preserve the complete engine-aware profile evidence from the audited run.
+    # Preserve merged legacy profiles and human decisions from the existing repository registry.
     target_registry = repository_root / "voice_library" / "voice_registry.json"
     target_registry.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(artifact_registry_path, target_registry)
+    target_registry.write_text(
+        json.dumps(registry, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
 
     # Keep the row-level audit evidence, including reviewed and failed entries,
     # alongside the curated pass list. It allows the pass decision to be audited.
