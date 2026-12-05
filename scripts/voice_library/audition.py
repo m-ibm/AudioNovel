@@ -85,7 +85,7 @@ def select_profiles(
             missing = sorted(set(ids) - allowed)
             if missing:
                 raise ValueError(
-                    f"Not automatic-pass candidates for {engine}: {', '.join(missing)}"
+                    f"Not eligible for audition on {engine}: {', '.join(missing)}"
                 )
     else:
         sets = [
