@@ -59,13 +59,13 @@ From the repository root, using the XTTS/orchestrator Python environment:
 
 ```bash
 PY=tts_comparison/.venvs/xtts/bin/python
-$PY assign_voices.py --tts-engine pocket
+$PY assign_voices.py --tts-engine pocket --force
 ```
 
 Preview without changing the CSV:
 
 ```bash
-$PY assign_voices.py --tts-engine pocket --dry-run
+$PY assign_voices.py --tts-engine pocket --force --dry-run
 ```
 
 **Characters are ranked by importance before any voice is assigned.** The command counts whitespace-delimited words in every `Text` row for each `Speaker`, sums them across the complete book, then sorts characters by descending total spoken-word count. Ties are broken deterministically by the speaker ID, not by CSV order. The rank is calculated separately within each `assigned_gender` pool, following the existing full-book cast-ranking logic retained for [issue #24](https://github.com/m-ibm/AudioNovel/issues/24) and [issue #25](https://github.com/m-ibm/AudioNovel/issues/25).
@@ -90,7 +90,7 @@ The `assigned_gender` column is authoritative and accepts `Male` / `Female` (or 
 $PY assign_voices.py --tts-engine pocket --override 'Narrator=train_atkins.F'
 ```
 
-Existing valid assignments are preserved when rerunning for the same engine. Use `--force` to rebuild every speaker mapping according to the full-book importance ranking and priority order. The command also accepts `--book-csv PATH`, `--registry PATH`, multiple `--override SPEAKER=PROFILE_ID` options, and `--dry-run`. It writes `voice_actor`, `voice_assignment_engine`, `voice_assignment_tier`, `voice_assignment_importance_rank` and `voice_assignment_word_count` to `book.csv`.
+Existing valid assignments are preserved when rerunning for the same engine. When replacing a previous/legacy cast mapping and applying the new importance ranking, use `--force` (including on the first `--dry-run` preview) to rebuild every speaker mapping according to the full-book importance ranking and priority order. The command also accepts `--book-csv PATH`, `--registry PATH`, multiple `--override SPEAKER=PROFILE_ID` options, and `--dry-run`. It writes `voice_actor`, `voice_assignment_engine`, `voice_assignment_tier`, `voice_assignment_importance_rank` and `voice_assignment_word_count` to `book.csv`.
 
 The cloned-reference assignment command supports Pocket, XTTS and OpenVoice. Kokoro uses its own preset-voice assignment path in the renderer and is not assigned by this command. The legacy GUI/headless paths remain separate and do not call this command; use the four-stage incremental path for this deterministic assignment workflow.
 
