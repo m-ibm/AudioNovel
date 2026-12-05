@@ -220,6 +220,21 @@ class VoiceAssignmentTests(unittest.TestCase):
                 overrides=["Narrator=vctk-p225", "Inspector Borlú=vctk-p228"],
             )
 
+
+    def test_reuse_warning_includes_character_number_word_count_and_gender(self):
+        profiles = {
+            "vctk-p225": self.add_external(external_profile("vctk-p225", "vctk", 9, "male")),
+        }
+        rows = [
+            {"Speaker": "Lead.M", "assigned_gender": "Male", "Text": "one two three four", "voice_actor": ""},
+            {"Speaker": "Minor.M", "assigned_gender": "Male", "Text": "single", "voice_actor": ""},
+        ]
+        _, warnings = plan_assignments(rows, profiles, "pocket", self.root, force=True)
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("character #2", warnings[0])
+        self.assertIn("1 words", warnings[0])
+        self.assertIn("male", warnings[0])
+
     def test_cast_table_aligns_fields_and_shows_aliases_and_reuse(self):
         rendered = format_cast_table(
             ["Narrator", "Other.F"],
