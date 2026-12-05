@@ -55,6 +55,17 @@ class VoiceRuntimeTests(unittest.TestCase):
             self.assertEqual(runtime.sha256_file(paths[0]), digest)
             self.assertFalse(paths[0].with_name(paths[0].name + ".part").exists())
 
+    def test_reference_path_cannot_escape_project_root(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            profile = {"profile_id": "bad-path", "reference": {
+                "local_path": "../../outside.wav",
+                "sha256": "0" * 64,
+                "url": "https://example.invalid/outside.wav",
+            }}
+            with self.assertRaisesRegex(ValueError, "escapes the project root"):
+                runtime.resolve_profile_reference_files(root, profile)
+
     def test_bad_local_hash_is_replaced_only_after_verified_download(self):
         payload = b"correct audio"
         digest = hashlib.sha256(payload).hexdigest()
