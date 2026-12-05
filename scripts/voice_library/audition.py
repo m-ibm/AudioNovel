@@ -29,9 +29,10 @@ from scripts.voice_library.registry import (
     save_registry,
     update_engine_result,
 )
+from scripts.voice_library.runtime import resolve_profile_reference_files
 
 REGISTRY_PATH = ROOT / "voice_library" / "voice_registry.json"
-REFERENCE_ROOT = ROOT / "Working_files" / "voice_library" / "references"
+REFERENCE_ROOT = ROOT / "voice_library" / "references"
 AUDITION_ROOT = ROOT / "Working_files" / "voice_library" / "auditions"
 SENTENCES_PATH = ROOT / "voice_library" / "audition_sentences.json"
 RENDERER = ROOT / "voxnovel_incremental.py"
@@ -53,32 +54,9 @@ def load_sentences() -> list[dict[str, str]]:
     return sentences
 
 
-def download_reference(profile: dict[str, Any]) -> Path:
-    reference = profile["reference"]
-    relative_path = str(reference["local_path"])
-    destination = ROOT / relative_path
-    expected_hash = str(reference["sha256"])
-    if destination.is_file() and sha256_file(destination) == expected_hash:
-        return destination
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    temporary = destination.with_suffix(destination.suffix + ".part")
-    request = Request(
-        str(reference["url"]),
-        headers={"User-Agent": "AudioNovel-voice-library-audition/1"},
-    )
-    try:
-        with urlopen(request, timeout=90) as response, temporary.open("wb") as output:
-            shutil.copyfileobj(response, output)
-        actual_hash = sha256_file(temporary)
-        if actual_hash != expected_hash:
-            raise RuntimeError(
-                f"Reference hash mismatch for {profile['profile_id']}: "
-                f"expected {expected_hash}, received {actual_hash}"
-            )
-        os.replace(temporary, destination)
-    finally:
-        temporary.unlink(missing_ok=True)
-    return destination
+def download_reference(profile: dict[str, Any]) -> list[Path]:
+    """Resolve all profile references, downloading only missing pinned assets."""
+    return resolve_profile_reference_files(ROOT, profile)
 
 
 def sha256_file(path: Path) -> str:
@@ -101,6 +79,10 @@ def select_profiles(
         ids = list(dict.fromkeys(profile_ids))
         for engine in engines:
             allowed = set(registry["engines"][engine]["auto_candidate_profile_ids"])
+            allowed.update(
+                profile_id for profile_id in ids
+                if registry["profiles"].get(profile_id, {}).get("profile_type") == "legacy"
+            )
             missing = sorted(set(ids) - allowed)
             if missing:
                 raise ValueError(
@@ -199,7 +181,9 @@ def main(argv: list[str] | None = None) -> int:
             actor_dir = voice_root / actor_name
             actor_dir.mkdir(parents=False, exist_ok=False)
             created_dirs.append(actor_dir)
-            (actor_dir / "1.wav").symlink_to(downloaded[profile_id])
+            for reference_index, reference_path in enumerate(downloaded[profile_id], start=1):
+                suffix = reference_path.suffix.lower() or ".wav"
+                (actor_dir / f"{reference_index}{suffix}").symlink_to(reference_path)
             actor_dirs[profile_id] = actor_dir
 
         row_ids_by_profile = write_book_csv(
