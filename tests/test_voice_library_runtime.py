@@ -2,15 +2,51 @@ from __future__ import annotations
 
 import hashlib
 import io
+import json
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 from scripts.voice_library import runtime
+from voxnovel_tts_engine import (
+    actor_reference_files as engine_actor_reference_files,
+    collect_reference_hashes,
+)
 
 
 class VoiceRuntimeTests(unittest.TestCase):
+    def test_incremental_engine_adapter_resolves_registered_ears_voice(self):
+        payload = b"ears-p004 source reference"
+        digest = hashlib.sha256(payload).hexdigest()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            reference = root / "voice_library" / "references" / "ears-p004.wav"
+            reference.parent.mkdir(parents=True)
+            reference.write_bytes(payload)
+            registry_dir = root / "voice_library"
+            (registry_dir / "voice_registry.json").write_text(
+                json.dumps({
+                    "profiles": {
+                        "ears-p004": {
+                            "profile_id": "ears-p004",
+                            "reference": {
+                                "local_path": "voice_library/references/ears-p004.wav",
+                                "files": [{"path": "voice_library/references/ears-p004.wav"}],
+                                "sha256": digest,
+                                "url": "https://example.invalid/ears-p004.wav",
+                            },
+                        }
+                    }
+                }),
+                encoding="utf-8",
+            )
+            self.assertEqual(engine_actor_reference_files(root, "ears-p004"), [reference])
+            self.assertEqual(
+                collect_reference_hashes(root, ["ears-p004"])["ears-p004"],
+                [{"path": "ears-p004.wav", "sha256": digest}],
+            )
+
     def test_original_folder_is_preferred_over_registry_copy(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -65,6 +101,128 @@ class VoiceRuntimeTests(unittest.TestCase):
             }}
             with self.assertRaisesRegex(ValueError, "escapes the project root"):
                 runtime.resolve_profile_reference_files(root, profile)
+
+    def test_assignment_requires_approved_external_but_allows_pending_train_manual_choice(self):
+        profiles = {
+            "ears-p004": {
+                "profile_type": "external",
+                "source": {"assignment_permitted": True},
+                "engines": {
+                    "pocket": {"generation_test": "passed", "user_review": "approved"}
+                },
+            },
+            "unmute-0001": {
+                "profile_type": "external",
+                "source": {"assignment_permitted": True},
+                "engines": {
+                    "pocket": {"generation_test": "not_run", "user_review": "pending"}
+                },
+            },
+            "train_atkins.F": {
+                "profile_type": "legacy",
+                "source": {"assignment_permitted": False},
+                "engines": {
+                    "pocket": {"generation_test": "not_run", "user_review": "pending"}
+                },
+            },
+            "william.M": {
+                "profile_type": "legacy",
+                "source": {"assignment_permitted": False},
+                "engines": {
+                    "pocket": {"generation_test": "not_run", "user_review": "rejected"}
+                },
+            },
+        }
+        self.assertEqual(
+            runtime.voice_assignment_issues(
+                profiles, ["ears-p004", "train_atkins.F"], "pocket"
+            ),
+            {},
+        )
+        issues = runtime.voice_assignment_issues(
+            profiles, ["unmute-0001", "william.M"], "pocket"
+        )
+        self.assertEqual(set(issues), {"unmute-0001", "william.M"})
+
+    def test_rejected_profiles_are_engine_specific(self):
+        profiles = {
+            "william.M": {
+                "engines": {
+                    "pocket": {"user_review": "rejected", "generation_test": "not_run"},
+                    "xtts": {"user_review": "pending", "generation_test": "passed"},
+                }
+            },
+            "train_atkins.F": {
+                "engines": {
+                    "pocket": {"user_review": "pending", "generation_test": "not_run"}
+                }
+            },
+            "ears-p004": {
+                "engines": {
+                    "pocket": {"user_review": "approved", "generation_test": "passed"}
+                }
+            },
+        }
+        self.assertEqual(
+            runtime.rejected_profiles_for_engine(profiles, "pocket"),
+            {"william.M"},
+        )
+        self.assertEqual(
+            runtime.rejected_profiles_for_engine(profiles, "xtts"),
+            set(),
+        )
+
+    def test_invalidation_deletes_rejected_actor_wavs_from_cloned_engines_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "pocket.wav").write_bytes(b"pocket")
+            (root / "xtts.wav").write_bytes(b"xtts")
+            (root / "kokoro.wav").write_bytes(b"kokoro")
+            (root / "train.wav").write_bytes(b"train")
+            rows = {
+                "pocket-row": {
+                    "status": "generated", "tts_engine": "pocket",
+                    "voice_actor": "william.M", "file": "pocket.wav",
+                },
+                "xtts-row": {
+                    "status": "generated", "tts_engine": "xtts",
+                    "voice_actor": "william.M", "file": "xtts.wav",
+                },
+                "kokoro-row": {
+                    "status": "generated", "tts_engine": "kokoro",
+                    "voice_actor": "william.M", "file": "kokoro.wav",
+                },
+                "train-row": {
+                    "status": "generated", "tts_engine": "pocket",
+                    "voice_actor": "train_atkins.F", "file": "train.wav",
+                },
+            }
+            invalidated = runtime.invalidate_rejected_voice_audio(
+                root, rows, "pocket", {"william.M"}
+            )
+            self.assertEqual(len(invalidated), 2)
+            self.assertFalse((root / "pocket.wav").exists())
+            self.assertFalse((root / "xtts.wav").exists())
+            self.assertTrue((root / "kokoro.wav").is_file())
+            self.assertTrue((root / "train.wav").is_file())
+            self.assertEqual(rows["pocket-row"]["status"], "invalidated")
+            self.assertEqual(rows["pocket-row"]["invalidated_reason"], "voice_profile_rejected_before_pocket_rerender")
+            self.assertEqual(rows["xtts-row"]["status"], "invalidated")
+            self.assertEqual(rows["kokoro-row"]["status"], "generated")
+
+    def test_invalidation_refuses_paths_outside_output_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            rows = {
+                "unsafe": {
+                    "status": "generated", "tts_engine": "pocket",
+                    "voice_actor": "william.M", "file": "../outside.wav",
+                }
+            }
+            with self.assertRaisesRegex(ValueError, "unsafe manifest file"):
+                runtime.invalidate_rejected_voice_audio(
+                    root, rows, "pocket", {"william.M"}
+                )
 
     def test_bad_local_hash_is_replaced_only_after_verified_download(self):
         payload = b"correct audio"

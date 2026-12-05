@@ -32321,22 +32321,25 @@
         "pocket": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         },
         "openvoice": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         },
         "xtts": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         }
-      }
+      },
+      "known_issues": [
+        "Temporarily rejected by user on 2026-12-05: original voice profile does not start with 'train'."
+      ]
     },
     "daniel.M": {
       "profile_id": "daniel.M",
@@ -32392,25 +32395,26 @@
         "pocket": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         },
         "openvoice": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         },
         "xtts": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         }
       },
       "known_issues": [
         "Reported Pocket issue: output was consistently too quiet; XTTS reportedly sounds fine.",
-        "Pocket output was reported too quiet; XTTS was reported to work."
+        "Pocket output was reported too quiet; XTTS was reported to work.",
+        "Temporarily rejected by user on 2026-12-05: original voice profile does not start with 'train'."
       ]
     },
     "deniro.M": {
@@ -32467,22 +32471,25 @@
         "pocket": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         },
         "openvoice": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         },
         "xtts": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         }
-      }
+      },
+      "known_issues": [
+        "Temporarily rejected by user on 2026-12-05: original voice profile does not start with 'train'."
+      ]
     },
     "emma.F": {
       "profile_id": "emma.F",
@@ -32535,22 +32542,25 @@
         "pocket": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         },
         "openvoice": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         },
         "xtts": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         }
-      }
+      },
+      "known_issues": [
+        "Temporarily rejected by user on 2026-12-05: original voice profile does not start with 'train'."
+      ]
     },
     "freeman.M": {
       "profile_id": "freeman.M",
@@ -32603,22 +32613,25 @@
         "pocket": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         },
         "openvoice": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         },
         "xtts": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         }
-      }
+      },
+      "known_issues": [
+        "Temporarily rejected by user on 2026-12-05: original voice profile does not start with 'train'."
+      ]
     },
     "geralt.M": {
       "profile_id": "geralt.M",
@@ -32671,22 +32684,25 @@
         "pocket": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         },
         "openvoice": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         },
         "xtts": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         }
-      }
+      },
+      "known_issues": [
+        "Temporarily rejected by user on 2026-12-05: original voice profile does not start with 'train'."
+      ]
     },
     "halle.F": {
       "profile_id": "halle.F",
@@ -32739,22 +32755,25 @@
         "pocket": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         },
         "openvoice": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         },
         "xtts": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         }
-      }
+      },
+      "known_issues": [
+        "Temporarily rejected by user on 2026-12-05: original voice profile does not start with 'train'."
+      ]
     },
     "jlaw.F": {
       "profile_id": "jlaw.F",
@@ -32810,22 +32829,25 @@
         "pocket": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         },
         "openvoice": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         },
         "xtts": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         }
-      }
+      },
+      "known_issues": [
+        "Temporarily rejected by user on 2026-12-05: original voice profile does not start with 'train'."
+      ]
     },
     "lj.F": {
       "profile_id": "lj.F",
@@ -32875,22 +32897,25 @@
         "pocket": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         },
         "openvoice": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         },
         "xtts": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         }
-      }
+      },
+      "known_issues": [
+        "Temporarily rejected by user on 2026-12-05: original voice profile does not start with 'train'."
+      ]
     },
     "mol.F": {
       "profile_id": "mol.F",
@@ -32940,22 +32965,25 @@
         "pocket": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         },
         "openvoice": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         },
         "xtts": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         }
-      }
+      },
+      "known_issues": [
+        "Temporarily rejected by user on 2026-12-05: original voice profile does not start with 'train'."
+      ]
     },
     "pat.M": {
       "profile_id": "pat.M",
@@ -33011,22 +33039,25 @@
         "pocket": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         },
         "openvoice": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         },
         "xtts": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         }
-      }
+      },
+      "known_issues": [
+        "Temporarily rejected by user on 2026-12-05: original voice profile does not start with 'train'."
+      ]
     },
     "pat2.M": {
       "profile_id": "pat2.M",
@@ -33082,22 +33113,25 @@
         "pocket": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         },
         "openvoice": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         },
         "xtts": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         }
-      }
+      },
+      "known_issues": [
+        "Temporarily rejected by user on 2026-12-05: original voice profile does not start with 'train'."
+      ]
     },
     "snakes.M": {
       "profile_id": "snakes.M",
@@ -33150,22 +33184,25 @@
         "pocket": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         },
         "openvoice": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         },
         "xtts": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         }
-      }
+      },
+      "known_issues": [
+        "Temporarily rejected by user on 2026-12-05: original voice profile does not start with 'train'."
+      ]
     },
     "tim_reynolds.M": {
       "profile_id": "tim_reynolds.M",
@@ -33221,22 +33258,25 @@
         "pocket": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         },
         "openvoice": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         },
         "xtts": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         }
-      }
+      },
+      "known_issues": [
+        "Temporarily rejected by user on 2026-12-05: original voice profile does not start with 'train'."
+      ]
     },
     "tom.M": {
       "profile_id": "tom.M",
@@ -33292,22 +33332,25 @@
         "pocket": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         },
         "openvoice": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         },
         "xtts": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         }
-      }
+      },
+      "known_issues": [
+        "Temporarily rejected by user on 2026-12-05: original voice profile does not start with 'train'."
+      ]
     },
     "train_atkins.F": {
       "profile_id": "train_atkins.F",
@@ -33963,22 +34006,25 @@
         "pocket": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         },
         "openvoice": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         },
         "xtts": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         }
-      }
+      },
+      "known_issues": [
+        "Temporarily rejected by user on 2026-12-05: original voice profile does not start with 'train'."
+      ]
     },
     "william.M": {
       "profile_id": "william.M",
@@ -34034,25 +34080,26 @@
         "pocket": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         },
         "openvoice": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         },
         "xtts": {
           "reference_compatibility": "not_tested",
           "generation_test": "not_run",
-          "user_review": "pending",
+          "user_review": "rejected",
           "assignment_ready": false
         }
       },
       "known_issues": [
         "Reported Pocket issue: output was screeching/noise rather than intelligible speech; XTTS reportedly sounds fine.",
-        "Pocket output was reported as screeching/noise; XTTS was reported to work."
+        "Pocket output was reported as screeching/noise; XTTS was reported to work.",
+        "Temporarily rejected by user on 2026-12-05: original voice profile does not start with 'train'."
       ]
     }
   },

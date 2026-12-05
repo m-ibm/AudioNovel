@@ -216,6 +216,27 @@ Each profile produces four individual WAVs per engine:
 
 The corresponding `audition-index-*.csv` records the sentence, profile, engine, output path and generation status. The four passages are stored in `audition_sentences.json`. The script saves an engine-specific generation result in `voice_registry.json`; a failed render for one engine does not invalidate another engine's result.
 
+### Audition groups of profiles with glob patterns
+
+Quote glob patterns so your shell passes them to the script unchanged. A wildcard selects registered profiles matching the pattern, and `--limit` caps the total number selected by that command:
+
+```bash
+# First 10 Unmute profiles
+$PY scripts/voice_library/audition.py --engine all --profile-id 'unmute*' --limit 10
+
+# First 10 VCTK profiles
+$PY scripts/voice_library/audition.py --engine all --profile-id 'vctk-*' --limit 10
+
+# First 10 EARS profiles
+$PY scripts/voice_library/audition.py --engine all --profile-id 'ears-*' --limit 10
+
+# Multiple sources in one run (limit is total across the patterns)
+$PY scripts/voice_library/audition.py --engine all \
+  --profile-id 'unmute*' --profile-id 'vctk-*' --profile-id 'ears-*' --limit 10
+```
+
+Patterns are expanded in argument order, with IDs sorted within each pattern. Exact profile IDs remain supported; an explicit list of exact IDs is not truncated by `--limit`. Profiles rejected for an engine are excluded from wildcard sampling.
+
 ### Record listening approval
 
 After listening to a profile's samples, record your decision separately for each engine:
@@ -236,6 +257,12 @@ Reference audio is resolved from `voice_library/references/` and verified agains
 ## Default assignment policy
 
 The library ranks original profiles ahead of external profiles **only after** the original profile's source/reuse permission has been cleared and it has passed generation plus listening review on the selected TTS engine. If no original profile is eligible for that engine, the selector should fall back to the engine's approved external profiles. Untested profiles, automatic-audit-only candidates and known-failing profiles must never be silently assigned. The current GUI/headless assignment integration is tracked in [issue #33](https://github.com/m-ibm/AudioNovel/issues/33); the registry API already exposes this original-first ordering via `assignable_profiles()`.
+
+## Temporary exclusion of original profiles
+
+On 2026-12-05, the user requested that every original profile whose ID does not start with `train` be temporarily rejected. The 17 affected profiles are marked `user_review=rejected` for Pocket, OpenVoice and XTTS; their generation results remain `not_run` and are not described as failed. The nine `train*` profiles remain unchanged and available for explicit audition. All 17 excluded profiles can be reconsidered later by changing their per-engine review state.
+
+When `voxnovel_incremental.py --tts-engine pocket` starts, it checks the current `book.csv` against the Pocket registry. External profiles must have a successful Pocket generation test and listening approval; a pending/untested external candidate is refused. A legacy `train*` voice can remain as an explicit manual choice while pending, but a rejected legacy voice is refused. After the user replaces rejected `voice_actor` values (for example, `william.M` with `ears-p004`), the renderer removes prior Pocket/OpenVoice/XTTS WAVs listed in the active build manifest for rejected original voices, marks those entries invalidated, and renders the edited rows. It leaves Kokoro outputs and files belonging to other actors untouched. The five approved EARS source WAVs are bundled in this repository under `voice_library/references/`.
 
 ## Completed English-source audit (2026-12-04)
 

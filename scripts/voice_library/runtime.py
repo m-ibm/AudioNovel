@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import tempfile
+import time
 from pathlib import Path
 from typing import Any
 from urllib.request import Request, urlopen
@@ -131,6 +132,115 @@ def resolve_profile_reference_files(
     # Only a pinned single-file external source can be fetched automatically.
     downloaded = _download_verified(profile, project_root)
     return [downloaded]
+
+
+def rejected_profiles_for_engine(
+    profiles: dict[str, Any],
+    engine: str,
+) -> set[str]:
+    """Return profiles explicitly rejected or generation-failed for one engine."""
+    rejected: set[str] = set()
+    for profile_id, profile in profiles.items():
+        state = profile.get("engines", {}).get(engine, {})
+        if state.get("user_review") == "rejected" or state.get("generation_test") == "failed":
+            rejected.add(profile_id)
+    return rejected
+
+
+def voice_assignment_issues(
+    profiles: dict[str, Any],
+    actors: list[str],
+    engine: str,
+) -> dict[str, str]:
+    """Validate book.csv's explicit actors against per-engine voice status.
+
+    External profiles must have a successful generation test and positive
+    listening approval for this engine. Legacy train* profiles may remain as
+    explicit book.csv choices while pending, but any legacy profile explicitly
+    rejected by the user (or generation-failed) is blocked.
+    """
+    issues: dict[str, str] = {}
+    for actor in sorted(set(actors)):
+        profile = profiles.get(actor)
+        if profile is None:
+            continue
+        state = profile.get("engines", {}).get(engine, {})
+        generation = state.get("generation_test", "not_run")
+        review = state.get("user_review", "pending")
+        profile_type = profile.get("profile_type", "external")
+
+        if review == "rejected" or generation == "failed":
+            issues[actor] = "rejected or generation-failed for this engine"
+        elif profile_type != "legacy":
+            if profile.get("source", {}).get("assignment_permitted", True) is False:
+                issues[actor] = "source usage permission is not cleared"
+            elif generation != "passed" or review != "approved":
+                issues[actor] = "not yet generation-passed and listening-approved for this engine"
+    return issues
+
+
+def invalidate_rejected_voice_audio(
+    output_dir: Path,
+    manifest_rows: dict[str, Any],
+    engine: str,
+    rejected_profile_ids: set[str],
+) -> list[dict[str, str]]:
+    """Delete current-build WAVs made with a rejected actor before a rerender.
+
+    The build directory is a single active output set, so prior Pocket/OpenVoice/
+    XTTS WAVs for rejected actors are removed regardless of which of those
+    reference-cloning engines produced them. Kokoro outputs are untouched.
+    Only direct child WAV files named by the manifest are eligible.
+    Matching manifest rows are marked invalidated so a subsequent render cannot
+    mistake the deleted WAV for a completed clip.
+    """
+    root = Path(output_dir).resolve()
+    invalidated: list[dict[str, str]] = []
+    for audio_id, entry in manifest_rows.items():
+        if not isinstance(entry, dict) or entry.get("status") != "generated":
+            continue
+        source_engine = entry.get("tts_engine")
+        if source_engine not in {"pocket", "openvoice", "xtts"}:
+            continue
+        actor = str(entry.get("voice_actor", "")).strip()
+        if actor not in rejected_profile_ids:
+            continue
+
+        filename = entry.get("file")
+        if not isinstance(filename, str) or not filename:
+            continue
+        relative = Path(filename)
+        if relative.name != filename or relative.suffix.lower() != ".wav":
+            raise ValueError(
+                f"Refusing to invalidate unsafe manifest file for {audio_id}: {filename!r}"
+            )
+        candidate = root / relative
+        if candidate.is_symlink():
+            raise ValueError(
+                f"Refusing to invalidate symlinked manifest WAV for {audio_id}: {candidate}"
+            )
+        resolved = candidate.resolve()
+        if resolved.parent != root:
+            raise ValueError(
+                f"Refusing to invalidate WAV outside the output directory for {audio_id}: {candidate}"
+            )
+
+        existed = candidate.is_file()
+        if existed:
+            candidate.unlink()
+        entry["status"] = "invalidated"
+        entry["invalidated_file"] = filename
+        entry["invalidated_reason"] = f"voice_profile_rejected_before_{engine}_rerender"
+        entry["invalidated_source_engine"] = str(source_engine)
+        entry["invalidated_at"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
+        invalidated.append({
+            "audio_id": str(audio_id),
+            "voice_actor": actor,
+            "file": filename,
+            "source_engine": str(source_engine),
+            "deleted": "yes" if existed else "already_missing",
+        })
+    return invalidated
 
 
 def actor_reference_files(project_root: Path, actor: str) -> list[Path]:

@@ -44,6 +44,13 @@ from voxnovel_audio_io import valid_wav, wav_duration, wav_info
 from voxnovel_fragment_utils import merge_punctuation_fragments, write_silent_wav
 from voxnovel_chunking import greedy_token_chunks, padded_text_if_fits, punctuation_pause_ms, trim_trailing_silence
 from voxnovel_pause_config import DEFAULT_PAUSES, load_pause_config
+from scripts.voice_library.runtime import (
+    load_profiles as load_voice_profiles,
+    rejected_profiles_for_engine,
+    voice_assignment_issues,
+    invalidate_rejected_voice_audio,
+)
+
 from voxnovel_tts_engine import (
     ENGINE_ADAPTER_VERSION,
     JsonlTTSWorker,
@@ -637,6 +644,42 @@ def main() -> int:
     actors = [a for a in actors if a]
     if not actors:
         raise ValueError("No voice_actor values in book.csv")
+
+    # Honour explicit per-engine rejections before loading any TTS model.
+    # This permits deliberate manual use of still-pending train* originals, but
+    # blocks profiles the user has rejected or that failed a generation test.
+    if args.tts_engine in {"pocket", "openvoice", "xtts"}:
+        voice_profiles = load_voice_profiles(project_root)
+        rejected = rejected_profiles_for_engine(voice_profiles, args.tts_engine)
+        assignment_issues = voice_assignment_issues(
+            voice_profiles, actors, args.tts_engine
+        )
+        if assignment_issues:
+            detail = "; ".join(
+                f"{actor}: {reason}" for actor, reason in sorted(assignment_issues.items())
+            )
+            raise ValueError(
+                f"book.csv contains voice_actor values that are not usable for "
+                f"{args.tts_engine}: {detail}. Replace them with engine-approved library "
+                "profiles (for example, ears-p004) or a non-rejected explicit train* original."
+            )
+
+        # Delete old reference-cloned WAVs for rejected actors from this active
+        # build, irrespective of which cloned engine produced them. The manifest
+        # entries are invalidated before processing edited book.csv rows; Kokoro
+        # outputs and files belonging to other actors are left untouched.
+        invalidated = invalidate_rejected_voice_audio(
+            args.output_dir, manifest_rows, args.tts_engine, rejected
+        )
+        if invalidated:
+            atomic_write_json(manifest_path, manifest)
+            deleted = sum(item["deleted"] == "yes" for item in invalidated)
+            print(
+                f"Removed {deleted} existing WAV(s) generated with rejected voices "
+                f"before the {args.tts_engine} rerender; invalidated {len(invalidated)} manifest row(s).",
+                flush=True,
+            )
+
     ref_hashes: dict[str, list[dict[str, str]]] = {}
     kokoro_assignments: dict[str, dict[str, str]] = {}
     if is_xtts_engine:
