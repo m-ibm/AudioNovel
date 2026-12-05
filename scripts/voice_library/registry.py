@@ -78,7 +78,11 @@ def save_registry(registry: dict[str, Any], path: Path) -> None:
 
 
 def refresh_engine_indexes(registry: dict[str, Any]) -> None:
-    """Rebuild candidate, generated and user-approved assignment indexes."""
+    """Rebuild automatic candidates and actual per-engine generation/assignment indexes.
+
+    Legacy profiles are catalogued but are not automatic-audit candidates. They
+    enter generation and assignment indexes only after their engine-specific test.
+    """
     for engine in ENGINES:
         candidates: list[str] = []
         generated: list[str] = []
@@ -87,20 +91,29 @@ def refresh_engine_indexes(registry: dict[str, Any]) -> None:
             automatic_status = profile.get("automatic_status")
             if automatic_status is None:
                 automatic_status = profile.get("automatic_audit", {}).get("status")
-            if automatic_status != "pass":
-                continue
+            if automatic_status == "pass":
+                candidates.append(profile_id)
             state = profile.get("engines", {}).get(engine, {})
-            candidates.append(profile_id)
             if state.get("generation_test") == "passed":
                 generated.append(profile_id)
             if (
                 state.get("generation_test") == "passed"
                 and state.get("user_review") == "approved"
+                and profile.get("source", {}).get("assignment_permitted", True) is not False
             ):
+                state["assignment_ready"] = True
                 assignment_ready.append(profile_id)
+            else:
+                state["assignment_ready"] = False
         registry["engines"][engine]["auto_candidate_profile_ids"] = sorted(candidates)
         registry["engines"][engine]["generation_passed_profile_ids"] = sorted(generated)
-        registry["engines"][engine]["assignment_ready_profile_ids"] = sorted(assignment_ready)
+        registry["engines"][engine]["assignment_ready_profile_ids"] = sorted(
+            assignment_ready,
+            key=lambda profile_id: (
+                registry["profiles"][profile_id].get("source", {}).get("assignment_priority", 1),
+                profile_id.casefold(),
+            ),
+        )
 
 
 def add_automatic_pass(registry: dict[str, Any], profile: dict[str, Any]) -> bool:
@@ -161,6 +174,7 @@ def update_engine_result(
     state["assignment_ready"] = (
         state.get("generation_test") == "passed"
         and state.get("user_review") == "approved"
+        and registry["profiles"][profile_id].get("source", {}).get("assignment_permitted", True) is not False
     )
     refresh_engine_indexes(registry)
 
@@ -169,4 +183,11 @@ def assignable_profiles(registry: dict[str, Any], engine: str) -> list[dict[str,
     if engine not in ENGINES:
         raise ValueError(f"Unsupported engine {engine!r}; expected one of {', '.join(ENGINES)}")
     profile_ids = registry["engines"][engine]["assignment_ready_profile_ids"]
-    return [registry["profiles"][profile_id] for profile_id in profile_ids]
+    profiles = [registry["profiles"][profile_id] for profile_id in profile_ids]
+    return sorted(
+        profiles,
+        key=lambda profile: (
+            profile.get("source", {}).get("assignment_priority", 1),
+            str(profile.get("profile_id", "")).casefold(),
+        ),
+    )
