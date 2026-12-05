@@ -47,6 +47,7 @@ from voxnovel_pause_config import DEFAULT_PAUSES, load_pause_config
 from scripts.voice_library.runtime import (
     load_profiles as load_voice_profiles,
     rejected_profiles_for_engine,
+    voice_assignment_issues,
     invalidate_rejected_voice_audio,
 )
 
@@ -650,12 +651,17 @@ def main() -> int:
     if args.tts_engine in {"pocket", "openvoice", "xtts"}:
         voice_profiles = load_voice_profiles(project_root)
         rejected = rejected_profiles_for_engine(voice_profiles, args.tts_engine)
-        rejected_in_book = sorted(set(actors) & rejected)
-        if rejected_in_book:
+        assignment_issues = voice_assignment_issues(
+            voice_profiles, actors, args.tts_engine
+        )
+        if assignment_issues:
+            detail = "; ".join(
+                f"{actor}: {reason}" for actor, reason in sorted(assignment_issues.items())
+            )
             raise ValueError(
-                f"book.csv still assigns voice(s) rejected for {args.tts_engine}: "
-                + ", ".join(rejected_in_book)
-                + ". Replace those voice_actor values with an engine-approved profile before rendering."
+                f"book.csv contains voice_actor values that are not usable for "
+                f"{args.tts_engine}: {detail}. Replace them with engine-approved library "
+                "profiles (for example, ears-p004) or a non-rejected explicit train* original."
             )
 
         # Delete old WAVs produced by this engine with rejected voices. The old
