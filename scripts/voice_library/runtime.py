@@ -147,6 +147,38 @@ def rejected_profiles_for_engine(
     return rejected
 
 
+def voice_assignment_issues(
+    profiles: dict[str, Any],
+    actors: list[str],
+    engine: str,
+) -> dict[str, str]:
+    """Validate book.csv's explicit actors against per-engine voice status.
+
+    External profiles must have a successful generation test and positive
+    listening approval for this engine. Legacy train* profiles may remain as
+    explicit book.csv choices while pending, but any legacy profile explicitly
+    rejected by the user (or generation-failed) is blocked.
+    """
+    issues: dict[str, str] = {}
+    for actor in sorted(set(actors)):
+        profile = profiles.get(actor)
+        if profile is None:
+            continue
+        state = profile.get("engines", {}).get(engine, {})
+        generation = state.get("generation_test", "not_run")
+        review = state.get("user_review", "pending")
+        profile_type = profile.get("profile_type", "external")
+
+        if review == "rejected" or generation == "failed":
+            issues[actor] = "rejected or generation-failed for this engine"
+        elif profile_type != "legacy":
+            if profile.get("source", {}).get("assignment_permitted", True) is False:
+                issues[actor] = "source usage permission is not cleared"
+            elif generation != "passed" or review != "approved":
+                issues[actor] = "not yet generation-passed and listening-approved for this engine"
+    return issues
+
+
 def invalidate_rejected_voice_audio(
     output_dir: Path,
     manifest_rows: dict[str, Any],
