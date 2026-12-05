@@ -274,6 +274,28 @@ class VoiceAssignmentTests(unittest.TestCase):
         self.assertEqual(len(warnings), 2)
         self.assertTrue(all("lower-half voice" in warning for warning in warnings))
 
+
+    def test_odd_voice_pool_rounds_protected_half_up(self):
+        profiles = {
+            f"vctk-p{profile_number}": self.add_external(
+                external_profile(f"vctk-p{profile_number}", "vctk", 9, "male")
+            )
+            for profile_number in (225, 226, 227)
+        }
+        rows = [
+            {"Speaker": f"Character {index}.M", "assigned_gender": "Male",
+             "Text": "spoken words " * (5 - index), "voice_actor": ""}
+            for index in range(1, 5)
+        ]
+        assignments, warnings = plan_assignments(
+            rows, profiles, "pocket", self.root, force=True
+        )
+        actors = [assignments[f"Character {index}.M"][0] for index in range(1, 5)]
+        self.assertEqual(actors[:3], ["vctk-p225", "vctk-p226", "vctk-p227"])
+        self.assertEqual(actors[3], "vctk-p227")
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("character #4", warnings[0])
+
     def test_single_candidate_is_protected_and_cannot_be_reused(self):
         profiles = {
             "vctk-p225": self.add_external(external_profile("vctk-p225", "vctk", 9, "male")),
