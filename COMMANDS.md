@@ -25,31 +25,75 @@ git pull
 
 The README filename in this repository is lowercase: [readme.md](readme.md).
 
-## 2. Prepare the book and speaker/voice assignments
+## 2. Process the book (stage 1)
+
+Run the project's book-processing workflow to create `Working_files/Book/book.csv` with text, speaker attribution, row IDs, chapter metadata and language. The ModernBookNLP processing/export step belongs here; it must finish before voice assignment.
 
 The legacy entry points documented by `readme.md` are:
 
 | Stage / mode | Command | Notes |
 |---|---|---|
-| GUI workflow | `python gui_run.py` | Interactive GUI entry point. |
+| GUI workflow | `python gui_run.py` | Interactive legacy entry point. |
 | Headless workflow | `python headless_voxnovel.py` | Legacy headless script; its README references include Colab-oriented usage. |
 | Automatic no-GUI workflow | `python auto_noGui_run.py` | Legacy automated no-GUI entry point. |
-| Low-VRAM book processing stage | `python 1CPU_Book_processing.py` | Run before the paired audio-generation stage in the documented low-VRAM sequence. |
-| Low-VRAM audio generation stage | `python 2GPU_Audio_generation.py` | Run after book processing. |
+| Low-VRAM book processing stage | `python 1CPU_Book_processing.py` | Legacy book-processing entry point. |
+| Low-VRAM audio generation stage | `python 2GPU_Audio_generation.py` | Legacy paired audio-generation entry point; not part of the incremental four-stage path. |
 
-These scripts are interactive/legacy entry points; the repository README does not document command-line flags for them. Do not append guessed flags. Follow their prompts and the README's setup instructions.
+These are interactive/legacy entry points; the repository README does not document command-line flags for them. Do not append guessed flags. Follow their prompts and the README's setup instructions.
 
-The incremental renderer does **not** run BookNLP or infer speaker/voice assignments. It consumes a prepared `book.csv`. Before rendering, check that the CSV contains at least:
+For the separate incremental pipeline, the processed CSV must contain at least:
 
 - `Text`
 - `Speaker`
 - `audio_id`
-- `voice_actor`
 - `language`
 
-Each `voice_actor` must have at least one reference audio file under `tortoise/voices/<voice_actor>/`. The incremental renderer validates these references before loading the TTS model.
+Do not select voices in the processing stage. The next stage adds `voice_actor` and the assignment metadata.
 
-## 3. Incremental audiobook audio generation
+## 3. Assign voices (stage 2)
+
+Voice assignment is a separate, deterministic operation. Select the target engine before assigning voices, because external profiles must have passed generation and listening review for that engine.
+
+From the repository root, using the XTTS/orchestrator Python environment:
+
+```bash
+PY=tts_comparison/.venvs/xtts/bin/python
+$PY assign_voices.py --tts-engine pocket
+```
+
+Preview without changing the CSV:
+
+```bash
+$PY assign_voices.py --tts-engine pocket --dry-run
+```
+
+The default priority is applied separately within the reviewed speaker-gender pool:
+
+1. VCTK voices with a listening score of **9**.
+2. Original `train_*` voices.
+3. VCTK voices with a listening score of **8**.
+4. VCTK voices with a listening score of **7**.
+5. Other approved external voices (for example, Unmute and EARS) only after the earlier pools are exhausted.
+
+A voice is not reused for another speaker while an unused eligible voice of the matching gender remains. Reuse is reported only after that pool is exhausted. VCTK scores are the recorded Pocket listening ratings; each selected external voice must also be generation-passed and approved for the requested engine. Rejected, failed, pending external and permission-blocked external profiles are never auto-assigned.
+
+The original `train_*` references remain marked in the registry as provenance/permission-hold and are included in this local assignment order only because this project explicitly requested them. Their current registry note limits them to local/internal testing pending provenance review; this does not clear commercial or redistribution rights.
+
+The speaker gender must be explicit in the speaker metadata (the established `.M` / `.F` suffix convention). External voice gender comes from the recorded listening assessment. An unknown speaker is not guessed: set an explicit actor with a repeatable override, for example:
+
+```bash
+$PY assign_voices.py --tts-engine pocket --override 'Narrator=train_atkins.F'
+```
+
+Existing valid assignments are preserved when rerunning for the same engine. Use `--force` to rebuild every speaker mapping according to the priority order. The command also accepts `--book-csv PATH`, `--registry PATH`, multiple `--override SPEAKER=PROFILE_ID` options, and `--dry-run`. It writes `voice_actor`, `voice_assignment_engine` and `voice_assignment_tier` to `book.csv`.
+
+The cloned-reference assignment command supports Pocket, XTTS and OpenVoice. Kokoro uses its own preset-voice assignment path in the renderer and is not assigned by this command.
+
+## 4. Generate audio (stage 3)
+
+The incremental renderer does **not** infer speaker/voice assignments. It consumes the prepared CSV and validates that every `voice_actor` is usable for the selected engine. When `voice_assignment_engine` is present, it also refuses to render with a different engine; rerun the assignment command for the new engine first.
+
+## 5. Incremental audiobook audio generation
 
 ### Standard full-book generation
 
@@ -172,7 +216,7 @@ All parameters below are defined by the script's argument parser.
 
 The model can also be selected through the `VOXNOVEL_TTS_MODEL` environment variable; an explicit `--model` argument takes precedence.
 
-## 4. Select the TTS engine (native macOS)
+### Select the TTS engine (native macOS)
 
 The incremental renderer now supports four engines behind the same row/manifest/assembly contract:
 
@@ -236,7 +280,7 @@ Same-speaker batching of short rows is deliberately **not enabled** in this inte
 
 All four engines keep the existing output contract: exactly one valid WAV per source audio_id, plus the same manifest.json, fingerprints, row-level retry behavior and error reporting. The final M4B assembler does not select or load a TTS model and remains shared across engines.
 
-## 5. Assemble the incremental clips into an M4B
+## 6. Assemble the audiobook (stage 4)
 
 Run only after the required row WAVs have been generated:
 
@@ -295,7 +339,7 @@ python assemble_voxnovel_incremental.py \
 
 This flag disables the manifest state and hash checks; it does not repair missing or invalid WAVs.
 
-## 6. Legacy Docker launch examples from the upstream README
+## 7. Legacy Docker launch examples from the upstream README
 
 The following commands are documented in this repository's inherited `readme.md`. They are legacy upstream examples, not a guarantee that the current incremental scripts are installed in those images.
 
@@ -341,7 +385,7 @@ docker run --gpus all -v "${env:USERPROFILE}/VoxNovel/:/VoxNovel/" -it athomasso
 
 The README does not provide a current Colima-specific image build/run command for the incremental renderer. Colima deployments using a locally built image must use that image's actual name, mount, working directory and Python environment; those are deployment-specific and are deliberately not fabricated here.
 
-## 7. Checks before assembly
+## 8. Checks before assembly
 
 From the repository root:
 
@@ -361,10 +405,10 @@ ffprobe -version
 
 A matching manifest entry and SHA-256 hash are required by default. If assembly stops on a missing clip, failed manifest status, hash mismatch, or incompatible WAV format, fix or regenerate that clip rather than bypassing validation automatically.
 
-## 8. Scope and non-goals
+## 9. Scope and non-goals
 
 - `voxnovel_incremental.py` is the resumable row-level XTTS renderer documented here.
 - `assemble_voxnovel_incremental.py` assembles that incremental output only.
 - The legacy GUI/headless scripts are separate paths with their own assumptions and output folders.
-- Book-specific character-attribution/voice-assignment scripts that are not in this repository are not listed as repository commands.
+- The standalone `assign_voices.py` command is the voice-assignment stage for the incremental path; the legacy GUI/headless paths remain separate.
 - The inherited README contains additional historical setup/UI material; this file focuses on executable entry points and the current incremental workflow.
