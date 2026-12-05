@@ -30,13 +30,58 @@ class AssignmentError(ValueError):
 
 
 def speaker_gender(speaker: str) -> str | None:
-    """Read the explicit legacy .M/.F speaker suffix; do not infer from names."""
+    """Fallback for older CSVs that predate the assigned_gender column."""
     value = str(speaker or "").strip()
     if re.search(r"\.M$", value, re.IGNORECASE):
         return "male"
     if re.search(r"\.F$", value, re.IGNORECASE):
         return "female"
     return None
+
+
+def normalize_assigned_gender(value: object) -> str | None:
+    """Normalize a value from book.csv's assigned_gender column."""
+    normalized = str(value or "").strip().casefold()
+    if normalized in {"m", "male", "man", "masculine"}:
+        return "male"
+    if normalized in {"f", "female", "woman", "feminine"}:
+        return "female"
+    if normalized in {"", "unknown", "unk", "unspecified", "not specified", "none", "null", "n/a", "na", "nan"}:
+        return None
+    raise AssignmentError(
+        f"Unrecognized assigned_gender value {value!r}; expected Male/Female, M/F, or Unknown."
+    )
+
+
+def speaker_genders(rows: list[dict[str, Any]]) -> dict[str, str | None]:
+    """Resolve one gender per speaker, preferring assigned_gender when that column exists.
+
+    The explicit assigned_gender column is authoritative. In particular, an
+    Unknown/blank value must not fall back to a possibly stale .M/.F suffix.
+    Only older CSVs with no assigned_gender column use the legacy suffix rule.
+    """
+    speakers = _ordered_speakers(rows)
+    has_assigned_gender = any("assigned_gender" in row for row in rows)
+    if not has_assigned_gender:
+        return {speaker: speaker_gender(speaker) for speaker in speakers}
+
+    values_by_speaker: dict[str, set[str]] = {speaker: set() for speaker in speakers}
+    for row_number, row in enumerate(rows, start=2):
+        speaker = str(row.get("Speaker", "") or "").strip()
+        value = row.get("assigned_gender", "")
+        gender = normalize_assigned_gender(value)
+        if gender:
+            values_by_speaker[speaker].add(gender)
+
+    result: dict[str, str | None] = {}
+    for speaker, values in values_by_speaker.items():
+        if len(values) > 1:
+            raise AssignmentError(
+                f"Speaker {speaker!r} has conflicting assigned_gender values: "
+                f"{', '.join(sorted(values))}. Correct book.csv before assigning voices."
+            )
+        result[speaker] = next(iter(values), None)
+    return result
 
 
 def profile_gender(profile_id: str, profile: dict[str, Any], engine: str) -> str | None:
@@ -238,6 +283,7 @@ def plan_assignments(
             f"Unsupported cloned-reference engine {engine!r}; choose one of {', '.join(ENGINES)}"
         )
     speakers = _ordered_speakers(rows)
+    genders_by_speaker = speaker_genders(rows)
     override_map = _override_map(overrides)
     unknown_overrides = sorted(set(override_map) - set(speakers))
     if unknown_overrides:
@@ -299,11 +345,15 @@ def plan_assignments(
     for speaker in speakers:
         if speaker in assignments:
             continue
-        gender = speaker_gender(speaker)
+        gender = genders_by_speaker.get(speaker)
         if gender is None:
+            if any("assigned_gender" in row for row in rows):
+                detail = "assigned_gender is blank or Unknown"
+            else:
+                detail = "the CSV has no assigned_gender column and the Speaker ID has no .M/.F suffix"
             raise AssignmentError(
-                f"Cannot infer the gender of speaker {speaker!r} from its Speaker metadata. "
-                "Set it explicitly with --override 'SPEAKER=PROFILE_ID' or edit voice_actor manually."
+                f"Cannot auto-assign speaker {speaker!r}: {detail}. "
+                "Set assigned_gender in book.csv or provide --override 'SPEAKER=PROFILE_ID'."
             )
 
         chosen: tuple[str, str] | None = None
