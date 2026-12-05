@@ -41,6 +41,13 @@
           "display_name": {
             "type": "string"
           },
+          "profile_type": {
+            "enum": ["external", "legacy"]
+          },
+          "known_issues": {
+            "type": "array",
+            "items": {"type": "string"}
+          },
           "source": {
             "type": "object"
           },
@@ -50,7 +57,28 @@
               "url",
               "sha256",
               "local_path"
-            ]
+            ],
+            "properties": {
+              "url": {"type": ["string", "null"]},
+              "sha256": {"type": ["string", "null"]},
+              "local_path": {"type": "string"},
+              "files": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {"type": "string"},
+                    {
+                      "type": "object",
+                      "required": ["path"],
+                      "properties": {
+                        "path": {"type": "string"},
+                        "sha256": {"type": "string"}
+                      }
+                    }
+                  ]
+                }
+              }
+            }
           },
           "automatic_audit": {
             "type": "object",
