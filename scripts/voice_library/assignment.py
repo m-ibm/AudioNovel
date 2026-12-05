@@ -264,7 +264,7 @@ def speaker_importance(
                 speaker for speaker in speakers
                 if genders.get(speaker) == gender
             ),
-            key=lambda speaker: (-word_counts[speaker], speaker.casefold()),
+            key=lambda speaker: (-word_counts[speaker], speaker.casefold(), speaker),
         )
         for rank, speaker in enumerate(ranked, start=1):
             rank_by_gender[speaker] = rank
