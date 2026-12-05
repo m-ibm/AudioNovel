@@ -44,6 +44,12 @@ from voxnovel_audio_io import valid_wav, wav_duration, wav_info
 from voxnovel_fragment_utils import merge_punctuation_fragments, write_silent_wav
 from voxnovel_chunking import greedy_token_chunks, padded_text_if_fits, punctuation_pause_ms, trim_trailing_silence
 from voxnovel_pause_config import DEFAULT_PAUSES, load_pause_config
+from scripts.voice_library.runtime import (
+    load_profiles as load_voice_profiles,
+    rejected_profiles_for_engine,
+    invalidate_rejected_voice_audio,
+)
+
 from voxnovel_tts_engine import (
     ENGINE_ADAPTER_VERSION,
     JsonlTTSWorker,
@@ -637,6 +643,37 @@ def main() -> int:
     actors = [a for a in actors if a]
     if not actors:
         raise ValueError("No voice_actor values in book.csv")
+
+    # Honour explicit per-engine rejections before loading any TTS model.
+    # This permits deliberate manual use of still-pending train* originals, but
+    # blocks profiles the user has rejected or that failed a generation test.
+    if args.tts_engine in {"pocket", "openvoice", "xtts"}:
+        voice_profiles = load_voice_profiles(project_root)
+        rejected = rejected_profiles_for_engine(voice_profiles, args.tts_engine)
+        rejected_in_book = sorted(set(actors) & rejected)
+        if rejected_in_book:
+            raise ValueError(
+                f"book.csv still assigns voice(s) rejected for {args.tts_engine}: "
+                + ", ".join(rejected_in_book)
+                + ". Replace those voice_actor values with an engine-approved profile before rendering."
+            )
+
+        # Delete old WAVs produced by this engine with rejected voices. The old
+        # manifest entries are invalidated before the renderer processes the
+        # edited book.csv, so matching audio_id rows are regenerated with their
+        # new voice_actor. Outputs from other engines are left untouched.
+        invalidated = invalidate_rejected_voice_audio(
+            args.output_dir, manifest_rows, args.tts_engine, rejected
+        )
+        if invalidated:
+            atomic_write_json(manifest_path, manifest)
+            deleted = sum(item["deleted"] == "yes" for item in invalidated)
+            print(
+                f"Removed {deleted} existing {args.tts_engine} WAV(s) generated "
+                f"with rejected voices; invalidated {len(invalidated)} manifest row(s).",
+                flush=True,
+            )
+
     ref_hashes: dict[str, list[dict[str, str]]] = {}
     kokoro_assignments: dict[str, dict[str, str]] = {}
     if is_xtts_engine:
