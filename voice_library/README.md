@@ -1,6 +1,6 @@
 # Curated audiobook voice library
 
-This directory tracks voice profiles independently of engine configuration. It is a catalog and repeatable audit workflow; the audio files themselves are not copied into Git.
+This directory is the canonical catalogue for original and external voice profiles. Original reference sets remain under `tortoise/voices/`; selected external reference files can be bundled under `voice_library/references/`. When an external file is not bundled, the runtime downloads its pinned source and verifies its SHA-256 before use.
 
 ## Current baseline
 
@@ -62,6 +62,31 @@ Keep **source metadata** separate from **listening impressions**:
 - Kokoro is a preset-voice engine in this integration; it does not consume these cloned reference profiles. Record it separately as `not_reference_based`, rather than implying each recording was tested with Kokoro.
 
 For the subjective selection, record perceived voice presentation and apparent age range from listening, accent/language, vocal character, intelligibility, naturalness, identity consistency across the sample, recording artifacts and suitability for sustained neutral narration. These are reviewer judgments, not objective facts about the speaker.
+
+
+## Original voices and per-engine eligibility
+
+The 26 original profiles already present in `tortoise/voices/` are first-class entries in `voice_registry.json` and `profiles.csv`. Their source permissions remain on provenance hold and their Pocket, OpenVoice and XTTS generation/listening states remain untested. They are not treated as automatically assignable merely because the files exist. The two reported Pocket problems (`daniel.M` too quiet and `william.M` producing noise) remain explicit review flags under [issue #26](https://github.com/m-ibm/AudioNovel/issues/26).
+
+The first five EARS profiles (`ears-p001`–`ears-p005`) have passed generation and listening review on Pocket, OpenVoice and XTTS. They are engine-assignable and considered usable, but are not ranked.
+
+## Bundled references and download fallback
+
+External profile references use the registry's `reference.local_path` as their canonical location. Bundle selected files under `voice_library/references/`. The runtime follows this order:
+
+1. Use an existing original reference directory under `tortoise/voices/<profile_id>/`.
+2. For a curated external profile, use the bundled file only when its SHA-256 matches the registry.
+3. If the file is missing or its hash does not match, download the pinned source URL to a temporary file, verify its SHA-256, and atomically replace the local copy. Source audio is never normalized or rewritten.
+
+To fetch and verify the five selected EARS references before adding them to Git:
+
+```bash
+PY=tts_comparison/.venvs/xtts/bin/python
+$PY scripts/voice_library/fetch_references.py --profile-id ears-p001 --profile-id ears-p002 --profile-id ears-p003 --profile-id ears-p004 --profile-id ears-p005
+git add voice_library/references/
+```
+
+EARS is CC BY-NC 4.0: retain the Richter et al. (2024) attribution and licence notice. These references are for personal, non-commercial use only. Do not add generated samples or other `Working_files/` content to Git.
 
 ## Non-destructive audio audit
 
