@@ -26,6 +26,8 @@ import torch
 import torchaudio
 import nltk
 from nltk.tokenize import sent_tokenize
+
+from scripts.voice_library.runtime import actor_reference_files, is_registry_profile
 from TTS.api import TTS
 from TTS.tts.configs.xtts_config import XttsConfig
 from TTS.tts.models.xtts import Xtts
@@ -139,7 +141,9 @@ class VoxNovelTTSBackend:
         # these three multi-speaker Coqui models. Load speaker lists only if an
         # actor is not an ordinary voice folder and is not a model name itself.
         needs_lookup = any(
-            not (self.voice_dir / actor).is_dir() and not actor.startswith("tts_models/")
+            not (self.voice_dir / actor).is_dir()
+            and not is_registry_profile(self.project, actor)
+            and not actor.startswith("tts_models/")
             for actor in voice_actors
         )
         if not needs_lookup:
@@ -165,7 +169,7 @@ class VoxNovelTTSBackend:
         elif voice_actor.startswith("tts_models/"):
             folder = self.demo_dir / voice_actor
         else:
-            folder = self.voice_dir / voice_actor
+            return [str(path) for path in actor_reference_files(self.project, voice_actor)]
 
         if not folder.is_dir():
             raise FileNotFoundError(
@@ -175,7 +179,7 @@ class VoxNovelTTSBackend:
             str(p) for p in folder.iterdir()
             if p.is_file() and p.suffix.lower() in {".wav", ".mp3"}
         )
-        if not refs and (special_model or voice_actor.startswith("tts_models/")):
+        if not refs:
             folder.mkdir(parents=True, exist_ok=True)
             if special_model:
                 demo_model = self.get_api_tts(special_model, "cpu")
