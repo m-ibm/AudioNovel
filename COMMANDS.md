@@ -47,8 +47,9 @@ For the separate incremental pipeline, the processed CSV must contain at least:
 - `Speaker`
 - `audio_id`
 - `language`
+- `assigned_gender`
 
-Do not select voices in the processing stage. The next stage adds `voice_actor` and the assignment metadata.
+Do not select voices in the processing stage. The next stage adds `voice_actor` and the assignment metadata. The assignment command uses `assigned_gender` as the authoritative speaker-gender field (including for `Narrator`); it does not attempt to infer gender from the speaker name. Only older CSVs that do not have an `assigned_gender` column use the legacy `.M` / `.F` suffix fallback.
 
 ## 3. Assign voices (stage 2)
 
@@ -79,7 +80,7 @@ A voice is not reused for another speaker while an unused eligible voice of the 
 
 The original `train_*` references remain marked in the registry as provenance/permission-hold and are included in this local assignment order only because this project explicitly requested them. Their current registry note limits them to local/internal testing pending provenance review; this does not clear commercial or redistribution rights.
 
-The speaker gender must be explicit in the speaker metadata (the established `.M` / `.F` suffix convention). External voice gender comes from the recorded listening assessment; profiles without that assessment remain available for explicit overrides, not automatic gender matching. Original `train_*` gender matching follows their existing `.M` / `.F` suffix convention. An unknown speaker is not guessed: set an explicit actor with a repeatable override, for example:
+The `assigned_gender` column is authoritative and accepts `Male` / `Female` (or `M` / `F`) values. A speaker with conflicting values across its rows is rejected. Blank or `Unknown` gender is not inferred from the `Speaker` label; use an explicit override instead. External voice gender comes from the recorded listening assessment; profiles without that assessment remain available for explicit overrides, not automatic gender matching. Original `train_*` gender matching follows their existing `.M` / `.F` suffix convention. For older CSVs without `assigned_gender`, speaker gender falls back to the `.M` / `.F` suffix. An unresolved speaker is not guessed: set an explicit actor with a repeatable override, for example:
 
 ```bash
 $PY assign_voices.py --tts-engine pocket --override 'Narrator=train_atkins.F'
