@@ -1,0 +1,209 @@
+name: Voice library audit
+
+concurrency:
+  group: voice-library-audit-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+on:
+  workflow_dispatch:
+    inputs:
+      pool:
+        description: Candidate pool to audit
+        type: choice
+        required: true
+        default: all
+        options:
+          - all
+          - unmute
+          - vctk
+          - ears
+      limit:
+        description: Maximum profiles per pool (0 means all)
+        type: string
+        required: true
+        default: "0"
+      whisper_model:
+        description: Multilingual faster-whisper model
+        type: choice
+        required: true
+        default: tiny
+        options:
+          - tiny
+          - base
+          - small
+  pull_request:
+    paths:
+      - "scripts/voice_library/**"
+      - "voice_library/voice_registry.schema.json"
+      - "voice_library/audition_sentences.json"
+      - "tests/test_voice_library_audit.py"
+      - "tests/test_voice_library_registry.py"
+      - ".github/workflows/voice-library-audit.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    outputs:
+      run_audit: ${{ steps.audit_gate.outputs.run_audit }}
+      reuse_audit: ${{ steps.audit_gate.outputs.reuse_audit }}
+      audit_run_id: ${{ steps.audit_gate.outputs.audit_run_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.ref }}
+      - name: Decide whether to run or reuse a completed source audit
+        id: audit_gate
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            SUBJECT="$(git log -1 --format=%s)"
+            if [[ "$SUBJECT" == "Import previously completed voice audit artifact" ]]; then
+              echo "run_audit=false" >> "$GITHUB_OUTPUT"
+              echo "reuse_audit=true" >> "$GITHUB_OUTPUT"
+              echo "audit_run_id=47369643151" >> "$GITHUB_OUTPUT"
+              echo "Reuse the inspected, completed audit artifact from run 47369643151."
+              exit 0
+            fi
+            if [[ "$SUBJECT" == "Import all passing English voice profiles from audit" ]]; then
+              echo "run_audit=false" >> "$GITHUB_OUTPUT"
+              echo "reuse_audit=false" >> "$GITHUB_OUTPUT"
+              echo "audit_run_id=" >> "$GITHUB_OUTPUT"
+              echo "Catalogue import commit detected; skip another source audit."
+              exit 0
+            fi
+          fi
+          echo "run_audit=true" >> "$GITHUB_OUTPUT"
+          echo "reuse_audit=false" >> "$GITHUB_OUTPUT"
+          echo "audit_run_id=${{ github.run_id }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Install FFmpeg
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y ffmpeg
+          fi
+      - name: Install audit dependencies
+        run: python -m pip install "faster-whisper>=1.1,<2" "huggingface_hub>=0.27,<2"
+      - name: Check Python syntax
+        run: |
+          python -m py_compile scripts/voice_library/inventory.py
+          python -m py_compile scripts/voice_library/registry.py
+          python -m py_compile scripts/voice_library/audit_kyutai.py
+          python -m py_compile scripts/voice_library/audition.py
+          python -m py_compile scripts/voice_library/set_review.py
+          python -m py_compile scripts/voice_library/list_assignable.py
+          python -m py_compile scripts/voice_library/import_audit_catalogue.py
+          python -m py_compile tests/test_voice_library_audit.py
+          python -m py_compile tests/test_voice_library_registry.py
+          python -m py_compile tests/test_voice_library_import.py
+      - name: Run voice-library tests
+        run: |
+          python -m unittest discover -s tests -p "test_voice_library_inventory.py" -v
+          python -m unittest discover -s tests -p "test_voice_library_audit.py" -v
+          python -m unittest discover -s tests -p "test_voice_library_registry.py" -v
+          python -m unittest discover -s tests -p "test_voice_library_import.py" -v
+          python scripts/voice_library/audit_kyutai.py --help >/dev/null
+          python scripts/voice_library/audition.py --help >/dev/null
+          python scripts/voice_library/set_review.py --help >/dev/null
+          python scripts/voice_library/list_assignable.py --help >/dev/null
+          python scripts/voice_library/import_audit_catalogue.py --help >/dev/null
+
+  candidate-audit:
+    needs: unit
+    if: ${{ needs.unit.result == 'success' && needs.unit.outputs.run_audit == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Install FFmpeg
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y ffmpeg
+          fi
+      - name: Install audit dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "faster-whisper>=1.1,<2" "huggingface_hub>=0.27,<2"
+      - name: Run source enumeration and audit
+        env:
+          HF_HUB_DISABLE_TELEMETRY: "1"
+        run: |
+          POOL="${{ github.event.inputs.pool }}"
+          LIMIT="${{ github.event.inputs.limit }}"
+          WHISPER="${{ github.event.inputs.whisper_model }}"
+          : "${POOL:=all}"
+          : "${LIMIT:=0}"
+          : "${WHISPER:=tiny}"
+          echo "Pool=$POOL limit=$LIMIT Whisper=$WHISPER"
+          python scripts/voice_library/audit_kyutai.py \
+            --pool "$POOL" \
+            --limit "$LIMIT" \
+            --whisper-model "$WHISPER"
+      - name: Upload incremental audit results and voice registry
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: voice-library-audit-${{ github.run_id }}
+          path: |
+            voice_library/voice_registry.json
+            Working_files/voice_library/audit/**
+          if-no-files-found: warn
+          retention-days: 30
+
+  commit-catalogue:
+    needs: [unit, candidate-audit]
+    if: ${{ always() && github.event_name == 'pull_request' && needs.unit.result == 'success' && (needs.candidate-audit.result == 'success' || needs.unit.outputs.reuse_audit == 'true') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Check out the pull-request branch
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
+          ref: ${{ github.event.pull_request.head.ref }}
+          fetch-depth: 0
+          persist-credentials: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Download the completed audit artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: voice-library-audit-${{ needs.unit.outputs.audit_run_id }}
+          run-id: ${{ needs.unit.outputs.audit_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          path: .audit-artifact
+      - name: Import every automatic pass into the tracked catalogue
+        run: |
+          python scripts/voice_library/import_audit_catalogue.py \
+            --artifact-root .audit-artifact \
+            --repository-root . \
+            --run-id "${{ needs.unit.outputs.audit_run_id }}" \
+            --import-run-id "${{ github.run_id }}"
+      - name: Commit the populated catalogue and audit evidence
+        env:
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add voice_library/profiles.csv voice_library/sources.csv \
+            voice_library/voice_registry.json voice_library/audit-results
+          if git diff --cached --quiet; then
+            echo "The tracked catalogue already matches this audit."
+            exit 0
+          fi
+          git commit -m "Import all passing English voice profiles from audit"
+          git push origin "HEAD:$BRANCH"

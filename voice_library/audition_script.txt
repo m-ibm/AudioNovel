@@ -1,0 +1,13 @@
+VOICE LIBRARY AUDITION — v1
+
+At six forty-two, the station was almost empty. Rain traced the windows while a small clock clicked above the ticket desk. Mara placed the envelope on the table and looked toward the dark platform.
+
+"You're certain this is the right train?" Daniel asked.
+
+"Certain enough," she said. "But we have one minute, and I still don't know who sent it."
+
+The announcement crackled: Platform three. Departure in thirty seconds.
+
+Daniel took a slow breath. "Then let's stop guessing and find out."
+
+Use this exact text, without per-engine rewrites, for the first comparative audition. Record the script version, engine/model version, voice profile, language, playback level, generated WAV hash and listener notes with each sample.

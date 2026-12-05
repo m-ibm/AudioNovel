@@ -1,0 +1,196 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/m-ibm/AudioNovel/blob/main/voice_library/voice_registry.schema.json",
+  "title": "AudioNovel engine-aware voice registry",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "source_repository",
+    "source_revision",
+    "profiles",
+    "engines"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "source_repository": {
+      "type": "string"
+    },
+    "source_revision": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "profiles": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "profile_id",
+          "source",
+          "reference",
+          "automatic_audit",
+          "engines"
+        ],
+        "properties": {
+          "profile_id": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "profile_type": {
+            "enum": ["external", "legacy"]
+          },
+          "known_issues": {
+            "type": "array",
+            "items": {"type": "string"}
+          },
+          "source": {
+            "type": "object"
+          },
+          "reference": {
+            "type": "object",
+            "required": [
+              "url",
+              "sha256",
+              "local_path"
+            ],
+            "properties": {
+              "url": {"type": ["string", "null"]},
+              "sha256": {"type": ["string", "null"]},
+              "local_path": {"type": "string"},
+              "files": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {"type": "string"},
+                    {
+                      "type": "object",
+                      "required": ["path"],
+                      "properties": {
+                        "path": {"type": "string"},
+                        "sha256": {"type": "string"}
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "automatic_audit": {
+            "type": "object",
+            "required": [
+              "status",
+              "audited_at",
+              "language",
+              "audio",
+              "checks"
+            ]
+          },
+          "engines": {
+            "type": "object",
+            "properties": {
+              "pocket": {
+                "$ref": "#/$defs/engineStatus"
+              },
+              "openvoice": {
+                "$ref": "#/$defs/engineStatus"
+              },
+              "xtts": {
+                "$ref": "#/$defs/engineStatus"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    "engines": {
+      "type": "object",
+      "properties": {
+        "pocket": {
+          "$ref": "#/$defs/engineIndex"
+        },
+        "openvoice": {
+          "$ref": "#/$defs/engineIndex"
+        },
+        "xtts": {
+          "$ref": "#/$defs/engineIndex"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "$defs": {
+    "engineStatus": {
+      "type": "object",
+      "required": [
+        "reference_compatibility",
+        "generation_test",
+        "user_review",
+        "assignment_ready"
+      ],
+      "properties": {
+        "generation_test": {
+          "enum": [
+            "not_run",
+            "passed",
+            "failed"
+          ]
+        },
+        "user_review": {
+          "enum": [
+            "pending",
+            "approved",
+            "rejected"
+          ]
+        },
+        "assignment_ready": {
+          "type": "boolean"
+        },
+        "reference_compatibility": {
+          "enum": [
+            "not_tested",
+            "confirmed",
+            "failed"
+          ]
+        }
+      }
+    },
+    "engineIndex": {
+      "type": "object",
+      "required": [
+        "auto_candidate_profile_ids",
+        "generation_passed_profile_ids",
+        "assignment_ready_profile_ids"
+      ],
+      "properties": {
+        "auto_candidate_profile_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "generation_passed_profile_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "assignment_ready_profile_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        }
+      }
+    }
+  },
+  "additionalProperties": false
+}

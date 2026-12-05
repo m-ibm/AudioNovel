@@ -1,0 +1,12 @@
+{
+  "source_audit_run_id": "47369643151",
+  "catalogue_import_workflow_run_id": "47383673172",
+  "source_repository": "kyutai/tts-voices",
+  "source_revision": "323332d33f997de8394f24a193e1a76df720e01a",
+  "audit_model": "faster-whisper/tiny",
+  "generated_at": "2026-12-04T16:12:41.996114+00:00",
+  "discovered_total": 440,
+  "automatic_pass_total": 354,
+  "review_total": 64,
+  "fail_total": 22
+}
