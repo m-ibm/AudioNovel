@@ -104,6 +104,40 @@ class VoiceAssignmentTests(unittest.TestCase):
         self.assertEqual(kept["Character.M"][0], "unmute-29da")
         self.assertEqual(forced["Character.M"][0], "vctk-p225")
 
+    def test_force_rebuild_ignores_inconsistent_existing_rows(self):
+        profiles = {
+            "vctk-p225": self.add_external(external_profile("vctk-p225", "vctk", 9, "male")),
+        }
+        rows = [
+            {"Speaker": "Character.M", "voice_actor": "old-a"},
+            {"Speaker": "Character.M", "voice_actor": "old-b"},
+        ]
+        assigned, _ = plan_assignments(rows, profiles, "pocket", self.root, force=True)
+        self.assertEqual(assigned["Character.M"][0], "vctk-p225")
+
+    def test_failed_profiles_and_engine_unapproved_profiles_are_excluded(self):
+        failed = self.add_external(
+            external_profile("vctk-p225", "vctk", 9, "male", generation="failed")
+        )
+        not_approved_for_engine = self.add_external(
+            external_profile("vctk-p226", "vctk", 9, "male")
+        )
+        not_approved_for_engine["engines"]["xtts"] = {
+            "generation_test": "not_run", "user_review": "pending"
+        }
+        profiles = {
+            "vctk-p225": failed,
+            "vctk-p226": not_approved_for_engine,
+        }
+        self.assertEqual(
+            sum(map(len, build_candidate_tiers(profiles, "pocket", self.root).values())),
+            0,
+        )
+        self.assertEqual(
+            sum(map(len, build_candidate_tiers(profiles, "xtts", self.root).values())),
+            0,
+        )
+
     def test_unknown_speaker_gender_requires_explicit_override(self):
         profiles = {
             "vctk-p225": self.add_external(external_profile("vctk-p225", "vctk", 9, "male")),
