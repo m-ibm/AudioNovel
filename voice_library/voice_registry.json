@@ -378,7 +378,71 @@
         "ears-p002",
         "ears-p003",
         "ears-p004",
-        "ears-p005"
+        "ears-p005",
+        "unmute-1dd0",
+        "unmute-29da",
+        "unmute-30c5",
+        "unmute-3973",
+        "unmute-4b70",
+        "unmute-6148",
+        "vctk-p225",
+        "vctk-p226",
+        "vctk-p227",
+        "vctk-p228",
+        "vctk-p229",
+        "vctk-p231",
+        "vctk-p232",
+        "vctk-p233",
+        "vctk-p234",
+        "vctk-p236",
+        "vctk-p237",
+        "vctk-p238",
+        "vctk-p239",
+        "vctk-p240",
+        "vctk-p243",
+        "vctk-p244",
+        "vctk-p245",
+        "vctk-p246",
+        "vctk-p248",
+        "vctk-p249",
+        "vctk-p250",
+        "vctk-p251",
+        "vctk-p252",
+        "vctk-p253",
+        "vctk-p254",
+        "vctk-p255",
+        "vctk-p256",
+        "vctk-p257",
+        "vctk-p258",
+        "vctk-p259",
+        "vctk-p260",
+        "vctk-p261",
+        "vctk-p262",
+        "vctk-p263",
+        "vctk-p264",
+        "vctk-p265",
+        "vctk-p266",
+        "vctk-p267",
+        "vctk-p269",
+        "vctk-p270",
+        "vctk-p271",
+        "vctk-p272",
+        "vctk-p273",
+        "vctk-p274",
+        "vctk-p275",
+        "vctk-p276",
+        "vctk-p277",
+        "vctk-p278",
+        "vctk-p279",
+        "vctk-p280",
+        "vctk-p282",
+        "vctk-p283",
+        "vctk-p284",
+        "vctk-p286",
+        "vctk-p287",
+        "vctk-p288",
+        "vctk-p292",
+        "vctk-p293"
       ],
       "auto_candidate_profile_ids": [
         "ears-p001",
@@ -741,7 +805,80 @@
         "ears-p002",
         "ears-p003",
         "ears-p004",
-        "ears-p005"
+        "ears-p005",
+        "unmute-0a67",
+        "unmute-1410",
+        "unmute-1dd0",
+        "unmute-245e",
+        "unmute-29da",
+        "unmute-30c5",
+        "unmute-3973",
+        "unmute-468c",
+        "unmute-4b70",
+        "unmute-6148",
+        "vctk-p225",
+        "vctk-p226",
+        "vctk-p227",
+        "vctk-p228",
+        "vctk-p229",
+        "vctk-p230",
+        "vctk-p231",
+        "vctk-p232",
+        "vctk-p233",
+        "vctk-p234",
+        "vctk-p236",
+        "vctk-p237",
+        "vctk-p238",
+        "vctk-p239",
+        "vctk-p240",
+        "vctk-p241",
+        "vctk-p243",
+        "vctk-p244",
+        "vctk-p245",
+        "vctk-p246",
+        "vctk-p247",
+        "vctk-p248",
+        "vctk-p249",
+        "vctk-p250",
+        "vctk-p251",
+        "vctk-p252",
+        "vctk-p253",
+        "vctk-p254",
+        "vctk-p255",
+        "vctk-p256",
+        "vctk-p257",
+        "vctk-p258",
+        "vctk-p259",
+        "vctk-p260",
+        "vctk-p261",
+        "vctk-p262",
+        "vctk-p263",
+        "vctk-p264",
+        "vctk-p265",
+        "vctk-p266",
+        "vctk-p267",
+        "vctk-p269",
+        "vctk-p270",
+        "vctk-p271",
+        "vctk-p272",
+        "vctk-p273",
+        "vctk-p274",
+        "vctk-p275",
+        "vctk-p276",
+        "vctk-p277",
+        "vctk-p278",
+        "vctk-p279",
+        "vctk-p280",
+        "vctk-p281",
+        "vctk-p282",
+        "vctk-p283",
+        "vctk-p284",
+        "vctk-p285",
+        "vctk-p286",
+        "vctk-p287",
+        "vctk-p288",
+        "vctk-p292",
+        "vctk-p293"
       ]
     },
     "xtts": {
@@ -10498,8 +10635,8 @@
         },
         "pocket": {
           "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
           "user_review": "rejected"
         },
         "xtts": {
@@ -10596,8 +10733,8 @@
         },
         "pocket": {
           "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
           "user_review": "rejected"
         },
         "xtts": {
@@ -10695,9 +10832,9 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
           "user_review": "approved"
         },
         "xtts": {
@@ -10794,8 +10931,8 @@
         },
         "pocket": {
           "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
           "user_review": "rejected"
         },
         "xtts": {
@@ -10891,9 +11028,9 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
           "user_review": "approved"
         },
         "xtts": {
@@ -10989,9 +11126,9 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
           "user_review": "approved"
         },
         "xtts": {
@@ -11087,9 +11224,9 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
           "user_review": "approved"
         },
         "xtts": {
@@ -11186,8 +11323,8 @@
         },
         "pocket": {
           "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
           "user_review": "rejected"
         },
         "xtts": {
@@ -11283,9 +11420,9 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
           "user_review": "approved"
         },
         "xtts": {
@@ -11381,9 +11518,9 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
           "user_review": "approved"
         },
         "xtts": {
@@ -23183,9 +23320,9 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
           "user_review": "approved"
         },
         "xtts": {
@@ -23281,9 +23418,9 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
           "user_review": "approved"
         },
         "xtts": {
@@ -23379,9 +23516,9 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
           "user_review": "approved"
         },
         "xtts": {
@@ -23477,9 +23614,9 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
           "user_review": "approved"
         },
         "xtts": {
@@ -23575,9 +23712,9 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
           "user_review": "approved"
         },
         "xtts": {
@@ -23674,8 +23811,8 @@
         },
         "pocket": {
           "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
           "user_review": "rejected"
         },
         "xtts": {
@@ -23771,9 +23908,9 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
           "user_review": "approved"
         },
         "xtts": {
@@ -23869,9 +24006,9 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
           "user_review": "approved"
         },
         "xtts": {
@@ -23967,9 +24104,9 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
           "user_review": "approved"
         },
         "xtts": {
@@ -24065,9 +24202,9 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
           "user_review": "approved"
         },
         "xtts": {
@@ -24163,10 +24300,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -24198,7 +24335,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 7,
+          "perceived_gender": "female",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p237": {
       "automatic_audit": {
@@ -24251,10 +24398,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -24286,7 +24433,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 7,
+          "perceived_gender": "male",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p238": {
       "automatic_audit": {
@@ -24339,10 +24496,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -24374,7 +24531,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 7,
+          "perceived_gender": "female",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p239": {
       "automatic_audit": {
@@ -24427,10 +24594,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -24462,7 +24629,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 9,
+          "perceived_gender": "female",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p240": {
       "automatic_audit": {
@@ -24515,10 +24692,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -24550,7 +24727,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 8,
+          "perceived_gender": "female",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p241": {
       "automatic_audit": {
@@ -24604,9 +24791,9 @@
         },
         "pocket": {
           "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "rejected"
         },
         "xtts": {
           "assignment_ready": false,
@@ -24638,7 +24825,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 6,
+          "perceived_gender": "male",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p243": {
       "automatic_audit": {
@@ -24691,10 +24888,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -24726,7 +24923,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 7,
+          "perceived_gender": "male",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p244": {
       "automatic_audit": {
@@ -24779,10 +24986,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -24814,7 +25021,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 7,
+          "perceived_gender": "female",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p245": {
       "automatic_audit": {
@@ -24867,10 +25084,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -24902,7 +25119,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 8,
+          "perceived_gender": "male",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p246": {
       "automatic_audit": {
@@ -24955,10 +25182,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -24990,7 +25217,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 8,
+          "perceived_gender": "male",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p247": {
       "automatic_audit": {
@@ -25044,9 +25281,9 @@
         },
         "pocket": {
           "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "rejected"
         },
         "xtts": {
           "assignment_ready": false,
@@ -25078,7 +25315,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 6,
+          "perceived_gender": "male",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p248": {
       "automatic_audit": {
@@ -25131,10 +25378,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -25166,7 +25413,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 7,
+          "perceived_gender": "female",
+          "characteristics": [
+            "Hindi accent"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p249": {
       "automatic_audit": {
@@ -25219,10 +25476,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -25254,7 +25511,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 7,
+          "perceived_gender": "female",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p250": {
       "automatic_audit": {
@@ -25307,10 +25574,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -25342,7 +25609,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 7,
+          "perceived_gender": "female",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p251": {
       "automatic_audit": {
@@ -25395,10 +25672,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -25430,7 +25707,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 7,
+          "perceived_gender": "male",
+          "characteristics": [
+            "Hindi accent"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p252": {
       "automatic_audit": {
@@ -25483,10 +25770,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -25518,7 +25805,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 8,
+          "perceived_gender": "male",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p253": {
       "automatic_audit": {
@@ -25571,10 +25868,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -25606,7 +25903,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 8,
+          "perceived_gender": "female",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p254": {
       "automatic_audit": {
@@ -25659,10 +25966,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -25694,7 +26001,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 8,
+          "perceived_gender": "male",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p255": {
       "automatic_audit": {
@@ -25747,10 +26064,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -25782,7 +26099,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 7,
+          "perceived_gender": "male",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p256": {
       "automatic_audit": {
@@ -25835,10 +26162,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -25870,7 +26197,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 7,
+          "perceived_gender": "male",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p257": {
       "automatic_audit": {
@@ -25923,10 +26260,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -25958,7 +26295,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 8,
+          "perceived_gender": "female",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p258": {
       "automatic_audit": {
@@ -26011,10 +26358,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -26046,7 +26393,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 9,
+          "perceived_gender": "male",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p259": {
       "automatic_audit": {
@@ -26099,10 +26456,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -26134,7 +26491,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 8,
+          "perceived_gender": "male",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p260": {
       "automatic_audit": {
@@ -26187,10 +26554,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -26222,7 +26589,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 9,
+          "perceived_gender": "male",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p261": {
       "automatic_audit": {
@@ -26275,10 +26652,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -26310,7 +26687,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 7,
+          "perceived_gender": "female",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p262": {
       "automatic_audit": {
@@ -26363,10 +26750,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -26398,7 +26785,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 9,
+          "perceived_gender": "female",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p263": {
       "automatic_audit": {
@@ -26451,10 +26848,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -26486,7 +26883,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 7,
+          "perceived_gender": "male",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p264": {
       "automatic_audit": {
@@ -26539,10 +26946,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -26574,7 +26981,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 8,
+          "perceived_gender": "female",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p265": {
       "automatic_audit": {
@@ -26627,10 +27044,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -26662,7 +27079,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 7,
+          "perceived_gender": "female",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p266": {
       "automatic_audit": {
@@ -26715,10 +27142,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -26750,7 +27177,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 8,
+          "perceived_gender": "female",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p267": {
       "automatic_audit": {
@@ -26803,10 +27240,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -26838,7 +27275,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 7,
+          "perceived_gender": "female",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p269": {
       "automatic_audit": {
@@ -26891,10 +27338,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -26926,7 +27373,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 8,
+          "perceived_gender": "female",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p270": {
       "automatic_audit": {
@@ -26979,10 +27436,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -27014,7 +27471,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 8,
+          "perceived_gender": "male",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p271": {
       "automatic_audit": {
@@ -27067,10 +27534,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -27102,7 +27569,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 7,
+          "perceived_gender": "male",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p272": {
       "automatic_audit": {
@@ -27155,10 +27632,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -27190,7 +27667,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 8,
+          "perceived_gender": "male",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p273": {
       "automatic_audit": {
@@ -27243,10 +27730,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -27278,7 +27765,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 7,
+          "perceived_gender": "male",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p274": {
       "automatic_audit": {
@@ -27331,10 +27828,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -27366,7 +27863,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 7,
+          "perceived_gender": "male",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p275": {
       "automatic_audit": {
@@ -27419,10 +27926,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -27454,7 +27961,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 9,
+          "perceived_gender": "male",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p276": {
       "automatic_audit": {
@@ -27507,10 +28024,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -27542,7 +28059,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 8,
+          "perceived_gender": "female",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p277": {
       "automatic_audit": {
@@ -27595,10 +28122,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -27630,7 +28157,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 9,
+          "perceived_gender": "female",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p278": {
       "automatic_audit": {
@@ -27683,10 +28220,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -27718,7 +28255,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 9,
+          "perceived_gender": "male",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p279": {
       "automatic_audit": {
@@ -27771,10 +28318,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -27806,7 +28353,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 8,
+          "perceived_gender": "male",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p280": {
       "automatic_audit": {
@@ -27859,10 +28416,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -27894,7 +28451,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 7,
+          "perceived_gender": "female",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p281": {
       "automatic_audit": {
@@ -27948,9 +28515,9 @@
         },
         "pocket": {
           "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "rejected"
         },
         "xtts": {
           "assignment_ready": false,
@@ -27982,7 +28549,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 6,
+          "perceived_gender": "male",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p282": {
       "automatic_audit": {
@@ -28035,10 +28612,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -28070,7 +28647,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 9,
+          "perceived_gender": "female",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p283": {
       "automatic_audit": {
@@ -28123,10 +28710,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -28158,7 +28745,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 8,
+          "perceived_gender": "female",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p284": {
       "automatic_audit": {
@@ -28211,10 +28808,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -28246,7 +28843,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 8,
+          "perceived_gender": "male",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p285": {
       "automatic_audit": {
@@ -28300,9 +28907,9 @@
         },
         "pocket": {
           "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "rejected"
         },
         "xtts": {
           "assignment_ready": false,
@@ -28334,7 +28941,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 6,
+          "perceived_gender": "male",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p286": {
       "automatic_audit": {
@@ -28387,10 +29004,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -28422,7 +29039,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 7,
+          "perceived_gender": "male",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p287": {
       "automatic_audit": {
@@ -28475,10 +29102,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -28510,7 +29137,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 7,
+          "perceived_gender": "male",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p288": {
       "automatic_audit": {
@@ -28563,10 +29200,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -28598,7 +29235,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 8,
+          "perceived_gender": "male",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p292": {
       "automatic_audit": {
@@ -28651,10 +29298,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -28686,7 +29333,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 9,
+          "perceived_gender": "male",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p293": {
       "automatic_audit": {
@@ -28739,10 +29396,10 @@
           "user_review": "pending"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
           "assignment_ready": false,
@@ -28774,7 +29431,17 @@
         "assignment_priority": 1,
         "assignment_permitted": true
       },
-      "profile_type": "external"
+      "profile_type": "external",
+      "user_assessments": {
+        "pocket": {
+          "rating": 8,
+          "perceived_gender": "female",
+          "characteristics": [
+            "not specified"
+          ],
+          "notes": []
+        }
+      }
     },
     "vctk-p294": {
       "automatic_audit": {
