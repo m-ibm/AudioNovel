@@ -11,7 +11,7 @@ The current `main` branch contains 26 legacy reference folders under `tortoise/v
 - audio quality and audiobook suitability have not been reviewed per profile;
 - per-profile Pocket, OpenVoice and XTTS results are not established.
 
-The two known Pocket problems are retained as failures, not hidden: `daniel.M` is reported too quiet and `william.M` produces screeching/noise. Both remain tracked in [issue #26](https://github.com/m-ibm/AudioNovel/issues/26).
+The two known Pocket problems are retained as review flags, not hidden: `daniel.M` is reported too quiet and `william.M` produces screeching/noise. Neither is marked as a generation failure without a fresh controlled test. Both remain tracked in [issue #26](https://github.com/m-ibm/AudioNovel/issues/26).
 
 `profiles.csv` is the human-reviewed profile register. `sources.csv` records source-level terms and the current import disposition. Empty fields mean unknown/not reviewed; they do not mean "none".
 
@@ -230,7 +230,12 @@ $PY scripts/voice_library/set_review.py \
 
 Approval is refused until that engine has generated all audition sentences successfully. A rejected voice remains in the catalog but is excluded from assignment. The engine-specific assignment index updates as soon as you record the review.
 
-Reference audio is downloaded to `Working_files/voice_library/references/` and verified against its recorded SHA-256 before audition. Temporary symlinks and the generated test book CSV are removed when the runner exits; generated WAVs and the audit index are retained.
+Reference audio is resolved from `voice_library/references/` and verified against its recorded SHA-256 before audition; missing or mismatched external references are downloaded from their pinned source URL. Temporary symlinks and the generated test book CSV are removed when the runner exits; generated WAVs and the audit index are retained.
+
+
+## Default assignment policy
+
+The library ranks original profiles ahead of external profiles **only after** the original profile's source/reuse permission has been cleared and it has passed generation plus listening review on the selected TTS engine. If no original profile is eligible for that engine, the selector should fall back to the engine's approved external profiles. Untested profiles, automatic-audit-only candidates and known-failing profiles must never be silently assigned. The current GUI/headless assignment integration is tracked in [issue #33](https://github.com/m-ibm/AudioNovel/issues/33); the registry API already exposes this original-first ordering via `assignable_profiles()`.
 
 ## Completed English-source audit (2026-12-04)
 
@@ -249,6 +254,6 @@ All **354 automatic passes** are now in `profiles.csv` and `voice_registry.json`
 
 The 64 review-only entries and 22 failures are retained in the per-pool audit CSVs under `audit-results/`; they are not included in the automatic candidate indexes. Review reasons include uncertain/low-confidence English detection, substantial silence, near-full-scale peaks and insufficient recognized speech. Confidently non-English examples are excluded.
 
-**What this result means:** an automatic pass establishes that the selected source recording passed the stated language, transcript and technical-file gates. It does not establish that the voice sounds natural, is suitable for long-form narration, is distinct from another dataset contributor, or works with Pocket, OpenVoice or XTTS. Every new profile still has `not_tested` engine states and `not_auditioned` listener status. The engine-specific audition and manual review remain the next step before any profile is assignment-ready.
+**What this result means:** an automatic pass establishes that the selected source recording passed the stated language, transcript and technical-file gates. It does not establish that the voice sounds natural, is suitable for long-form narration, is distinct from another dataset contributor, or works with Pocket, OpenVoice or XTTS. The first five EARS profiles (`ears-p001`–`ears-p005`) have now passed generation and listening review on all three engines and are assignment-ready. The other 349 external profiles remain untested. All 26 original profiles are catalogued, but remain engine-unverified and on provenance/reuse hold.
 
 The importer checks that every `automatic_status=pass` CSV profile appears exactly once in the artifact registry and in all three engine candidate indexes before updating the tracked files. It preserves any existing human review fields when the selected reference SHA-256 is unchanged.
