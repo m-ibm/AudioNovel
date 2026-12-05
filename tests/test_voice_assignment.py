@@ -4,10 +4,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from assign_voices import format_cast_table
+
 from scripts.voice_library.assignment import (
     AssignmentError,
     build_candidate_tiers,
+    canonicalize_speaker_rows,
     plan_assignments,
+    resolve_speaker_aliases,
     speaker_importance,
 )
 
@@ -149,6 +153,86 @@ class VoiceAssignmentTests(unittest.TestCase):
         self.assertEqual(counts["Lead.F"], 3)
         self.assertEqual(counts["Lead.M"], 4)
         self.assertEqual(ordered, ["Lead.M", "Lead.F", "Minor.F"])
+
+
+    def test_aliases_aggregate_words_and_share_one_voice_assignment(self):
+        profiles = {
+            "vctk-p225": self.add_external(external_profile("vctk-p225", "vctk", 9, "female")),
+            "vctk-p228": self.add_external(external_profile("vctk-p228", "vctk", 9, "female")),
+        }
+        rows = [
+            {"Speaker": "Narrator", "assigned_gender": "Female", "Text": "one two three", "voice_actor": ""},
+            {"Speaker": "Inspector Borlú", "assigned_gender": "Female", "Text": "four five six seven", "voice_actor": ""},
+            {"Speaker": "Other.F", "assigned_gender": "Female", "Text": "brief line", "voice_actor": ""},
+        ]
+        aliases = resolve_speaker_aliases(rows, ["Inspector Borlú=Narrator"])
+        canonical_rows = canonicalize_speaker_rows(rows, aliases)
+        ordered, ranks, counts = speaker_importance(canonical_rows)
+        self.assertEqual(ordered, ["Narrator", "Other.F"])
+        self.assertEqual(counts["Narrator"], 7)
+        self.assertEqual(ranks["Narrator"], 1)
+
+        assignments, warnings = plan_assignments(
+            rows, profiles, "pocket", self.root, force=True,
+            aliases=["Inspector Borlú=Narrator"],
+        )
+        self.assertEqual(assignments["Narrator"], assignments["Inspector Borlú"])
+        self.assertNotEqual(assignments["Narrator"][0], assignments["Other.F"][0])
+        self.assertEqual(warnings, [])
+
+    def test_aliases_reject_unknown_names_and_cycles(self):
+        rows = [
+            {"Speaker": "Narrator", "Text": "hello"},
+            {"Speaker": "Inspector Borlú", "Text": "there"},
+        ]
+        with self.assertRaisesRegex(AssignmentError, "not present"):
+            resolve_speaker_aliases(rows, ["Unknown=Narrator"])
+        with self.assertRaisesRegex(AssignmentError, "cycle"):
+            resolve_speaker_aliases(rows, ["Narrator=Inspector Borlú", "Inspector Borlú=Narrator"])
+
+    def test_aliases_reject_conflicting_gender_metadata(self):
+        profiles = {
+            "vctk-p225": self.add_external(external_profile("vctk-p225", "vctk", 9, "male")),
+        }
+        rows = [
+            {"Speaker": "Narrator", "assigned_gender": "Female", "Text": "hello"},
+            {"Speaker": "Inspector Borlú", "assigned_gender": "Male", "Text": "there"},
+        ]
+        with self.assertRaisesRegex(AssignmentError, "conflicting assigned_gender"):
+            plan_assignments(
+                rows, profiles, "pocket", self.root, force=True,
+                aliases=["Inspector Borlú=Narrator"],
+            )
+
+    def test_aliases_reject_conflicting_overrides(self):
+        profiles = {
+            "vctk-p225": self.add_external(external_profile("vctk-p225", "vctk", 9, "female")),
+            "vctk-p228": self.add_external(external_profile("vctk-p228", "vctk", 9, "female")),
+        }
+        rows = [
+            {"Speaker": "Narrator", "assigned_gender": "Female", "Text": "hello"},
+            {"Speaker": "Inspector Borlú", "assigned_gender": "Female", "Text": "there"},
+        ]
+        with self.assertRaisesRegex(AssignmentError, "conflicting --override"):
+            plan_assignments(
+                rows, profiles, "pocket", self.root, force=True,
+                aliases=["Inspector Borlú=Narrator"],
+                overrides=["Narrator=vctk-p225", "Inspector Borlú=vctk-p228"],
+            )
+
+    def test_cast_table_aligns_fields_and_shows_aliases_and_reuse(self):
+        rendered = format_cast_table(
+            ["Narrator", "Other.F"],
+            {"Narrator": ["Narrator", "Inspector Borlú"], "Other.F": ["Other.F"]},
+            {"Narrator": 56495 + 16190, "Other.F": 1},
+            {"Narrator": "female", "Other.F": "female"},
+            {"Narrator": ("vctk-p226", "vctk_rating_9"),
+             "Other.F": ("vctk-p226", "reused_vctk_rating_9")},
+        )
+        self.assertIn("Inspector Borlú", rendered)
+        self.assertIn("72,685", rendered)
+        self.assertIn("REUSED — VCTK rating 9", rendered)
+        self.assertIn("Assigned voice", rendered)
 
     def test_rejected_and_unapproved_external_profiles_are_not_auto_selected(self):
         profiles = {
