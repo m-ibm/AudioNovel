@@ -135,12 +135,57 @@ class VoiceAssignmentTests(unittest.TestCase):
         self.assertEqual(pocket_candidates["vctk_rating_9"], ["vctk-p226"])
         self.assertEqual(sum(map(len, xtts_candidates.values())), 0)
 
-    def test_unknown_speaker_gender_requires_explicit_override(self):
+    def test_assigned_gender_column_is_used_for_narrator(self):
+        profiles = {
+            "vctk-p225": self.add_external(external_profile("vctk-p225", "vctk", 9, "male")),
+            "vctk-p228": self.add_external(external_profile("vctk-p228", "vctk", 9, "female")),
+        }
+        rows = [{"Speaker": "Narrator", "assigned_gender": "Female", "voice_actor": ""}]
+        assigned, _ = plan_assignments(rows, profiles, "pocket", self.root, force=True)
+        self.assertEqual(assigned["Narrator"], ("vctk-p228", "vctk_rating_9"))
+
+    def test_assigned_gender_column_overrides_speaker_suffix(self):
+        profiles = {
+            "vctk-p225": self.add_external(external_profile("vctk-p225", "vctk", 9, "male")),
+            "vctk-p228": self.add_external(external_profile("vctk-p228", "vctk", 9, "female")),
+        }
+        rows = [{"Speaker": "Character.M", "assigned_gender": "F", "voice_actor": ""}]
+        assigned, _ = plan_assignments(rows, profiles, "pocket", self.root, force=True)
+        self.assertEqual(assigned["Character.M"][0], "vctk-p228")
+
+    def test_assigned_gender_conflicts_for_same_speaker_are_rejected(self):
+        profiles = {
+            "vctk-p225": self.add_external(external_profile("vctk-p225", "vctk", 9, "male")),
+        }
+        rows = [
+            {"Speaker": "Narrator", "assigned_gender": "Male", "voice_actor": ""},
+            {"Speaker": "Narrator", "assigned_gender": "Female", "voice_actor": ""},
+        ]
+        with self.assertRaisesRegex(AssignmentError, "conflicting assigned_gender"):
+            plan_assignments(rows, profiles, "pocket", self.root, force=True)
+
+    def test_unknown_assigned_gender_does_not_fall_back_to_speaker_suffix(self):
+        profiles = {
+            "vctk-p225": self.add_external(external_profile("vctk-p225", "vctk", 9, "male")),
+        }
+        rows = [{"Speaker": "Character.M", "assigned_gender": "Unknown", "voice_actor": ""}]
+        with self.assertRaisesRegex(AssignmentError, "assigned_gender is blank or Unknown"):
+            plan_assignments(rows, profiles, "pocket", self.root, force=True)
+
+    def test_old_csv_without_assigned_gender_uses_legacy_suffix_fallback(self):
+        profiles = {
+            "vctk-p225": self.add_external(external_profile("vctk-p225", "vctk", 9, "male")),
+        }
+        rows = [{"Speaker": "Character.M", "voice_actor": ""}]
+        assigned, _ = plan_assignments(rows, profiles, "pocket", self.root, force=True)
+        self.assertEqual(assigned["Character.M"][0], "vctk-p225")
+
+    def test_genderless_old_csv_still_requires_explicit_override(self):
         profiles = {
             "vctk-p225": self.add_external(external_profile("vctk-p225", "vctk", 9, "male")),
         }
         rows = [{"Speaker": "Narrator", "voice_actor": ""}]
-        with self.assertRaisesRegex(AssignmentError, "Cannot infer the gender"):
+        with self.assertRaisesRegex(AssignmentError, "no assigned_gender column"):
             plan_assignments(rows, profiles, "pocket", self.root, force=True)
         assigned, _ = plan_assignments(
             rows, profiles, "pocket", self.root, force=True,
