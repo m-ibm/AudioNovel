@@ -185,10 +185,12 @@ def invalidate_rejected_voice_audio(
     engine: str,
     rejected_profile_ids: set[str],
 ) -> list[dict[str, str]]:
-    """Delete completed WAVs from this engine's manifest when their actor is rejected.
+    """Delete current-build WAVs made with a rejected actor before a rerender.
 
-    Only direct child WAV files named by the manifest are eligible. Other engines'
-    outputs and files outside output_dir are deliberately left untouched.
+    The build directory is a single active output set, so prior Pocket/OpenVoice/
+    XTTS WAVs for rejected actors are removed regardless of which of those
+    reference-cloning engines produced them. Kokoro outputs are untouched.
+    Only direct child WAV files named by the manifest are eligible.
     Matching manifest rows are marked invalidated so a subsequent render cannot
     mistake the deleted WAV for a completed clip.
     """
@@ -197,7 +199,8 @@ def invalidate_rejected_voice_audio(
     for audio_id, entry in manifest_rows.items():
         if not isinstance(entry, dict) or entry.get("status") != "generated":
             continue
-        if entry.get("tts_engine") != engine:
+        source_engine = entry.get("tts_engine")
+        if source_engine not in {"pocket", "openvoice", "xtts"}:
             continue
         actor = str(entry.get("voice_actor", "")).strip()
         if actor not in rejected_profile_ids:
@@ -227,12 +230,14 @@ def invalidate_rejected_voice_audio(
             candidate.unlink()
         entry["status"] = "invalidated"
         entry["invalidated_file"] = filename
-        entry["invalidated_reason"] = f"voice_profile_rejected_for_{engine}"
+        entry["invalidated_reason"] = f"voice_profile_rejected_before_{engine}_rerender"
+        entry["invalidated_source_engine"] = str(source_engine)
         entry["invalidated_at"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
         invalidated.append({
             "audio_id": str(audio_id),
             "voice_actor": actor,
             "file": filename,
+            "source_engine": str(source_engine),
             "deleted": "yes" if existed else "already_missing",
         })
     return invalidated
