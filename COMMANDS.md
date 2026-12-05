@@ -5,7 +5,7 @@ This is the command reference for the scripts currently present in this reposito
 The repository contains two different audiobook paths:
 
 1. **Legacy VoxNovel workflow** — GUI/headless scripts and the upstream README's CPU/GPU/Docker launch examples.
-2. **Incremental XTTS workflow** — the resumable `voxnovel_incremental.py` renderer and `assemble_voxnovel_incremental.py` M4B assembler. This is the recommended path for the current *The City & The City* project when using the incremental WAV directory and its manifest.
+2. **Incremental audiobook workflow** — the resumable `voxnovel_incremental.py` renderer and `assemble_voxnovel_incremental.py` M4B assembler. This is the recommended path for the current *The City & The City* project when using the incremental WAV directory and its manifest.
 
 Do not mix the legacy `Working_files/generated_audio_clips` output with the incremental assembler. The incremental assembler expects one WAV per `audio_id` in `Working_files/generated_audio_clips_incremental`, plus `manifest.json` unless explicitly bypassed.
 
@@ -93,7 +93,7 @@ The cloned-reference assignment command supports Pocket, XTTS and OpenVoice. Kok
 
 The incremental renderer does **not** infer speaker/voice assignments. It consumes the prepared CSV and validates that every `voice_actor` is usable for the selected engine. When `voice_assignment_engine` is present, it also refuses to render with a different engine; rerun the assignment command for the new engine first.
 
-## 5. Incremental audiobook audio generation
+### Incremental audiobook audio generation
 
 ### Standard full-book generation
 
@@ -280,7 +280,7 @@ Same-speaker batching of short rows is deliberately **not enabled** in this inte
 
 All four engines keep the existing output contract: exactly one valid WAV per source audio_id, plus the same manifest.json, fingerprints, row-level retry behavior and error reporting. The final M4B assembler does not select or load a TTS model and remains shared across engines.
 
-## 6. Assemble the audiobook (stage 4)
+## 5. Assemble the audiobook (stage 4)
 
 Run only after the required row WAVs have been generated:
 
@@ -339,7 +339,7 @@ python assemble_voxnovel_incremental.py \
 
 This flag disables the manifest state and hash checks; it does not repair missing or invalid WAVs.
 
-## 7. Legacy Docker launch examples from the upstream README
+## 6. Legacy Docker launch examples from the upstream README
 
 The following commands are documented in this repository's inherited `readme.md`. They are legacy upstream examples, not a guarantee that the current incremental scripts are installed in those images.
 
@@ -385,7 +385,7 @@ docker run --gpus all -v "${env:USERPROFILE}/VoxNovel/:/VoxNovel/" -it athomasso
 
 The README does not provide a current Colima-specific image build/run command for the incremental renderer. Colima deployments using a locally built image must use that image's actual name, mount, working directory and Python environment; those are deployment-specific and are deliberately not fabricated here.
 
-## 8. Checks before assembly
+## 7. Checks before assembly
 
 From the repository root:
 
@@ -405,7 +405,7 @@ ffprobe -version
 
 A matching manifest entry and SHA-256 hash are required by default. If assembly stops on a missing clip, failed manifest status, hash mismatch, or incompatible WAV format, fix or regenerate that clip rather than bypassing validation automatically.
 
-## 9. Scope and non-goals
+## 8. Scope and non-goals
 
 - `voxnovel_incremental.py` is the resumable row-level XTTS renderer documented here.
 - `assemble_voxnovel_incremental.py` assembles that incremental output only.
