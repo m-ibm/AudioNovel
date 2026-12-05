@@ -8,9 +8,44 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts.voice_library import runtime
+from voxnovel_tts_engine import (
+    actor_reference_files as engine_actor_reference_files,
+    collect_reference_hashes,
+)
 
 
 class VoiceRuntimeTests(unittest.TestCase):
+    def test_incremental_engine_adapter_resolves_registered_ears_voice(self):
+        payload = b"ears-p004 source reference"
+        digest = hashlib.sha256(payload).hexdigest()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            reference = root / "voice_library" / "references" / "ears-p004.wav"
+            reference.parent.mkdir(parents=True)
+            reference.write_bytes(payload)
+            registry_dir = root / "voice_library"
+            (registry_dir / "voice_registry.json").write_text(
+                json.dumps({
+                    "profiles": {
+                        "ears-p004": {
+                            "profile_id": "ears-p004",
+                            "reference": {
+                                "local_path": "voice_library/references/ears-p004.wav",
+                                "files": [{"path": "voice_library/references/ears-p004.wav"}],
+                                "sha256": digest,
+                                "url": "https://example.invalid/ears-p004.wav",
+                            },
+                        }
+                    }
+                }),
+                encoding="utf-8",
+            )
+            self.assertEqual(engine_actor_reference_files(root, "ears-p004"), [reference])
+            self.assertEqual(
+                collect_reference_hashes(root, ["ears-p004"])["ears-p004"],
+                [{"path": "ears-p004.wav", "sha256": digest}],
+            )
+
     def test_original_folder_is_preferred_over_registry_copy(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
