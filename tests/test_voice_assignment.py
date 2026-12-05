@@ -1,0 +1,171 @@
+from __future__ import annotations
+
+import tempfile
+import unittest
+from pathlib import Path
+
+from scripts.voice_library.assignment import AssignmentError, build_candidate_tiers, plan_assignments
+
+
+def external_profile(profile_id, pool, rating, gender, *, review="approved", generation="passed"):
+    return {
+        "profile_id": profile_id,
+        "profile_type": "external",
+        "source": {"pool": pool, "assignment_permitted": True},
+        "reference": {
+            "local_path": f"voice_library/references/{profile_id}.wav",
+            "sha256": "a" * 64,
+            "url": "https://example.invalid/ref.wav",
+        },
+        "user_assessments": {"pocket": {"rating": rating, "perceived_gender": gender}},
+        "engines": {"pocket": {"generation_test": generation, "user_review": review}},
+    }
+
+
+def legacy_profile(profile_id):
+    return {
+        "profile_id": profile_id,
+        "profile_type": "legacy",
+        "source": {"pool": "legacy", "assignment_permitted": False},
+        "reference": {"local_path": f"tortoise/voices/{profile_id}"},
+        "engines": {"pocket": {"generation_test": "not_run", "user_review": "pending"}},
+    }
+
+
+class VoiceAssignmentTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        (self.root / "voice_library/references").mkdir(parents=True)
+        (self.root / "tortoise/voices").mkdir(parents=True)
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def add_external(self, profile):
+        path = self.root / profile["reference"]["local_path"]
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"audio")
+        return profile
+
+    def add_legacy(self, profile):
+        path = self.root / profile["reference"]["local_path"]
+        path.mkdir(parents=True, exist_ok=True)
+        (path / "1.wav").write_bytes(b"audio")
+        return profile
+
+    def test_candidate_tiers_follow_requested_priority(self):
+        profiles = {
+            "vctk-p225": self.add_external(external_profile("vctk-p225", "vctk", 9, "male")),
+            "train_mouse.M": self.add_legacy(legacy_profile("train_mouse.M")),
+            "vctk-p229": self.add_external(external_profile("vctk-p229", "vctk", 8, "male")),
+            "vctk-p232": self.add_external(external_profile("vctk-p232", "vctk", 7, "male")),
+            "unmute-29da": self.add_external(external_profile("unmute-29da", "unmute", 9, "male")),
+        }
+        tiers = build_candidate_tiers(profiles, "pocket", self.root)
+        self.assertEqual(tiers["vctk_rating_9"], ["vctk-p225"])
+        self.assertEqual(tiers["train_original"], ["train_mouse.M"])
+        self.assertEqual(tiers["vctk_rating_8"], ["vctk-p229"])
+        self.assertEqual(tiers["vctk_rating_7"], ["vctk-p232"])
+        self.assertEqual(tiers["other_approved"], ["unmute-29da"])
+
+    def test_assigns_in_priority_order_and_uses_other_voices_only_after_vctk_7(self):
+        profiles = {
+            "vctk-p225": self.add_external(external_profile("vctk-p225", "vctk", 9, "male")),
+            "train_mouse.M": self.add_legacy(legacy_profile("train_mouse.M")),
+            "vctk-p229": self.add_external(external_profile("vctk-p229", "vctk", 8, "male")),
+            "vctk-p232": self.add_external(external_profile("vctk-p232", "vctk", 7, "male")),
+            "unmute-29da": self.add_external(external_profile("unmute-29da", "unmute", 9, "male")),
+        }
+        rows = [{"Speaker": f"Character {index}.M", "voice_actor": ""} for index in range(1, 6)]
+        assignments, warnings = plan_assignments(rows, profiles, "pocket", self.root, force=True)
+        self.assertEqual(
+            [assignments[f"Character {index}.M"][0] for index in range(1, 6)],
+            ["vctk-p225", "train_mouse.M", "vctk-p229", "vctk-p232", "unmute-29da"],
+        )
+        self.assertEqual(warnings, [])
+
+    def test_rejected_and_unapproved_external_profiles_are_not_auto_selected(self):
+        profiles = {
+            "vctk-p225": self.add_external(external_profile("vctk-p225", "vctk", 9, "male", review="rejected")),
+            "vctk-p226": self.add_external(external_profile("vctk-p226", "vctk", 9, "male", generation="not_run")),
+        }
+        tiers = build_candidate_tiers(profiles, "pocket", self.root)
+        self.assertEqual(sum(map(len, tiers.values())), 0)
+
+    def test_existing_valid_assignment_is_preserved_unless_forced(self):
+        profiles = {
+            "vctk-p225": self.add_external(external_profile("vctk-p225", "vctk", 9, "male")),
+            "unmute-29da": self.add_external(external_profile("unmute-29da", "unmute", 9, "male")),
+        }
+        rows = [{"Speaker": "Character.M", "voice_actor": "unmute-29da", "voice_assignment_engine": "pocket"}]
+        kept, _ = plan_assignments(rows, profiles, "pocket", self.root)
+        forced, _ = plan_assignments(rows, profiles, "pocket", self.root, force=True)
+        self.assertEqual(kept["Character.M"][0], "unmute-29da")
+        self.assertEqual(forced["Character.M"][0], "vctk-p225")
+
+    def test_force_rebuild_ignores_inconsistent_existing_rows(self):
+        profiles = {
+            "vctk-p225": self.add_external(external_profile("vctk-p225", "vctk", 9, "male")),
+        }
+        rows = [
+            {"Speaker": "Character.M", "voice_actor": "old-a"},
+            {"Speaker": "Character.M", "voice_actor": "old-b"},
+        ]
+        assigned, _ = plan_assignments(rows, profiles, "pocket", self.root, force=True)
+        self.assertEqual(assigned["Character.M"][0], "vctk-p225")
+
+    def test_failed_profiles_and_engine_unapproved_profiles_are_excluded(self):
+        failed = self.add_external(
+            external_profile("vctk-p225", "vctk", 9, "male", generation="failed")
+        )
+        not_approved_for_engine = self.add_external(
+            external_profile("vctk-p226", "vctk", 9, "male")
+        )
+        not_approved_for_engine["engines"]["xtts"] = {
+            "generation_test": "not_run", "user_review": "pending"
+        }
+        profiles = {
+            "vctk-p225": failed,
+            "vctk-p226": not_approved_for_engine,
+        }
+        pocket_candidates = build_candidate_tiers(profiles, "pocket", self.root)
+        xtts_candidates = build_candidate_tiers(profiles, "xtts", self.root)
+        self.assertEqual(sum(map(len, pocket_candidates.values())), 1)
+        self.assertEqual(pocket_candidates["vctk_rating_9"], ["vctk-p226"])
+        self.assertEqual(sum(map(len, xtts_candidates.values())), 0)
+
+    def test_unknown_speaker_gender_requires_explicit_override(self):
+        profiles = {
+            "vctk-p225": self.add_external(external_profile("vctk-p225", "vctk", 9, "male")),
+        }
+        rows = [{"Speaker": "Narrator", "voice_actor": ""}]
+        with self.assertRaisesRegex(AssignmentError, "Cannot infer the gender"):
+            plan_assignments(rows, profiles, "pocket", self.root, force=True)
+        assigned, _ = plan_assignments(
+            rows, profiles, "pocket", self.root, force=True,
+            overrides=["Narrator=vctk-p225"],
+        )
+        self.assertEqual(assigned["Narrator"], ("vctk-p225", "manual_override"))
+
+    def test_engine_change_reassigns_prior_engine_mapping(self):
+        profiles = {
+            "vctk-p225": self.add_external(external_profile("vctk-p225", "vctk", 9, "male")),
+            "unmute-29da": self.add_external(external_profile("unmute-29da", "unmute", 9, "male")),
+        }
+        rows = [{"Speaker": "Character.M", "voice_actor": "unmute-29da", "voice_assignment_engine": "xtts"}]
+        assigned, warnings = plan_assignments(rows, profiles, "pocket", self.root)
+        self.assertEqual(assigned["Character.M"][0], "vctk-p225")
+        self.assertTrue(any("rebuilding them for pocket" in item for item in warnings))
+
+    def test_candidate_gender_must_match_speaker(self):
+        profiles = {
+            "vctk-p225": self.add_external(external_profile("vctk-p225", "vctk", 9, "female")),
+        }
+        rows = [{"Speaker": "Character.M", "voice_actor": ""}]
+        with self.assertRaisesRegex(AssignmentError, "No eligible male voice"):
+            plan_assignments(rows, profiles, "pocket", self.root, force=True)
+
+
+if __name__ == "__main__":
+    unittest.main()

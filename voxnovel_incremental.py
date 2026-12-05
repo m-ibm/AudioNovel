@@ -580,6 +580,26 @@ def main() -> int:
         raise ValueError("book.csv contains no rows")
     if df.audio_id.astype(str).duplicated().any():
         raise ValueError("book.csv contains duplicate audio_id values")
+    if args.tts_engine in {"pocket", "openvoice", "xtts"} and "voice_assignment_engine" in df.columns:
+        assigned_engines = {
+            str(value).strip()
+            for value in df["voice_assignment_engine"].tolist()
+            if str(value).strip()
+        }
+        if assigned_engines and assigned_engines != {args.tts_engine}:
+            raise ValueError(
+                "book.csv voice assignments were prepared for "
+                f"{', '.join(sorted(assigned_engines))}, not {args.tts_engine}. "
+                "Run assign_voices.py --tts-engine "
+                f"{args.tts_engine} before audio generation."
+            )
+        if assigned_engines and any(
+            not str(value).strip() for value in df["voice_assignment_engine"].tolist()
+        ):
+            raise ValueError(
+                "book.csv has incomplete voice_assignment_engine metadata. "
+                "Run assign_voices.py again to assign every row."
+            )
     if args.only_audio_ids.strip():
         wanted = {value.strip() for value in args.only_audio_ids.split(",") if value.strip()}
         found = set(df.audio_id.astype(str)) & wanted
