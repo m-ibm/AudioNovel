@@ -281,19 +281,20 @@ def plan_assignments(
             used_profiles.add(actor)
             continue
 
-        existing = _existing_actor(rows, speaker)
-        if preserve_existing and existing:
-            if _manual_actor_is_valid(existing, profiles, engine, project_root):
-                old_tier = next((
-                    str(row.get("voice_assignment_tier", "") or "").strip()
-                    for row in rows
-                    if str(row.get("Speaker", "") or "").strip() == speaker
-                    and str(row.get("voice_assignment_tier", "") or "").strip()
-                ), "")
-                assignments[speaker] = (existing, old_tier or "preserved_existing")
-                used_profiles.add(existing)
-                continue
-            warnings.append(f"Replacing invalid/rejected existing assignment {speaker!r}={existing!r}.")
+        if preserve_existing:
+            existing = _existing_actor(rows, speaker)
+            if existing:
+                if _manual_actor_is_valid(existing, profiles, engine, project_root):
+                    old_tier = next((
+                        str(row.get("voice_assignment_tier", "") or "").strip()
+                        for row in rows
+                        if str(row.get("Speaker", "") or "").strip() == speaker
+                        and str(row.get("voice_assignment_tier", "") or "").strip()
+                    ), "")
+                    assignments[speaker] = (existing, old_tier or "preserved_existing")
+                    used_profiles.add(existing)
+                    continue
+                warnings.append(f"Replacing invalid/rejected existing assignment {speaker!r}={existing!r}.")
 
     for speaker in speakers:
         if speaker in assignments:
