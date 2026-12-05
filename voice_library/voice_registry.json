@@ -32409,7 +32409,8 @@
         }
       },
       "known_issues": [
-        "Reported Pocket issue: output was consistently too quiet; XTTS reportedly sounds fine."
+        "Reported Pocket issue: output was consistently too quiet; XTTS reportedly sounds fine.",
+        "Pocket output was reported too quiet; XTTS was reported to work."
       ]
     },
     "deniro.M": {
@@ -34050,7 +34051,8 @@
         }
       },
       "known_issues": [
-        "Reported Pocket issue: output was screeching/noise rather than intelligible speech; XTTS reportedly sounds fine."
+        "Reported Pocket issue: output was screeching/noise rather than intelligible speech; XTTS reportedly sounds fine.",
+        "Pocket output was reported as screeching/noise; XTTS was reported to work."
       ]
     }
   },
