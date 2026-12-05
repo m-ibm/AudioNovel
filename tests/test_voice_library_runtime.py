@@ -172,11 +172,12 @@ class VoiceRuntimeTests(unittest.TestCase):
             set(),
         )
 
-    def test_invalidation_deletes_only_rejected_actor_wavs_for_selected_engine(self):
+    def test_invalidation_deletes_rejected_actor_wavs_from_cloned_engines_only(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "pocket.wav").write_bytes(b"pocket")
             (root / "xtts.wav").write_bytes(b"xtts")
+            (root / "kokoro.wav").write_bytes(b"kokoro")
             (root / "train.wav").write_bytes(b"train")
             rows = {
                 "pocket-row": {
@@ -187,6 +188,10 @@ class VoiceRuntimeTests(unittest.TestCase):
                     "status": "generated", "tts_engine": "xtts",
                     "voice_actor": "william.M", "file": "xtts.wav",
                 },
+                "kokoro-row": {
+                    "status": "generated", "tts_engine": "kokoro",
+                    "voice_actor": "william.M", "file": "kokoro.wav",
+                },
                 "train-row": {
                     "status": "generated", "tts_engine": "pocket",
                     "voice_actor": "train_atkins.F", "file": "train.wav",
@@ -195,13 +200,15 @@ class VoiceRuntimeTests(unittest.TestCase):
             invalidated = runtime.invalidate_rejected_voice_audio(
                 root, rows, "pocket", {"william.M"}
             )
-            self.assertEqual(len(invalidated), 1)
+            self.assertEqual(len(invalidated), 2)
             self.assertFalse((root / "pocket.wav").exists())
-            self.assertTrue((root / "xtts.wav").is_file())
+            self.assertFalse((root / "xtts.wav").exists())
+            self.assertTrue((root / "kokoro.wav").is_file())
             self.assertTrue((root / "train.wav").is_file())
             self.assertEqual(rows["pocket-row"]["status"], "invalidated")
-            self.assertEqual(rows["pocket-row"]["invalidated_reason"], "voice_profile_rejected_for_pocket")
-            self.assertEqual(rows["xtts-row"]["status"], "generated")
+            self.assertEqual(rows["pocket-row"]["invalidated_reason"], "voice_profile_rejected_before_pocket_rerender")
+            self.assertEqual(rows["xtts-row"]["status"], "invalidated")
+            self.assertEqual(rows["kokoro-row"]["status"], "generated")
 
     def test_invalidation_refuses_paths_outside_output_directory(self):
         with tempfile.TemporaryDirectory() as tmp:
