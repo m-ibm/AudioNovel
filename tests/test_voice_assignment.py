@@ -4,7 +4,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scripts.voice_library.assignment import AssignmentError, build_candidate_tiers, plan_assignments
+from scripts.voice_library.assignment import (
+    AssignmentError,
+    build_candidate_tiers,
+    plan_assignments,
+    speaker_importance,
+)
 
 
 def external_profile(profile_id, pool, rating, gender, *, review="approved", generation="passed"):
@@ -84,6 +89,56 @@ class VoiceAssignmentTests(unittest.TestCase):
             ["vctk-p225", "train_mouse.M", "vctk-p229", "vctk-p232", "unmute-29da"],
         )
         self.assertEqual(warnings, [])
+
+    def test_speaker_importance_sums_all_rows_and_ignores_csv_order(self):
+        rows = [
+            {"Speaker": "Minor.M", "assigned_gender": "Male", "Text": "one two"},
+            {"Speaker": "Major.M", "assigned_gender": "Male", "Text": "one two three four five"},
+            {"Speaker": "Mid.M", "assigned_gender": "Male", "Text": "one two"},
+            {"Speaker": "Major.M", "assigned_gender": "Male", "Text": "six seven eight nine ten"},
+            {"Speaker": "Mid.M", "assigned_gender": "Male", "Text": "three four five"},
+        ]
+        ordered, ranks, counts = speaker_importance(rows)
+        self.assertEqual(ordered, ["Major.M", "Mid.M", "Minor.M"])
+        self.assertEqual(ranks, {"Major.M": 1, "Mid.M": 2, "Minor.M": 3})
+        self.assertEqual(counts, {"Minor.M": 2, "Major.M": 10, "Mid.M": 5})
+
+        reversed_rows, reversed_ranks, reversed_counts = speaker_importance(list(reversed(rows)))
+        self.assertEqual(reversed_rows, ordered)
+        self.assertEqual(reversed_ranks, ranks)
+        self.assertEqual(reversed_counts, counts)
+
+    def test_most_important_character_gets_highest_priority_voice_not_first_csv_speaker(self):
+        profiles = {
+            "vctk-p225": self.add_external(external_profile("vctk-p225", "vctk", 9, "male")),
+            "train_mouse.M": self.add_legacy(legacy_profile("train_mouse.M")),
+            "vctk-p229": self.add_external(external_profile("vctk-p229", "vctk", 8, "male")),
+        }
+        # The minor character appears first. The lead's total must be summed
+        # across the whole book before the tier list is allocated.
+        rows = [
+            {"Speaker": "Minor.M", "assigned_gender": "Male", "Text": "brief line", "voice_actor": ""},
+            {"Speaker": "Lead.M", "assigned_gender": "Male", "Text": "one two three four five six", "voice_actor": ""},
+            {"Speaker": "Secondary.M", "assigned_gender": "Male", "Text": "one two three", "voice_actor": ""},
+            {"Speaker": "Lead.M", "assigned_gender": "Male", "Text": "seven eight nine ten eleven", "voice_actor": ""},
+        ]
+        assignments, _ = plan_assignments(rows, profiles, "pocket", self.root, force=True)
+        self.assertEqual(assignments["Lead.M"], ("vctk-p225", "vctk_rating_9"))
+        self.assertEqual(assignments["Secondary.M"], ("train_mouse.M", "train_original"))
+        self.assertEqual(assignments["Minor.M"], ("vctk-p229", "vctk_rating_8"))
+        self.assertEqual(list(assignments), ["Lead.M", "Secondary.M", "Minor.M"])
+
+    def test_importance_rank_is_calculated_separately_for_each_gender(self):
+        rows = [
+            {"Speaker": "Minor.F", "assigned_gender": "Female", "Text": "one"},
+            {"Speaker": "Lead.M", "assigned_gender": "Male", "Text": "one two three four"},
+            {"Speaker": "Lead.F", "assigned_gender": "Female", "Text": "one two three"},
+        ]
+        ordered, ranks, counts = speaker_importance(rows)
+        self.assertEqual(ranks, {"Lead.F": 1, "Minor.F": 2, "Lead.M": 1})
+        self.assertEqual(counts["Lead.F"], 3)
+        self.assertEqual(counts["Lead.M"], 4)
+        self.assertEqual(ordered, ["Lead.M", "Lead.F", "Minor.F"])
 
     def test_rejected_and_unapproved_external_profiles_are_not_auto_selected(self):
         profiles = {
