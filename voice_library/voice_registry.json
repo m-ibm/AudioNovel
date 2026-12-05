@@ -1,7 +1,13 @@
 {
   "engines": {
     "openvoice": {
-      "assignment_ready_profile_ids": [],
+      "assignment_ready_profile_ids": [
+        "ears-p001",
+        "ears-p002",
+        "ears-p003",
+        "ears-p004",
+        "ears-p005"
+      ],
       "auto_candidate_profile_ids": [
         "ears-p001",
         "ears-p002",
@@ -358,10 +364,22 @@
         "vctk-p374",
         "vctk-p376"
       ],
-      "generation_passed_profile_ids": []
+      "generation_passed_profile_ids": [
+        "ears-p001",
+        "ears-p002",
+        "ears-p003",
+        "ears-p004",
+        "ears-p005"
+      ]
     },
     "pocket": {
-      "assignment_ready_profile_ids": [],
+      "assignment_ready_profile_ids": [
+        "ears-p001",
+        "ears-p002",
+        "ears-p003",
+        "ears-p004",
+        "ears-p005"
+      ],
       "auto_candidate_profile_ids": [
         "ears-p001",
         "ears-p002",
@@ -718,10 +736,22 @@
         "vctk-p374",
         "vctk-p376"
       ],
-      "generation_passed_profile_ids": []
+      "generation_passed_profile_ids": [
+        "ears-p001",
+        "ears-p002",
+        "ears-p003",
+        "ears-p004",
+        "ears-p005"
+      ]
     },
     "xtts": {
-      "assignment_ready_profile_ids": [],
+      "assignment_ready_profile_ids": [
+        "ears-p001",
+        "ears-p002",
+        "ears-p003",
+        "ears-p004",
+        "ears-p005"
+      ],
       "auto_candidate_profile_ids": [
         "ears-p001",
         "ears-p002",
@@ -1078,7 +1108,13 @@
         "vctk-p374",
         "vctk-p376"
       ],
-      "generation_passed_profile_ids": []
+      "generation_passed_profile_ids": [
+        "ears-p001",
+        "ears-p002",
+        "ears-p003",
+        "ears-p004",
+        "ears-p005"
+      ]
     }
   },
   "profiles": {
@@ -1127,22 +1163,22 @@
       "display_name": "ears-p001",
       "engines": {
         "openvoice": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         }
       },
       "profile_id": "ears-p001",
@@ -1212,22 +1248,22 @@
       "display_name": "ears-p002",
       "engines": {
         "openvoice": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         }
       },
       "profile_id": "ears-p002",
@@ -1297,22 +1333,22 @@
       "display_name": "ears-p003",
       "engines": {
         "openvoice": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         }
       },
       "profile_id": "ears-p003",
@@ -1382,22 +1418,22 @@
       "display_name": "ears-p004",
       "engines": {
         "openvoice": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         }
       },
       "profile_id": "ears-p004",
@@ -1467,22 +1503,22 @@
       "display_name": "ears-p005",
       "engines": {
         "openvoice": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "pocket": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         },
         "xtts": {
-          "assignment_ready": false,
-          "generation_test": "not_run",
-          "reference_compatibility": "not_tested",
-          "user_review": "pending"
+          "assignment_ready": true,
+          "generation_test": "passed",
+          "reference_compatibility": "confirmed",
+          "user_review": "approved"
         }
       },
       "profile_id": "ears-p005",
