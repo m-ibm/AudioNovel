@@ -17,7 +17,7 @@ PROFILE_FIELDS = [
     "source_metadata_age", "source_metadata_gender", "source_metadata_accent",
     "recording_quality_review", "narration_suitability_review", "identity_consistency_review",
     "pocket_status", "openvoice_status", "xtts_status", "kokoro_reference_mode",
-    "audition_status", "audition_notes",
+    "audition_status", "audition_notes", "pocket_rating",
 ]
 SOURCE_FIELDS = [
     "source_id", "collection", "repository_path", "source_url", "speaker_count_reported",
@@ -229,7 +229,7 @@ class ImportAuditCatalogueTests(unittest.TestCase):
             rows = list(csv.DictReader(path.open(encoding="utf-8")))
             row = next(row for row in rows if row["profile_id"] == "unmute-0a67")
             self.assertEqual(row["perceived_age_range"], "reviewed by user")
-            self.assertEqual(row["pocket_status"], "approved")
+            self.assertEqual(row["pocket_status"], "pass")
             self.assertEqual(row["audition_status"], "auditioned")
 
     def test_reimport_preserves_legacy_profiles_and_engine_approvals(self):
@@ -286,6 +286,49 @@ class ImportAuditCatalogueTests(unittest.TestCase):
             ears_row = next(row for row in rows if row["profile_id"] == "ears-p001")
             self.assertEqual(ears_row["pocket_status"], "pass")
             self.assertEqual(ears_row["audition_status"], "auditioned")
+
+
+    def test_reimport_preserves_pocket_ratings_gender_and_rejection(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            artifact, repository = self._make_fixture(Path(tmp))
+            import_artifact(artifact, repository, "42")
+            registry_path = repository / "voice_library" / "voice_registry.json"
+            current = json.loads(registry_path.read_text(encoding="utf-8"))
+            profile = current["profiles"]["vctk-p225"]
+            profile["user_assessments"] = {
+                "pocket": {
+                    "rating": 6,
+                    "perceived_gender": "female",
+                    "characteristics": ["not specified"],
+                    "notes": [],
+                }
+            }
+            profile["engines"]["pocket"].update({
+                "reference_compatibility": "confirmed",
+                "generation_test": "passed",
+                "user_review": "rejected",
+                "assignment_ready": False,
+            })
+            registry_path.write_text(json.dumps(current), encoding="utf-8")
+
+            import_artifact(artifact, repository, "43")
+            merged = json.loads(registry_path.read_text(encoding="utf-8"))
+            assessment = merged["profiles"]["vctk-p225"]["user_assessments"]["pocket"]
+            self.assertEqual(assessment["rating"], 6)
+            self.assertEqual(assessment["perceived_gender"], "female")
+            state = merged["profiles"]["vctk-p225"]["engines"]["pocket"]
+            self.assertEqual(state["generation_test"], "passed")
+            self.assertEqual(state["user_review"], "rejected")
+            self.assertFalse(state["assignment_ready"])
+
+            rows = list(csv.DictReader(
+                (repository / "voice_library" / "profiles.csv").open(encoding="utf-8")
+            ))
+            row = next(row for row in rows if row["profile_id"] == "vctk-p225")
+            self.assertEqual(row["pocket_rating"], "6")
+            self.assertEqual(row["perceived_gender_presentation"], "Female")
+            self.assertEqual(row["pocket_status"], "rejected")
+            self.assertIn("Pocket rating: 6/9", row["audition_notes"])
 
     def test_registry_and_csv_pass_sets_must_match(self):
         with tempfile.TemporaryDirectory() as tmp:

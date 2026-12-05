@@ -113,7 +113,11 @@ def _build_profile_row(profile: dict[str, Any], revision: str) -> dict[str, str]
         "source_license": source["license"],
         "attribution": info["attribution"],
         "usage_status": info["usage_status"],
-        "perceived_gender_presentation": "",
+        "perceived_gender_presentation": {
+            "female": "Female", "male": "Male", "unknown": "Unknown"
+        }.get(
+            str(profile.get("user_assessments", {}).get("pocket", {}).get("perceived_gender", "")).lower(), ""
+        ),
         "perceived_age_range": "",
         "accent_language": "English (automatic language identification); accent not reviewed",
         "vocal_character": "",
@@ -123,12 +127,23 @@ def _build_profile_row(profile: dict[str, Any], revision: str) -> dict[str, str]
         "recording_quality_review": "not_assessed",
         "narration_suitability_review": "not_assessed",
         "identity_consistency_review": "not_assessed",
-        "pocket_status": "pass" if profile.get("engines", {}).get("pocket", {}).get("generation_test") == "passed" and profile.get("engines", {}).get("pocket", {}).get("user_review") == "approved" else "not_tested",
+        "pocket_status": (
+            "pass" if profile.get("engines", {}).get("pocket", {}).get("user_review") == "approved"
+            and profile.get("engines", {}).get("pocket", {}).get("generation_test") == "passed"
+            else "rejected" if profile.get("engines", {}).get("pocket", {}).get("user_review") == "rejected"
+            else "not_tested"
+        ),
+        "pocket_rating": str(profile.get("user_assessments", {}).get("pocket", {}).get("rating", "")),
         "openvoice_status": "pass" if profile.get("engines", {}).get("openvoice", {}).get("generation_test") == "passed" and profile.get("engines", {}).get("openvoice", {}).get("user_review") == "approved" else "not_tested",
         "xtts_status": "pass" if profile.get("engines", {}).get("xtts", {}).get("generation_test") == "passed" and profile.get("engines", {}).get("xtts", {}).get("user_review") == "approved" else "not_tested",
         "kokoro_reference_mode": "not_reference_based",
         "audition_status": "auditioned" if any(state.get("generation_test") in {"passed", "failed"} for state in profile.get("engines", {}).values()) else "not_auditioned",
-        "audition_notes": "",
+        "audition_notes": (
+            f"Pocket rating: {profile['user_assessments']['pocket']['rating']}/9; "
+            f"perceived gender: {profile['user_assessments']['pocket']['perceived_gender']}."
+            if profile.get("user_assessments", {}).get("pocket", {}).get("rating") is not None
+            else ""
+        ),
         "automatic_audit_status": "pass",
         "automatic_audit_model": str(language.get("model", "")),
         "automatic_audit_timestamp_utc": str(audit.get("audited_at", "")),
@@ -234,6 +249,8 @@ def import_artifact(
             if old_sha and old_sha == new_sha:
                 current["engines"] = previous.get("engines", current.get("engines", {}))
                 current["profile_type"] = previous.get("profile_type", "external")
+                if "user_assessments" in previous:
+                    current["user_assessments"] = previous["user_assessments"]
                 for key in ("assignment_priority", "assignment_permitted"):
                     if key in previous.get("source", {}):
                         current.setdefault("source", {})[key] = previous["source"][key]
@@ -254,7 +271,7 @@ def import_artifact(
     csv_path = repository_root / "voice_library" / "profiles.csv"
     existing_fields, existing_rows = _read_csv(csv_path)
     fields = list(existing_fields)
-    for field in AUDIT_COLUMNS:
+    for field in [*AUDIT_COLUMNS, "pocket_rating"]:
         if field not in fields:
             fields.append(field)
 
