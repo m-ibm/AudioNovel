@@ -88,18 +88,23 @@ def select_profiles(
     # Original profiles are auditionable explicitly while they remain pending,
     # but a profile the user has already rejected for any requested engine is
     # excluded from wildcard sampling. Exact IDs still require an eligible state.
-    legacy_candidates = set()
-    for profile_id, profile in registry["profiles"].items():
-        if profile.get("profile_type") != "legacy":
-            continue
-        states = profile.get("engines", {})
-        if all(
+    def is_not_rejected(profile_id: str) -> bool:
+        states = registry["profiles"][profile_id].get("engines", {})
+        return all(
             states.get(engine, {}).get("user_review") != "rejected"
             and states.get(engine, {}).get("generation_test") != "failed"
             for engine in engines
-        ):
-            legacy_candidates.add(profile_id)
-    eligible = common_candidates | legacy_candidates
+        )
+
+    external_candidates = {
+        profile_id for profile_id in common_candidates
+        if is_not_rejected(profile_id)
+    }
+    legacy_candidates = {
+        profile_id for profile_id, profile in registry["profiles"].items()
+        if profile.get("profile_type") == "legacy" and is_not_rejected(profile_id)
+    }
+    eligible = external_candidates | legacy_candidates
 
     if profile_ids:
         ids: list[str] = []
