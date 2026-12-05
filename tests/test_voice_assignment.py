@@ -129,14 +129,11 @@ class VoiceAssignmentTests(unittest.TestCase):
             "vctk-p225": failed,
             "vctk-p226": not_approved_for_engine,
         }
-        self.assertEqual(
-            sum(map(len, build_candidate_tiers(profiles, "pocket", self.root).values())),
-            0,
-        )
-        self.assertEqual(
-            sum(map(len, build_candidate_tiers(profiles, "xtts", self.root).values())),
-            0,
-        )
+        pocket_candidates = build_candidate_tiers(profiles, "pocket", self.root)
+        xtts_candidates = build_candidate_tiers(profiles, "xtts", self.root)
+        self.assertEqual(sum(map(len, pocket_candidates.values())), 1)
+        self.assertEqual(pocket_candidates["vctk_rating_9"], ["vctk-p226"])
+        self.assertEqual(sum(map(len, xtts_candidates.values())), 0)
 
     def test_unknown_speaker_gender_requires_explicit_override(self):
         profiles = {
