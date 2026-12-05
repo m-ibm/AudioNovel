@@ -249,6 +249,64 @@ class VoiceAssignmentTests(unittest.TestCase):
         self.assertIn("REUSED — VCTK rating 9", rendered)
         self.assertIn("Assigned voice", rendered)
 
+
+    def test_only_lower_half_of_gender_pool_can_be_reused_and_reuse_is_balanced(self):
+        profiles = {
+            f"vctk-p{profile_number}": self.add_external(
+                external_profile(f"vctk-p{profile_number}", "vctk", 9, "male")
+            )
+            for profile_number in (225, 226, 227, 228)
+        }
+        rows = [
+            {"Speaker": f"Character {index}.M", "assigned_gender": "Male",
+             "Text": "spoken words " * (10 - index), "voice_actor": ""}
+            for index in range(1, 7)
+        ]
+        assignments, warnings = plan_assignments(
+            rows, profiles, "pocket", self.root, force=True
+        )
+        actors = [assignments[f"Character {index}.M"][0] for index in range(1, 7)]
+        # The two highest-priority IDs are allocated once and never reused.
+        self.assertEqual(actors[:4], ["vctk-p225", "vctk-p226", "vctk-p227", "vctk-p228"])
+        self.assertNotIn(actors[4], {"vctk-p225", "vctk-p226"})
+        self.assertNotIn(actors[5], {"vctk-p225", "vctk-p226"})
+        self.assertEqual(actors[4:], ["vctk-p227", "vctk-p228"])
+        self.assertEqual(len(warnings), 2)
+        self.assertTrue(all("lower-half voice" in warning for warning in warnings))
+
+    def test_single_candidate_is_protected_and_cannot_be_reused(self):
+        profiles = {
+            "vctk-p225": self.add_external(external_profile("vctk-p225", "vctk", 9, "male")),
+        }
+        rows = [
+            {"Speaker": "Lead.M", "assigned_gender": "Male", "Text": "many spoken words"},
+            {"Speaker": "Minor.M", "assigned_gender": "Male", "Text": "one"},
+        ]
+        with self.assertRaisesRegex(AssignmentError, "protected top 50%.*never reused"):
+            plan_assignments(rows, profiles, "pocket", self.root, force=True)
+
+    def test_top_half_is_calculated_separately_for_each_gender(self):
+        profiles = {
+            "vctk-m225": self.add_external(external_profile("vctk-m225", "vctk", 9, "male")),
+            "vctk-m226": self.add_external(external_profile("vctk-m226", "vctk", 9, "male")),
+            "vctk-m227": self.add_external(external_profile("vctk-m227", "vctk", 9, "male")),
+            "vctk-m228": self.add_external(external_profile("vctk-m228", "vctk", 9, "male")),
+            "vctk-f225": self.add_external(external_profile("vctk-f225", "vctk", 9, "female")),
+            "vctk-f226": self.add_external(external_profile("vctk-f226", "vctk", 9, "female")),
+        }
+        rows = [
+            {"Speaker": f"Male {index}.M", "assigned_gender": "Male", "Text": "words" * 4}
+            for index in range(1, 6)
+        ] + [
+            {"Speaker": f"Female {index}.F", "assigned_gender": "Female", "Text": "words" * 4}
+            for index in range(1, 4)
+        ]
+        assignments, _ = plan_assignments(rows, profiles, "pocket", self.root, force=True)
+        male_reused = assignments["Male 5.M"][0]
+        female_reused = assignments["Female 3.F"][0]
+        self.assertNotIn(male_reused, {"vctk-m225", "vctk-m226"})
+        self.assertNotIn(female_reused, {"vctk-f225"})
+
     def test_rejected_and_unapproved_external_profiles_are_not_auto_selected(self):
         profiles = {
             "vctk-p225": self.add_external(external_profile("vctk-p225", "vctk", 9, "male", review="rejected")),
