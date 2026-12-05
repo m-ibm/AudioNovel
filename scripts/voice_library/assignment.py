@@ -441,8 +441,8 @@ def plan_assignments(
             f"rebuilding them for {engine}."
         )
 
-    # Preserve one valid mapping per speaker unless forced or switching engines.
-    for character_number, speaker in enumerate(ranked_speakers, start=1):
+    # Preserve one valid mapping per identity unless forced or switching engines.
+    for speaker in ranked_speakers:
         if speaker in override_map:
             actor = override_map[speaker]
             if not _manual_actor_is_valid(actor, profiles, engine, project_root):
@@ -455,12 +455,12 @@ def plan_assignments(
             continue
 
         if preserve_existing:
-            existing = _existing_actor(rows, speaker)
+            existing = _existing_actor(canonical_rows, speaker)
             if existing:
                 if _manual_actor_is_valid(existing, profiles, engine, project_root):
                     old_tier = next((
                         str(row.get("voice_assignment_tier", "") or "").strip()
-                        for row in rows
+                        for row in canonical_rows
                         if str(row.get("Speaker", "") or "").strip() == speaker
                         and str(row.get("voice_assignment_tier", "") or "").strip()
                     ), "")
@@ -469,7 +469,7 @@ def plan_assignments(
                     continue
                 warnings.append(f"Replacing invalid/rejected existing assignment {speaker!r}={existing!r}.")
 
-    for speaker in ranked_speakers:
+    for character_number, speaker in enumerate(ranked_speakers, start=1):
         if speaker in assignments:
             continue
         gender = genders_by_speaker.get(speaker)
