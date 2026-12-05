@@ -580,7 +580,7 @@ def main() -> int:
         raise ValueError("book.csv contains no rows")
     if df.audio_id.astype(str).duplicated().any():
         raise ValueError("book.csv contains duplicate audio_id values")
-    if "voice_assignment_engine" in df.columns:
+    if args.tts_engine in {"pocket", "openvoice", "xtts"} and "voice_assignment_engine" in df.columns:
         assigned_engines = {
             str(value).strip()
             for value in df["voice_assignment_engine"].tolist()
