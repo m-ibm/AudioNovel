@@ -90,6 +90,15 @@ class VoiceAuditionSelectionTests(unittest.TestCase):
         )
         self.assertEqual(len(selected), 3)
 
+    def test_rejected_external_profile_is_excluded_from_glob(self):
+        registry = make_registry()
+        registry["profiles"]["unmute-0002"]["engines"]["pocket"]["user_review"] = "rejected"
+        selected = select_profiles(
+            registry, ["pocket"], ["unmute*"], limit=10, all_profiles=False
+        )
+        ids = [profile["profile_id"] for profile in selected]
+        self.assertEqual(ids, ["unmute-0001", "unmute-0003"])
+
     def test_glob_with_no_eligible_matches_reports_the_pattern(self):
         registry = make_registry()
         with self.assertRaisesRegex(ValueError, "No eligible profiles match"):
