@@ -10,7 +10,13 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from scripts.voice_library.assignment import AssignmentError, TIER_LABELS, plan_assignments
+from scripts.voice_library.assignment import (
+    AssignmentError,
+    TIER_LABELS,
+    plan_assignments,
+    speaker_genders,
+    speaker_importance,
+)
 from scripts.voice_library.registry import ENGINES, load_registry
 
 
@@ -68,12 +74,20 @@ def main(argv: list[str] | None = None) -> int:
     try:
         fieldnames, rows = read_book(book_path)
         registry = load_registry(registry_path)
+        genders = speaker_genders(rows)
+        ranked_speakers, importance_ranks, word_counts = speaker_importance(rows, genders)
         assignments, warnings = plan_assignments(
             rows, registry["profiles"], args.tts_engine, project_root,
             force=args.force, overrides=args.override,
         )
 
-        for column in ("voice_actor", "voice_assignment_engine", "voice_assignment_tier"):
+        for column in (
+            "voice_actor",
+            "voice_assignment_engine",
+            "voice_assignment_tier",
+            "voice_assignment_importance_rank",
+            "voice_assignment_word_count",
+        ):
             if column not in fieldnames:
                 fieldnames.append(column)
 
@@ -83,11 +97,20 @@ def main(argv: list[str] | None = None) -> int:
             row["voice_actor"] = actor
             row["voice_assignment_engine"] = args.tts_engine
             row["voice_assignment_tier"] = tier
+            row["voice_assignment_importance_rank"] = importance_ranks.get(speaker, "")
+            row["voice_assignment_word_count"] = word_counts.get(speaker, 0)
 
         print(f"Voice assignment plan for {book_path} ({args.tts_engine}):")
-        for speaker, (actor, tier) in assignments.items():
+        print("Speakers are ranked by total spoken words across the full book; rank is within assigned_gender.")
+        for rank, speaker in enumerate(ranked_speakers, start=1):
+            actor, tier = assignments[speaker]
             description = TIER_LABELS.get(tier, tier.replace("_", " "))
-            print(f"  {speaker} -> {actor} [{description}]")
+            gender_rank = importance_ranks.get(speaker)
+            rank_text = f"gender-rank {gender_rank}" if gender_rank is not None else "gender-rank unknown"
+            print(
+                f"  {rank}. {speaker} ({word_counts[speaker]} words; {rank_text}) "
+                f"-> {actor} [{description}]"
+            )
         for warning in warnings:
             print(f"WARNING: {warning}", file=sys.stderr)
 
