@@ -79,7 +79,7 @@ A voice is not reused for another speaker while an unused eligible voice of the 
 
 The original `train_*` references remain marked in the registry as provenance/permission-hold and are included in this local assignment order only because this project explicitly requested them. Their current registry note limits them to local/internal testing pending provenance review; this does not clear commercial or redistribution rights.
 
-The speaker gender must be explicit in the speaker metadata (the established `.M` / `.F` suffix convention). External voice gender comes from the recorded listening assessment. An unknown speaker is not guessed: set an explicit actor with a repeatable override, for example:
+The speaker gender must be explicit in the speaker metadata (the established `.M` / `.F` suffix convention). External voice gender comes from the recorded listening assessment; profiles without that assessment remain available for explicit overrides, not automatic gender matching. Original `train_*` gender matching follows their existing `.M` / `.F` suffix convention. An unknown speaker is not guessed: set an explicit actor with a repeatable override, for example:
 
 ```bash
 $PY assign_voices.py --tts-engine pocket --override 'Narrator=train_atkins.F'
@@ -87,13 +87,11 @@ $PY assign_voices.py --tts-engine pocket --override 'Narrator=train_atkins.F'
 
 Existing valid assignments are preserved when rerunning for the same engine. Use `--force` to rebuild every speaker mapping according to the priority order. The command also accepts `--book-csv PATH`, `--registry PATH`, multiple `--override SPEAKER=PROFILE_ID` options, and `--dry-run`. It writes `voice_actor`, `voice_assignment_engine` and `voice_assignment_tier` to `book.csv`.
 
-The cloned-reference assignment command supports Pocket, XTTS and OpenVoice. Kokoro uses its own preset-voice assignment path in the renderer and is not assigned by this command.
+The cloned-reference assignment command supports Pocket, XTTS and OpenVoice. Kokoro uses its own preset-voice assignment path in the renderer and is not assigned by this command. The legacy GUI/headless paths remain separate and do not call this command; use the four-stage incremental path for this deterministic assignment workflow.
 
 ## 4. Generate audio (stage 3)
 
 The incremental renderer does **not** infer speaker/voice assignments. It consumes the prepared CSV and validates that every `voice_actor` is usable for the selected engine. When `voice_assignment_engine` is present, it also refuses to render with a different engine; rerun the assignment command for the new engine first.
-
-### Incremental audiobook audio generation
 
 ### Standard full-book generation
 
