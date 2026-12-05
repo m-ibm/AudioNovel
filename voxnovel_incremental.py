@@ -664,10 +664,10 @@ def main() -> int:
                 "profiles (for example, ears-p004) or a non-rejected explicit train* original."
             )
 
-        # Delete old WAVs produced by this engine with rejected voices. The old
-        # manifest entries are invalidated before the renderer processes the
-        # edited book.csv, so matching audio_id rows are regenerated with their
-        # new voice_actor. Outputs from other engines are left untouched.
+        # Delete old reference-cloned WAVs for rejected actors from this active
+        # build, irrespective of which cloned engine produced them. The manifest
+        # entries are invalidated before processing edited book.csv rows; Kokoro
+        # outputs and files belonging to other actors are left untouched.
         invalidated = invalidate_rejected_voice_audio(
             args.output_dir, manifest_rows, args.tts_engine, rejected
         )
@@ -675,8 +675,8 @@ def main() -> int:
             atomic_write_json(manifest_path, manifest)
             deleted = sum(item["deleted"] == "yes" for item in invalidated)
             print(
-                f"Removed {deleted} existing {args.tts_engine} WAV(s) generated "
-                f"with rejected voices; invalidated {len(invalidated)} manifest row(s).",
+                f"Removed {deleted} existing WAV(s) generated with rejected voices "
+                f"before the {args.tts_engine} rerender; invalidated {len(invalidated)} manifest row(s).",
                 flush=True,
             )
 
