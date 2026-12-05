@@ -20,7 +20,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
-from urllib.request import Request, urlopen
 from typing import Any
 
 from scripts.voice_library.registry import (
@@ -168,7 +167,7 @@ def main(argv: list[str] | None = None) -> int:
     voice_root.mkdir(parents=True, exist_ok=True)
 
     actor_dirs: dict[str, Path] = {}
-    downloaded: dict[str, Path] = {}
+    downloaded: dict[str, list[Path]] = {}
     created_dirs: list[Path] = []
     index_rows: list[dict[str, str]] = []
     book_csv = AUDITION_ROOT / f"book-{run_token}.csv"
