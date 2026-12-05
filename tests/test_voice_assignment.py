@@ -232,7 +232,7 @@ class VoiceAssignmentTests(unittest.TestCase):
         _, warnings = plan_assignments(rows, profiles, "pocket", self.root, force=True)
         self.assertEqual(len(warnings), 1)
         self.assertIn("character #2", warnings[0])
-        self.assertIn("1 words", warnings[0])
+        self.assertIn("1 word", warnings[0])
         self.assertIn("male", warnings[0])
 
     def test_cast_table_aligns_fields_and_shows_aliases_and_reuse(self):
