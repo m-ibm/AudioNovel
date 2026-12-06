@@ -346,7 +346,7 @@ def main() -> int:
                 aid = str(row.audio_id)
                 clip = a.clips_dir / (aid if aid.lower().endswith(".wav") else f"{aid}.wav")
                 lines.append(ffconcat_quote(clip))
-                dur, _, _ = clip_metadata[clip]
+                dur, _, _, _, _ = clip_metadata[clip]
                 timeline_ms += round(dur * 1000)
                 processed_rows += 1
                 if processed_rows < total_rows and silence_seconds > 0:
