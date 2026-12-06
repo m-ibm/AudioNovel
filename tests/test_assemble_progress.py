@@ -178,6 +178,48 @@ class ProgressFormattingTests(unittest.TestCase):
             self.assertLess(rms(0.50, 0.72), 150, "Inter-row pause contains unexpected audio")
             self.assertGreater(rms(0.90, 1.12), 1000, "Second speech clip is missing")
 
+    def test_mixed_pcm_codecs_are_rejected_before_assembly(self):
+        if not all(shutil.which(tool) for tool in ("ffmpeg", "ffprobe")):
+            self.skipTest("ffmpeg and ffprobe are required for the assembly integration test")
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            clips = root / "clips"
+            output = root / "output"
+            clips.mkdir()
+            rows = [
+                {"audio_id": "float_clip", "chapter": 1, "chapter_title": "Mixed", "Text": "Float.", "voice_actor": "Narrator", "Start Location": 1},
+                {"audio_id": "integer_clip", "chapter": 1, "chapter_title": "Mixed", "Text": "Integer.", "voice_actor": "Narrator", "Start Location": 2},
+            ]
+            manifest_rows = {}
+            for row, codec in zip(rows, ("pcm_f32le", "pcm_s16le")):
+                wav_path = clips / f"{row['audio_id']}.wav"
+                subprocess.run(
+                    ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi",
+                     "-i", "sine=frequency=500:duration=0.25:sample_rate=24000",
+                     "-c:a", codec, str(wav_path)],
+                    check=True,
+                )
+                manifest_rows[row["audio_id"]] = {
+                    "status": "generated",
+                    "wav_sha256": hashlib.sha256(wav_path.read_bytes()).hexdigest(),
+                }
+            (clips / "manifest.json").write_text(json.dumps({"rows": manifest_rows}), encoding="utf-8")
+            book_csv = root / "book.csv"
+            with book_csv.open("w", newline="", encoding="utf-8") as handle:
+                writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+                writer.writeheader()
+                writer.writerows(rows)
+
+            script_path = Path(__file__).resolve().parents[1] / "assemble_voxnovel_incremental.py"
+            result = subprocess.run(
+                [sys.executable, str(script_path), "--book-csv", str(book_csv),
+                 "--clips-dir", str(clips), "--output-dir", str(output)],
+                text=True, capture_output=True, check=False,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Audio format mismatch", result.stderr)
+            self.assertFalse((output / "Audiobook.m4b").exists())
+
 
 if __name__ == "__main__":
     unittest.main()
