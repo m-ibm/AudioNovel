@@ -14,7 +14,51 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from assemble_voxnovel_incremental import Progress, progress_line
+from assemble_voxnovel_incremental import (
+    Progress,
+    build_ffmpeg_command,
+    calculate_aac_bitrate,
+    progress_line,
+)
+
+
+class AacBitrateTests(unittest.TestCase):
+    def test_24khz_mono_is_capped_at_144_kbps(self):
+        self.assertEqual(calculate_aac_bitrate(24_000, 1), 144_000)
+
+    def test_24khz_stereo_keeps_preferred_192_kbps(self):
+        self.assertEqual(calculate_aac_bitrate(24_000, 2), 192_000)
+
+    def test_low_sample_rate_mono_is_capped_to_encoder_limit(self):
+        self.assertEqual(calculate_aac_bitrate(16_000, 1), 96_000)
+
+    def test_44100_hz_mono_keeps_preferred_192_kbps(self):
+        self.assertEqual(calculate_aac_bitrate(44_100, 1), 192_000)
+
+    def test_non_positive_audio_parameters_are_rejected(self):
+        for sample_rate, channels, preferred_bitrate in (
+            (0, 1, 192_000),
+            (24_000, 0, 192_000),
+            (24_000, 1, 0),
+        ):
+            with self.subTest(
+                sample_rate=sample_rate,
+                channels=channels,
+                preferred_bitrate=preferred_bitrate,
+            ):
+                with self.assertRaises(ValueError):
+                    calculate_aac_bitrate(sample_rate, channels, preferred_bitrate)
+
+    def test_ffmpeg_command_uses_capped_bitrate(self):
+        command = build_ffmpeg_command(
+            Path("clips.txt"),
+            Path("chapters.ffmeta"),
+            Path("book.m4b"),
+            sample_rate=24_000,
+            channels=1,
+        )
+        bitrate_index = command.index("-b:a")
+        self.assertEqual(command[bitrate_index + 1], "144k")
 
 
 class ProgressFormattingTests(unittest.TestCase):
