@@ -58,7 +58,7 @@ class AacBitrateTests(unittest.TestCase):
             channels=1,
         )
         bitrate_index = command.index("-b:a")
-        self.assertEqual(command[bitrate_index + 1], "144k")
+        self.assertEqual(command[bitrate_index + 1], "144000")
 
 
 class ProgressFormattingTests(unittest.TestCase):
