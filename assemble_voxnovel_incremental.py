@@ -48,15 +48,37 @@ def run(cmd: list[str]) -> str:
     return p.stdout.strip()
 
 
-def probe_audio(path: Path) -> tuple[float, int, int]:
-    raw = run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=sample_rate,channels", "-show_entries", "format=duration", "-of", "json", str(path)])
+# These are the two PCM encodings written by AudioNovel's current TTS paths:
+# torchaudio float WAVs use pcm_f32le; SoundFile-backed engines use pcm_s16le.
+SUPPORTED_PCM_CODECS = {"pcm_f32le", "pcm_s16le"}
+
+
+def probe_audio(path: Path) -> tuple[float, int, int, str, str]:
+    raw = run([
+        "ffprobe", "-v", "error", "-select_streams", "a:0",
+        "-show_entries", "stream=sample_rate,channels,codec_name,sample_fmt",
+        "-show_entries", "format=duration", "-of", "json", str(path),
+    ])
     data = json.loads(raw)
     streams = data.get("streams") or []
-    if not streams: raise RuntimeError(f"No audio stream in {path}")
+    if not streams:
+        raise RuntimeError(f"No audio stream in {path}")
+    stream = streams[0]
     duration = float((data.get("format") or {}).get("duration", 0))
-    sr, channels = int(streams[0]["sample_rate"]), int(streams[0]["channels"])
-    if duration <= 0: raise RuntimeError(f"Invalid audio duration in {path}: {duration}")
-    return duration, sr, channels
+    sr, channels = int(stream["sample_rate"]), int(stream["channels"])
+    codec_name = str(stream.get("codec_name", ""))
+    sample_fmt = str(stream.get("sample_fmt", ""))
+    if duration <= 0:
+        raise RuntimeError(f"Invalid audio duration in {path}: {duration}")
+    if codec_name not in SUPPORTED_PCM_CODECS:
+        supported = ", ".join(sorted(SUPPORTED_PCM_CODECS))
+        raise RuntimeError(
+            f"Unsupported audio codec in {path}: {codec_name or 'unknown'} "
+            f"(sample format: {sample_fmt or 'unknown'}); expected one of: {supported}"
+        )
+    if not sample_fmt:
+        raise RuntimeError(f"Could not determine PCM sample format in {path}")
+    return duration, sr, channels, codec_name, sample_fmt
 
 
 def ffconcat_quote(path: Path) -> str:
@@ -269,14 +291,14 @@ def main() -> int:
     manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.is_file() else {"rows": {}}
     manifest_rows = manifest.get("rows", {})
     clip_paths: list[Path] = []
-    clip_metadata: dict[Path, tuple[float, int, int]] = {}
+    clip_metadata: dict[Path, tuple[float, int, int, str, str]] = {}
     validation_progress = Progress("Validating clips", len(df))
     for row_number, (_, row) in enumerate(df.iterrows(), start=1):
         aid = str(row.audio_id)
         path = a.clips_dir / (aid if aid.lower().endswith(".wav") else f"{aid}.wav")
         if not path.is_file(): raise FileNotFoundError(f"Missing generated clip {aid}: {path}")
-        duration, sr, channels = probe_audio(path)
-        clip_metadata[path] = (duration, sr, channels)
+        duration, sr, channels, codec_name, sample_fmt = probe_audio(path)
+        clip_metadata[path] = (duration, sr, channels, codec_name, sample_fmt)
         state = manifest_rows.get(aid)
         if not a.allow_missing_manifest:
             if not state or state.get("status") != "generated": raise RuntimeError(f"Clip {aid} is not marked generated in manifest")
@@ -284,12 +306,18 @@ def main() -> int:
             h = hashlib.sha256(path.read_bytes()).hexdigest()
             if state.get("wav_sha256") != h: raise RuntimeError(f"Clip {aid} hash does not match manifest")
         if clip_paths:
-            _, expected_sr, expected_ch = clip_metadata[clip_paths[0]]
-            if (sr, channels) != (expected_sr, expected_ch): raise RuntimeError(f"Audio format mismatch in {path}")
+            _, expected_sr, expected_ch, expected_codec, expected_sample_fmt = clip_metadata[clip_paths[0]]
+            expected = (expected_sr, expected_ch, expected_codec, expected_sample_fmt)
+            actual = (sr, channels, codec_name, sample_fmt)
+            if actual != expected:
+                raise RuntimeError(
+                    f"Audio format mismatch in {path}: expected "
+                    f"sample_rate/channels/codec/sample_format={expected}, got {actual}"
+                )
         clip_paths.append(path)
         validation_progress.update(row_number)
     if not clip_paths: raise RuntimeError("No clip rows in book.csv")
-    _, sample_rate, channels = clip_metadata[clip_paths[0]]
+    _, sample_rate, channels, silence_codec, _ = clip_metadata[clip_paths[0]]
     if channels not in (1, 2): raise RuntimeError(f"Only mono/stereo supported for silence insertion; first clip has {channels} channels")
     silence_seconds = inter_row_pause_ms / 1000.0
     a.output_dir.mkdir(parents=True, exist_ok=True)
@@ -301,7 +329,7 @@ def main() -> int:
         layout = "mono" if channels == 1 else "stereo"
         run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
              f"anullsrc=channel_layout={layout}:sample_rate={sample_rate}", "-t", f"{silence_seconds:.3f}",
-             "-c:a", "pcm_s16le", str(silence_path)])
+             "-c:a", silence_codec, str(silence_path)])
 
         lines: list[str] = []
         chapter_entries: list[tuple[int, str, int, int]] = []
@@ -318,7 +346,7 @@ def main() -> int:
                 aid = str(row.audio_id)
                 clip = a.clips_dir / (aid if aid.lower().endswith(".wav") else f"{aid}.wav")
                 lines.append(ffconcat_quote(clip))
-                dur, _, _ = clip_metadata[clip]
+                dur, _, _, _, _ = clip_metadata[clip]
                 timeline_ms += round(dur * 1000)
                 processed_rows += 1
                 if processed_rows < total_rows and silence_seconds > 0:

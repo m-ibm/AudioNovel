@@ -3,6 +3,9 @@ import csv
 import hashlib
 import io
 import json
+import math
+import struct
+import wave
 import subprocess
 import sys
 import shutil
@@ -72,13 +75,15 @@ class ProgressFormattingTests(unittest.TestCase):
                 writer.writeheader()
                 writer.writerows(rows)
             (clips / "manifest.json").write_text(json.dumps({"rows": manifest_rows}), encoding="utf-8")
+            pause_config = root / "pause-config.json"
+            pause_config.write_text(json.dumps({"inter_row_pause_ms": 50}), encoding="utf-8")
 
             script_path = Path(__file__).resolve().parents[1] / "assemble_voxnovel_incremental.py"
             result = subprocess.run(
                 [sys.executable, str(script_path), "--book-csv", str(book_csv),
                  "--clips-dir", str(clips), "--output-dir", str(output),
                  "--title", "Integration Test Book", "--author", "Test Author",
-                 "--silence-ms", "50"],
+                 "--pause-config", str(pause_config)],
                 text=True, capture_output=True, check=False,
             )
             self.assertEqual(result.returncode, 0, msg=result.stdout + result.stderr)
@@ -95,6 +100,125 @@ class ProgressFormattingTests(unittest.TestCase):
             self.assertEqual(metadata["format"]["tags"]["title"], "Integration Test Book")
             self.assertEqual(metadata["format"]["tags"]["artist"], "Test Author")
             self.assertEqual(len(metadata.get("chapters", [])), 2)
+
+    def test_float32_clips_keep_matching_float_silence_and_decoded_timeline(self):
+        if not all(shutil.which(tool) for tool in ("ffmpeg", "ffprobe")):
+            self.skipTest("ffmpeg and ffprobe are required for the assembly integration test")
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            clips = root / "clips"
+            output = root / "output"
+            clips.mkdir()
+            rows = [
+                {"audio_id": "float_1", "chapter": 1, "chapter_title": "Float", "Text": "First.", "voice_actor": "Narrator", "Start Location": 1},
+                {"audio_id": "float_2", "chapter": 1, "chapter_title": "Float", "Text": "Second.", "voice_actor": "Narrator", "Start Location": 2},
+            ]
+            manifest_rows = {}
+            for index, row in enumerate(rows, start=1):
+                wav_path = clips / f"{row['audio_id']}.wav"
+                subprocess.run(
+                    ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi",
+                     "-i", f"sine=frequency={400 + index * 100}:duration=0.4:sample_rate=24000",
+                     "-c:a", "pcm_f32le", str(wav_path)],
+                    check=True,
+                )
+                manifest_rows[row["audio_id"]] = {
+                    "status": "generated",
+                    "wav_sha256": hashlib.sha256(wav_path.read_bytes()).hexdigest(),
+                }
+            (clips / "manifest.json").write_text(json.dumps({"rows": manifest_rows}), encoding="utf-8")
+            pause_config = root / "pause-config.json"
+            pause_config.write_text(json.dumps({"inter_row_pause_ms": 400}), encoding="utf-8")
+            book_csv = root / "book.csv"
+            with book_csv.open("w", newline="", encoding="utf-8") as handle:
+                writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+                writer.writeheader()
+                writer.writerows(rows)
+
+            script_path = Path(__file__).resolve().parents[1] / "assemble_voxnovel_incremental.py"
+            result = subprocess.run(
+                [sys.executable, str(script_path), "--book-csv", str(book_csv),
+                 "--clips-dir", str(clips), "--output-dir", str(output),
+                 "--title", "Float Format Regression", "--author", "Test Author",
+                 "--pause-config", str(pause_config)],
+                text=True, capture_output=True, check=False,
+            )
+            self.assertEqual(result.returncode, 0, msg=result.stdout + result.stderr)
+            m4b = output / "Float_Format_Regression.m4b"
+            self.assertTrue(m4b.is_file())
+
+            # Inspect decoded samples, not just the M4B container duration. AAC
+            # priming/padding adds a small amount to decoded duration, so use a
+            # tolerance while checking that the inter-row region is genuinely silent.
+            decoded_wav = root / "decoded.wav"
+            subprocess.run(
+                ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(m4b),
+                 "-map", "0:a:0", "-c:a", "pcm_s16le", str(decoded_wav)],
+                check=True,
+            )
+            with wave.open(str(decoded_wav), "rb") as decoded:
+                self.assertEqual(decoded.getnchannels(), 1)
+                sample_rate = decoded.getframerate()
+                frame_count = decoded.getnframes()
+                samples = struct.unpack("<" + "h" * frame_count, decoded.readframes(frame_count))
+
+            expected_duration = 0.4 + 0.4 + 0.4
+            decoded_duration = frame_count / sample_rate
+            self.assertGreater(decoded_duration, expected_duration - 0.05)
+            self.assertLess(decoded_duration, expected_duration + 0.08)
+
+            def rms(start_seconds, end_seconds):
+                start = round(start_seconds * sample_rate)
+                end = round(end_seconds * sample_rate)
+                window = samples[start:end]
+                self.assertTrue(window, "Decoded audio window unexpectedly empty")
+                return math.sqrt(sum(value * value for value in window) / len(window))
+
+            self.assertGreater(rms(0.08, 0.30), 1000, "First speech clip is missing")
+            self.assertLess(rms(0.50, 0.72), 150, "Inter-row pause contains unexpected audio")
+            self.assertGreater(rms(0.90, 1.12), 1000, "Second speech clip is missing")
+
+    def test_mixed_pcm_codecs_are_rejected_before_assembly(self):
+        if not all(shutil.which(tool) for tool in ("ffmpeg", "ffprobe")):
+            self.skipTest("ffmpeg and ffprobe are required for the assembly integration test")
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            clips = root / "clips"
+            output = root / "output"
+            clips.mkdir()
+            rows = [
+                {"audio_id": "float_clip", "chapter": 1, "chapter_title": "Mixed", "Text": "Float.", "voice_actor": "Narrator", "Start Location": 1},
+                {"audio_id": "integer_clip", "chapter": 1, "chapter_title": "Mixed", "Text": "Integer.", "voice_actor": "Narrator", "Start Location": 2},
+            ]
+            manifest_rows = {}
+            for row, codec in zip(rows, ("pcm_f32le", "pcm_s16le")):
+                wav_path = clips / f"{row['audio_id']}.wav"
+                subprocess.run(
+                    ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi",
+                     "-i", "sine=frequency=500:duration=0.25:sample_rate=24000",
+                     "-c:a", codec, str(wav_path)],
+                    check=True,
+                )
+                manifest_rows[row["audio_id"]] = {
+                    "status": "generated",
+                    "wav_sha256": hashlib.sha256(wav_path.read_bytes()).hexdigest(),
+                }
+            (clips / "manifest.json").write_text(json.dumps({"rows": manifest_rows}), encoding="utf-8")
+            book_csv = root / "book.csv"
+            with book_csv.open("w", newline="", encoding="utf-8") as handle:
+                writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+                writer.writeheader()
+                writer.writerows(rows)
+
+            script_path = Path(__file__).resolve().parents[1] / "assemble_voxnovel_incremental.py"
+            result = subprocess.run(
+                [sys.executable, str(script_path), "--book-csv", str(book_csv),
+                 "--clips-dir", str(clips), "--output-dir", str(output)],
+                text=True, capture_output=True, check=False,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Audio format mismatch", result.stderr)
+            self.assertFalse((output / "Audiobook.m4b").exists())
 
 
 if __name__ == "__main__":
