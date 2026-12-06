@@ -246,9 +246,33 @@ def resolve_cover_image(cover_image: Path | None, epub_file: Path | None, temp_d
     print("WARNING: No --cover-image or --epub-file supplied; assembling without cover art.", file=sys.stderr)
     return None
 
+DEFAULT_AAC_BITRATE = 192_000
+AAC_FRAME_SIZE = 1024
+AAC_MAX_BITS_PER_CHANNEL_FRAME = 6144
+
+
+def calculate_aac_bitrate(sample_rate: int, channels: int,
+                          preferred_bitrate: int = DEFAULT_AAC_BITRATE) -> int:
+    """Return the preferred AAC bitrate capped at FFmpeg's native AAC encoder limit."""
+    if sample_rate <= 0:
+        raise ValueError(f"sample_rate must be positive, got {sample_rate}")
+    if channels <= 0:
+        raise ValueError(f"channels must be positive, got {channels}")
+    if preferred_bitrate <= 0:
+        raise ValueError(f"preferred_bitrate must be positive, got {preferred_bitrate}")
+
+    # Mirrors libavcodec/aacenc.c: 6144 bits per channel per 1024-sample frame.
+    encoder_limit = (
+        AAC_MAX_BITS_PER_CHANNEL_FRAME * channels * sample_rate // AAC_FRAME_SIZE
+    )
+    return min(preferred_bitrate, encoder_limit)
+
+
 def build_ffmpeg_command(concat_path: Path, metadata_path: Path, output: Path,
+                         sample_rate: int, channels: int,
                          cover_image: Path | None = None) -> list[str]:
     """Build the final mux command, mapping cover art as an attached picture."""
+    aac_bitrate = calculate_aac_bitrate(sample_rate, channels)
     cmd = ["ffmpeg", "-hide_banner", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_path),
            "-f", "ffmetadata", "-i", str(metadata_path)]
     if cover_image is not None:
@@ -257,7 +281,7 @@ def build_ffmpeg_command(concat_path: Path, metadata_path: Path, output: Path,
     if cover_image is not None:
         cmd += ["-map", "2:v:0", "-c:v", "copy", "-disposition:v:0", "attached_pic",
                 "-metadata:s:v:0", "title=Cover", "-metadata:s:v:0", "comment=Cover (front)"]
-    cmd += ["-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(output)]
+    cmd += ["-c:a", "aac", "-b:a", str(aac_bitrate), "-movflags", "+faststart", str(output)]
     return cmd
 
 
@@ -363,7 +387,9 @@ def main() -> int:
         safe_title = re.sub(r"[^A-Za-z0-9._-]+", "_", a.title).strip("._") or "Audiobook"
         output = a.output_dir / f"{safe_title}.m4b"
         cover_image = resolve_cover_image(a.cover_image, a.epub_file, tmp)
-        cmd = build_ffmpeg_command(concat_path, metadata_path, output, cover_image)
+        cmd = build_ffmpeg_command(
+            concat_path, metadata_path, output, sample_rate, channels, cover_image
+        )
         cmd[1:1] = ["-progress", "pipe:1", "-nostats"]
         encoding_progress = Progress("Encoding audiobook", max(1, timeline_ms))
         process = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=None, text=True, bufsize=1)
