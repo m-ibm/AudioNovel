@@ -281,7 +281,7 @@ def build_ffmpeg_command(concat_path: Path, metadata_path: Path, output: Path,
     if cover_image is not None:
         cmd += ["-map", "2:v:0", "-c:v", "copy", "-disposition:v:0", "attached_pic",
                 "-metadata:s:v:0", "title=Cover", "-metadata:s:v:0", "comment=Cover (front)"]
-    cmd += ["-c:a", "aac", "-b:a", f"{aac_bitrate // 1000}k", "-movflags", "+faststart", str(output)]
+    cmd += ["-c:a", "aac", "-b:a", str(aac_bitrate), "-movflags", "+faststart", str(output)]
     return cmd
 
 
