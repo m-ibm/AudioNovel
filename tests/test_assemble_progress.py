@@ -35,6 +35,9 @@ class AacBitrateTests(unittest.TestCase):
     def test_44100_hz_mono_keeps_preferred_192_kbps(self):
         self.assertEqual(calculate_aac_bitrate(44_100, 1), 192_000)
 
+    def test_22050_hz_mono_preserves_non_whole_kbps_encoder_limit(self):
+        self.assertEqual(calculate_aac_bitrate(22_050, 1), 132_300)
+
     def test_non_positive_audio_parameters_are_rejected(self):
         for sample_rate, channels, preferred_bitrate in (
             (0, 1, 192_000),
@@ -49,16 +52,16 @@ class AacBitrateTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     calculate_aac_bitrate(sample_rate, channels, preferred_bitrate)
 
-    def test_ffmpeg_command_uses_capped_bitrate(self):
+    def test_ffmpeg_command_preserves_exact_capped_bitrate(self):
         command = build_ffmpeg_command(
             Path("clips.txt"),
             Path("chapters.ffmeta"),
             Path("book.m4b"),
-            sample_rate=24_000,
+            sample_rate=22_050,
             channels=1,
         )
         bitrate_index = command.index("-b:a")
-        self.assertEqual(command[bitrate_index + 1], "144000")
+        self.assertEqual(command[bitrate_index + 1], "132300")
 
 
 class ProgressFormattingTests(unittest.TestCase):
