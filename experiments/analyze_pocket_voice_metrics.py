@@ -863,11 +863,19 @@ def augment_existing_analysis(
                     if key in by_key:
                         by_key[key]["nisqa_tts_naturalness"] = score
                         by_key[key].pop("nisqa_error", None)
+                nisqa_info["scores_this_run"] = len(scores)
             except Exception as exc:
                 nisqa_info = {"status": "failed", "error": f"{type(exc).__name__}: {exc}"}
                 print(f"WARNING: NISQA-TTS failed: {nisqa_info['error']}")
         else:
-            nisqa_info = {"status": "already_complete", "scores": len(work), "reused": True}
+            nisqa_info = {"status": "already_complete", "scores_this_run": 0, "reused": True}
+        nisqa_total_scored = sum(
+            1 for row in quality_rows if _is_finite(row.get("nisqa_tts_naturalness"))
+        )
+        nisqa_info["scores"] = nisqa_total_scored
+        nisqa_info["status"] = "complete" if nisqa_total_scored == len(work) else "partial"
+    else:
+        nisqa_info = {"status": "not_requested"}
     nisqa_seconds = time.perf_counter() - nisqa_started
     fields = list(dict.fromkeys(key for result in quality_rows for key in result))
     csv_write(detail_path, quality_rows, fields)
@@ -904,17 +912,19 @@ def augment_existing_analysis(
                         fields = list(dict.fromkeys(key for result in quality_rows for key in result))
                         csv_write(detail_path, quality_rows, fields)
                 asr_seconds = time.perf_counter() - t0
+                asr_total_scored = sum(1 for row in quality_rows if _is_finite(row.get("asr_wer")))
                 asr_info = {
-                    "status": "complete" if scored == len(asr_pending) else "partial",
+                    "status": "complete" if asr_total_scored == len(work) else "partial",
                     "model": args.asr_model, "device": args.asr_device,
-                    "compute_type": args.asr_compute_type, "scores": scored, "failed": failed,
+                    "compute_type": args.asr_compute_type, "scores": asr_total_scored,
+                    "scores_this_run": scored, "failed_this_run": failed,
                     "elapsed_seconds": round(asr_seconds, 2),
                 }
             except Exception as exc:
                 asr_info = {"status": "failed", "model": args.asr_model, "error": f"{type(exc).__name__}: {exc}"}
                 print(f"WARNING: ASR failed: {asr_info['error']}")
         else:
-            asr_info = {"status": "already_complete", "scores": len(work), "reused": True}
+            asr_info = {"status": "complete", "scores": len(work), "scores_this_run": 0, "reused": True}
 
     write_analysis_outputs(output_dir, quality_rows, speed_rows, voice_metadata, book_voice_ids)
 
@@ -932,18 +942,25 @@ def augment_existing_analysis(
     audio_seconds = sum(float(row.get("duration_seconds") or 0) for row in quality_rows)
     nisqa_scored = sum(1 for row in quality_rows if _is_finite(row.get("nisqa_tts_naturalness")))
     asr_scored = sum(1 for row in quality_rows if _is_finite(row.get("asr_wer")))
+    previous_nisqa_seconds = float(run_metadata.get("nisqa_tts_total_seconds") or 0.0)
+    if not previous_nisqa_seconds:
+        previous_nisqa_seconds = float((run_metadata.get("nisqa_tts") or {}).get("elapsed_seconds") or 0.0)
+    total_nisqa_seconds = previous_nisqa_seconds + nisqa_seconds
+    total_asr_load_seconds = float(run_metadata.get("asr_load_seconds") or 0.0) + asr_load_seconds
+    total_asr_seconds = float(run_metadata.get("asr_inference_seconds") or 0.0) + asr_seconds
     run_metadata.update({
         "script_version": 2,
         "speed_formula": "eight-text mean percentile, then ranked across voices into cohort quintiles",
         "naturalness_formula": "complete UTMOSv2/NISQA-TTS percentile components averaged, then ranked across voices; incomplete NISQA excluded",
         "nisqa_tts": nisqa_info,
         "nisqa_tts_scored_clips": nisqa_scored,
+        "nisqa_tts_total_seconds": round(total_nisqa_seconds, 3),
         "asr_model": args.asr_model or run_metadata.get("asr_model", "not_run"),
-        "asr_load_seconds": round(asr_load_seconds, 3),
-        "asr_inference_seconds": round(asr_seconds, 3),
+        "asr_load_seconds": round(total_asr_load_seconds, 3),
+        "asr_inference_seconds": round(total_asr_seconds, 3),
         "asr_scored_clips": asr_scored,
-        "asr_clips_per_minute": round(asr_scored / asr_seconds * 60, 2) if asr_seconds else None,
-        "asr_real_time_factor": round(audio_seconds / asr_seconds, 3) if asr_seconds else None,
+        "asr_clips_per_minute": round(asr_scored / total_asr_seconds * 60, 2) if total_asr_seconds else None,
+        "asr_real_time_factor": round(audio_seconds / total_asr_seconds, 3) if total_asr_seconds else None,
         "total_analysis_seconds_legacy_reported": round(
             float(run_metadata.get("total_analysis_seconds_legacy_reported", prior_total)), 3
         ),
@@ -957,6 +974,7 @@ def augment_existing_analysis(
             "nisqa": nisqa_info, "nisqa_seconds": round(nisqa_seconds, 3),
             "asr": asr_info, "asr_seconds": round(asr_seconds, 3),
             "augmentation_seconds": round(augmentation_seconds, 3),
+            "augmentation_seconds_total": round(float(run_metadata.get("augmentation_seconds_total") or 0.0) + augmentation_seconds, 3),
         },
     })
     run_metadata.setdefault("metric_notes", {})["hnr_mean_db"] = "Praat cross-correlation HNR; -200 dB unvoiced frames excluded; periodicity descriptor, not aesthetic quality."
