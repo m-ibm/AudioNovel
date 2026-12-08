@@ -57,6 +57,8 @@ third_party/NISQA/weights/nisqa_tts.tar
 
 **License warning:** NISQA's code is MIT, but the pretrained model weights, including `nisqa_tts.tar`, are licensed CC BY-NC-SA 4.0. That licence is restricted to non-commercial use. Do not use these weights for a commercial project unless you have confirmed that your intended use is permitted.
 
+**PyTorch checkpoint-loading warning:** the current PyTorch default is `weights_only=True`, while the upstream NISQA loader calls `torch.load()` without specifying that argument. The analyzer therefore sets `TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1` **only in the NISQA child process**, allowing the official legacy NISQA-TTS checkpoint metadata to load. This invokes pickle-based checkpoint loading. Use it only with the authentic NISQA checkpoint obtained from the official NISQA project; never point it at an untrusted checkpoint or arbitrary file. This override does not change the parent analyzer process or the environment's PyTorch defaults.
+
 The upstream NISQA environment file specifies a legacy Python/PyTorch/NumPy stack. This project intentionally does not create that environment. It attempts to run NISQA using the existing `common` interpreter, but compatibility with the current Torch 2.15 / NumPy 2.4 stack must be confirmed on the actual machine. Start with the smoke pass below; if NISQA fails, keep the HNR/ASR results and inspect the recorded error before changing any installed packages.
 
 ## Run: smoke test, then complete the outstanding rows
