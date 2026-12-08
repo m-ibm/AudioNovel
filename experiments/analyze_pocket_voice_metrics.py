@@ -536,9 +536,16 @@ def run_nisqa(
             "--bs", str(batch_size),
         ]
         start = time.perf_counter()
+        # Upstream NISQA calls torch.load(checkpoint, map_location=...) without
+        # specifying weights_only. PyTorch 2.6+ defaults that to True, but this
+        # trusted official NISQA checkpoint includes legacy metadata. Scope the
+        # documented compatibility override to this subprocess only.
+        nisqa_env = os.environ.copy()
+        nisqa_env["TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD"] = "1"
         completed = subprocess.run(
             command,
             cwd=str(repo_dir),
+            env=nisqa_env,
             text=True,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
