@@ -26,8 +26,11 @@ Examples:
   # Add NISQA-TTS and optional ASR after setting up their environments:
   python analyze_pocket_voice_metrics.py --benchmark-dir Working_files/pocket_cadence_benchmark --voice-registry voice_library/voice_registry.json --output-dir Working_files/pocket_cadence_analysis --nisqa-repo /path/to/NISQA --nisqa-weights /path/to/NISQA/weights/nisqa_tts.tar --asr-model base.en
 
-  # Small smoke test (first 16 rows; does not change source files):
-  python analyze_pocket_voice_metrics.py --max-renders 16 --skip-hash-check
+  # Add missing metrics to the existing result set without rescoring UTMOSv2:
+  python analyze_pocket_voice_metrics.py --augment-existing --nisqa-repo /path/to/NISQA --nisqa-weights /path/to/nisqa_tts.tar --nisqa-python "$METRICS_PY" --asr-model small.en
+
+  # First validate NISQA/ASR on up to 16 missing clips; rerun without the limit to finish:
+  python analyze_pocket_voice_metrics.py --augment-existing --augment-limit 16 --nisqa-repo /path/to/NISQA --nisqa-weights /path/to/nisqa_tts.tar --nisqa-python "$METRICS_PY" --asr-model small.en
 
 Notes:
   * Speed grades are relative quintiles across voices. Each of the eight fixed
@@ -783,6 +786,8 @@ def augment_existing_analysis(
     """Append missing NISQA/ASR and corrected HNR to an existing result set."""
     if args.max_renders:
         raise ValueError("--augment-existing requires all benchmark WAVs; do not use --max-renders.")
+    if args.augment_limit < 0:
+        raise ValueError("--augment-limit cannot be negative.")
     if args.no_acoustic:
         raise ValueError("--augment-existing recomputes HNR; do not use --no-acoustic.")
     detail_path = output_dir / "voice_quality_rows.csv"
@@ -843,6 +848,8 @@ def augment_existing_analysis(
         item for item in work
         if not _is_finite(by_key[item["row_key"]].get("nisqa_tts_naturalness"))
     ]
+    if args.augment_limit:
+        nisqa_pending = nisqa_pending[:args.augment_limit]
     nisqa_info: dict[str, Any] = {"status": "not_requested"}
     if args.nisqa_repo and args.nisqa_weights:
         if nisqa_pending:
@@ -871,6 +878,8 @@ def augment_existing_analysis(
         item for item in work
         if not _is_finite(by_key[item["row_key"]].get("asr_wer"))
     ]
+    if args.augment_limit:
+        asr_pending = asr_pending[:args.augment_limit]
     if args.asr_model:
         if asr_pending:
             try:
@@ -911,8 +920,13 @@ def augment_existing_analysis(
 
     run_metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
     prior_total = float(run_metadata.get("total_analysis_seconds") or 0.0)
-    utmos_correction = float(run_metadata.get("utmosv2_load_seconds") or 0.0) + float(run_metadata.get("utmosv2_inference_seconds") or 0.0)
-    corrected_initial = prior_total + utmos_correction
+    already_applied_correction = run_metadata.get("total_analysis_seconds_initial_timer_correction") is not None
+    utmos_correction = (
+        float(run_metadata.get("total_analysis_seconds_initial_timer_correction") or 0.0)
+        if already_applied_correction else
+        float(run_metadata.get("utmosv2_load_seconds") or 0.0) + float(run_metadata.get("utmosv2_inference_seconds") or 0.0)
+    )
+    corrected_initial = prior_total if already_applied_correction else prior_total + utmos_correction
     augmentation_seconds = time.perf_counter() - started_augmentation
     total_seconds = corrected_initial + augmentation_seconds
     audio_seconds = sum(float(row.get("duration_seconds") or 0) for row in quality_rows)
@@ -930,7 +944,9 @@ def augment_existing_analysis(
         "asr_scored_clips": asr_scored,
         "asr_clips_per_minute": round(asr_scored / asr_seconds * 60, 2) if asr_seconds else None,
         "asr_real_time_factor": round(audio_seconds / asr_seconds, 3) if asr_seconds else None,
-        "total_analysis_seconds_legacy_reported": round(prior_total, 3),
+        "total_analysis_seconds_legacy_reported": round(
+            float(run_metadata.get("total_analysis_seconds_legacy_reported", prior_total)), 3
+        ),
         "total_analysis_seconds_initial_timer_correction": round(utmos_correction, 3),
         "total_analysis_seconds": round(total_seconds, 3),
         "overall_clips_per_minute": round(len(work) / total_seconds * 60, 2) if total_seconds else None,
@@ -970,6 +986,7 @@ def main() -> int:
     parser.add_argument("--output-dir", type=Path, default=Path("Working_files/pocket_cadence_analysis"))
     parser.add_argument("--max-renders", type=int, default=0, help="Smoke test only the first N successful rows (0 = all).")
     parser.add_argument("--augment-existing", action="store_true", help="Reuse existing voice_quality_rows.csv, preserve UTMOS/CPPS/F0/tilt, recompute HNR, and append NISQA/ASR.")
+    parser.add_argument("--augment-limit", type=int, default=0, help="Optional cap on newly scored NISQA/ASR rows per model; 0 = all pending rows. HNR always refreshes the complete set.")
     parser.add_argument("--skip-hash-check", action="store_true", help="Do not compare WAV SHA-256 with the cadence CSV.")
     parser.add_argument("--no-acoustic", action="store_true", help="Skip HNR, CPPS, spectral tilt and F0.")
     parser.add_argument("--no-utmosv2", action="store_true", help="Skip UTMOSv2 even if installed.")
@@ -1276,7 +1293,7 @@ def main() -> int:
             "utmosv2_mos": f"Predicted synthetic-speech naturalness/MOS under UTMOSv2 domain {args.utmos_domain}; higher is better; not human MOS.",
             "nisqa_tts_naturalness": "NISQA-TTS predicted naturalness for synthetic speech; higher is better.",
             "asr_wer": "Word error rate against fixture text; lower is better; accent/proper-noun/ASR effects apply.",
-            "hnr_mean_db": "Praat cross-correlation harmonics-to-noise ratio; periodicity descriptor, not aesthetic quality.",
+            "hnr_mean_db": "Praat cross-correlation HNR; -200 dB unvoiced/undefined frames excluded; periodicity descriptor, not aesthetic quality.",
             "cpps_mean_db": "Praat CPPS with fixed settings; cepstral prominence descriptor, not aesthetic quality.",
             "spectral_tilt_db_per_octave": "Linear slope of long-term Welch PSD in dB/octave, 100-5000 Hz; exploratory timbre descriptor, not AVQI.",
             "f0_median_hz": "Median voiced-frame F0 with fixed 50-600 Hz pitch bounds; report F0 range separately from quality.",
