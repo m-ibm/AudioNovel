@@ -5,11 +5,12 @@ This is a continuation of the existing 1,648-WAV analysis. It does **not** reren
 ## What `--augment-existing` does
 
 1. Requires the existing `voice_quality_rows.csv` and `analysis_run.json`.
-2. Reconstructs the benchmark row keys and refuses to proceed if they differ from the existing result set.
-3. Verifies that the source CSV SHA-256, saved result SHA-256, and each live WAV hash all agree.
-4. Recomputes **only HNR**, excluding Praat's `-200 dB` unvoiced/undefined-frame sentinel. Existing UTMOSv2, CPPS, spectral tilt, F0, speed, and WAV provenance fields are preserved.
-5. Runs NISQA-TTS and/or ASR only for rows whose corresponding result is still missing. The CSV is checkpointed during ASR.
-6. Rebuilds per-voice and gender summaries from the detailed rows.
+2. Creates one-time byte-for-byte backups of `voice_quality_rows.csv` and `analysis_run.json` before the first in-place change. Existing backups are never overwritten on resume.
+3. Reconstructs the benchmark row keys and refuses to proceed if they differ from the existing result set.
+4. Verifies that the source CSV SHA-256, saved result SHA-256, and each live WAV hash all agree.
+5. Recomputes **only HNR**, excluding Praat's `-200 dB` unvoiced/undefined-frame sentinel. Existing UTMOSv2, CPPS, spectral tilt, F0, speed, and WAV provenance fields are preserved.
+6. Runs NISQA-TTS and/or ASR only for rows whose corresponding result is still missing. The CSV is checkpointed during ASR.
+7. Rebuilds per-voice and gender summaries from the detailed rows.
 
 Repeated invocations are resumable. Completed per-WAV NISQA and ASR values are not rerun. Do not combine `--augment-existing` with `--max-renders` or `--no-acoustic`.
 
@@ -90,5 +91,5 @@ If one model fails to load, it is recorded as failed and the other metric is sti
 ## Validate the pure calculation logic
 
 ```bash
-"$METRICS_PY" -m unittest experiments/test_pocket_voice_metrics.py -v
+"$METRICS_PY" experiments/test_pocket_voice_metrics.py
 ```
