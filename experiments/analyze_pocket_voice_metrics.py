@@ -802,6 +802,15 @@ def augment_existing_analysis(
     if not detail_path.is_file() or not metadata_path.is_file():
         raise FileNotFoundError("--augment-existing requires existing voice_quality_rows.csv and analysis_run.json.")
 
+    # Keep a one-time, byte-for-byte baseline before the first in-place update.
+    # Subsequent resumptions never replace that original backup.
+    rows_backup = output_dir / "voice_quality_rows.csv.pre_augmentation.bak"
+    metadata_backup = output_dir / "analysis_run.json.pre_augmentation.bak"
+    if not rows_backup.exists():
+        shutil.copy2(detail_path, rows_backup)
+    if not metadata_backup.exists():
+        shutil.copy2(metadata_path, metadata_backup)
+
     started_augmentation = time.perf_counter()
     old_rows = csv_read(detail_path)
     old_by_key: dict[str, dict[str, Any]] = {}
