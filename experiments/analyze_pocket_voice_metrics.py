@@ -983,6 +983,11 @@ def augment_existing_analysis(
         ),
         "total_analysis_seconds_initial_timer_correction": round(utmos_correction, 3),
         "total_analysis_seconds": round(total_seconds, 3),
+        "total_analysis_seconds_scope": (
+            "Legacy baseline reconstructed from the old measured interval plus separately recorded "
+            "UTMOSv2 load/inference, then accumulated augmentation time. Legacy pre-analysis setup "
+            "before the old timer started is not recoverable."
+        ),
         "augmentation_seconds_total": round(total_augmentation_seconds, 3),
         "overall_clips_per_minute": round(len(work) / total_seconds * 60, 2) if total_seconds else None,
         "overall_audio_real_time_factor": round(audio_seconds / total_seconds, 3) if total_seconds else None,
