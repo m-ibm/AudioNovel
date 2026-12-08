@@ -12,7 +12,9 @@ This is a continuation of the existing 1,648-WAV analysis. It does **not** reren
 6. Runs NISQA-TTS and/or ASR only for rows whose corresponding result is still missing. The CSV is checkpointed during ASR.
 7. Rebuilds per-voice and gender summaries from the detailed rows.
 
-Repeated invocations are resumable. Completed per-WAV NISQA and ASR values are not rerun. Do not combine `--augment-existing` with `--max-renders` or `--no-acoustic`.
+Repeated invocations are resumable. Completed per-WAV NISQA and ASR values are not rerun. The initial augmentation corrects HNR across all 1,648 rows once; after that successful pass, add `--skip-hnr` on subsequent runs to reuse the corrected values. Do not combine `--augment-existing` with `--max-renders` or `--no-acoustic`.
+
+`--augment-limit 16` limits only newly scored NISQA and ASR rows. It does not limit the initial HNR correction. Since the HNR correction has now completed, use `--skip-hnr` for the smoke test and all subsequent runs.
 
 ## Percentile grades
 
@@ -69,6 +71,7 @@ First score up to 16 missing rows with each model:
 ```bash
 "$METRICS_PY" experiments/analyze_pocket_voice_metrics.py \
   --augment-existing \
+  --skip-hnr \
   --augment-limit 16 \
   --benchmark-dir Working_files/pocket_cadence_benchmark \
   --voice-registry voice_library/voice_registry.json \
@@ -86,7 +89,7 @@ First score up to 16 missing rows with each model:
 
 Inspect the console and `analysis_run.json`. If both model integrations work, rerun the **same command without** `--augment-limit 16`. The analyzer will skip the clips already scored and fill the rest. HNR is refreshed across all clips on each augmentation invocation, but it does not invoke UTMOSv2.
 
-If one model fails to load, it is recorded as failed and the other metric is still attempted. Fix the dependency/model issue and rerun; already completed metric values are retained.
+If one model fails to load, it is recorded as failed (not partial), and the other metric is still attempted. Fix the dependency/model issue and rerun with `--skip-hnr`; already completed metric values are retained.
 
 ## Validate the pure calculation logic
 
