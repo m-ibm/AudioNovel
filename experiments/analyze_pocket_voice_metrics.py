@@ -838,24 +838,29 @@ def augment_existing_analysis(
     quality_rows = [old_by_key[item["row_key"]] for item in work]
     by_key = {row["row_key"]: row for row in quality_rows}
 
-    # Refresh only HNR. UTMOSv2, CPPS, spectral tilt, F0, WPM, and hashes are untouched.
-    hnr_started = time.perf_counter()
+    # Correct HNR once. On later augmentation runs, --skip-hnr reuses those
+    # saved values so only missing NISQA/ASR scores are computed.
     hnr_ok = hnr_errors = 0
-    for i, item in enumerate(work, start=1):
-        row = by_key[item["row_key"]]
-        try:
-            row.update(acoustic_hnr_metrics(item["wav_path"]))
-            row.pop("hnr_error", None)
-            hnr_ok += 1
-        except Exception as exc:
-            row.update({"hnr_mean_db": "", "hnr_valid_frames": 0, "hnr_unvoiced_frames": 0})
-            row["hnr_error"] = f"{type(exc).__name__}: {exc}"
-            hnr_errors += 1
-        if i == 1 or i % 100 == 0 or i == len(work):
-            print(f"[HNR {i}/{len(work)}] {item['voice_actor']} {item['sample_id']} repeat {item['repeat']}")
-    hnr_seconds = time.perf_counter() - hnr_started
-    fields = list(dict.fromkeys(key for result in quality_rows for key in result))
-    csv_write(detail_path, quality_rows, fields)
+    hnr_seconds = 0.0
+    if args.skip_hnr:
+        print(f"Skipping HNR recomputation; reusing the existing corrected values for {len(work)} rows.")
+    else:
+        hnr_started = time.perf_counter()
+        for i, item in enumerate(work, start=1):
+            row = by_key[item["row_key"]]
+            try:
+                row.update(acoustic_hnr_metrics(item["wav_path"]))
+                row.pop("hnr_error", None)
+                hnr_ok += 1
+            except Exception as exc:
+                row.update({"hnr_mean_db": "", "hnr_valid_frames": 0, "hnr_unvoiced_frames": 0})
+                row["hnr_error"] = f"{type(exc).__name__}: {exc}"
+                hnr_errors += 1
+            if i == 1 or i % 100 == 0 or i == len(work):
+                print(f"[HNR {i}/{len(work)}] {item['voice_actor']} {item['sample_id']} repeat {item['repeat']}")
+        hnr_seconds = time.perf_counter() - hnr_started
+        fields = list(dict.fromkeys(key for result in quality_rows for key in result))
+        csv_write(detail_path, quality_rows, fields)
 
     if bool(args.nisqa_repo) != bool(args.nisqa_weights):
         raise ValueError("NISQA requires both --nisqa-repo and --nisqa-weights.")
@@ -889,7 +894,13 @@ def augment_existing_analysis(
             1 for row in quality_rows if _is_finite(row.get("nisqa_tts_naturalness"))
         )
         nisqa_info["scores"] = nisqa_total_scored
-        nisqa_info["status"] = "complete" if nisqa_total_scored == len(work) else "partial"
+        if nisqa_total_scored == len(work):
+            nisqa_info["status"] = "complete"
+        elif nisqa_total_scored > 0:
+            nisqa_info["status"] = "partial"
+        else:
+            nisqa_info["status"] = "failed"
+            nisqa_info.setdefault("error", "NISQA-TTS produced no scores.")
     else:
         nisqa_info = {"status": "not_requested"}
     nisqa_seconds = time.perf_counter() - nisqa_started
@@ -993,7 +1004,8 @@ def augment_existing_analysis(
         "overall_audio_real_time_factor": round(audio_seconds / total_seconds, 3) if total_seconds else None,
         "augmentation": {
             "status": "complete" if hnr_errors == 0 and nisqa_info.get("status") in {"complete", "already_complete", "not_requested"} and asr_info.get("status") in {"complete", "already_complete", "not_requested"} else "partial",
-            "hnr_recomputed": hnr_ok, "hnr_errors": hnr_errors, "hnr_seconds": round(hnr_seconds, 3),
+            "hnr_recomputed": hnr_ok, "hnr_reused": len(work) if args.skip_hnr else 0,
+            "hnr_skipped": bool(args.skip_hnr), "hnr_errors": hnr_errors, "hnr_seconds": round(hnr_seconds, 3),
             "nisqa": nisqa_info, "nisqa_seconds": round(nisqa_seconds, 3),
             "asr": asr_info, "asr_seconds": round(asr_seconds, 3),
             "augmentation_seconds": round(augmentation_seconds, 3),
@@ -1003,7 +1015,10 @@ def augment_existing_analysis(
     metadata_path.write_text(json.dumps(run_metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     print("\nAugmentation finished.")
-    print(f"  HNR refreshed: {hnr_ok}/{len(work)}")
+    if args.skip_hnr:
+        print(f"  HNR reused: {len(work)} existing rows (no recomputation)")
+    else:
+        print(f"  HNR corrected: {hnr_ok}/{len(work)}")
     print(f"  NISQA-TTS: {nisqa_info.get('status')} ({nisqa_scored}/{len(work)})")
     print(f"  ASR/WER: {asr_info.get('status')} ({asr_scored}/{len(work)})")
     print(f"  Total corrected+augmentation time: {total_seconds / 60:.1f} minutes")
@@ -1026,7 +1041,8 @@ def main() -> int:
     parser.add_argument("--output-dir", type=Path, default=Path("Working_files/pocket_cadence_analysis"))
     parser.add_argument("--max-renders", type=int, default=0, help="Smoke test only the first N successful rows (0 = all).")
     parser.add_argument("--augment-existing", action="store_true", help="Reuse existing voice_quality_rows.csv, preserve UTMOS/CPPS/F0/tilt, recompute HNR, and append NISQA/ASR.")
-    parser.add_argument("--augment-limit", type=int, default=0, help="Optional cap on newly scored NISQA/ASR rows per model; 0 = all pending rows. HNR always refreshes the complete set.")
+    parser.add_argument("--augment-limit", type=int, default=0, help="Cap newly scored NISQA/ASR rows per model; 0 = all pending rows. Does not limit HNR.")
+    parser.add_argument("--skip-hnr", action="store_true", help="Reuse HNR already corrected by an earlier augmentation run; do not recompute it.")
     parser.add_argument("--skip-hash-check", action="store_true", help="Do not compare WAV SHA-256 with the cadence CSV.")
     parser.add_argument("--no-acoustic", action="store_true", help="Skip HNR, CPPS, spectral tilt and F0.")
     parser.add_argument("--no-utmosv2", action="store_true", help="Skip UTMOSv2 even if installed.")
@@ -1046,6 +1062,8 @@ def main() -> int:
     parser.add_argument("--asr-compute-type", default="int8")
     parser.add_argument("--asr-cpu-threads", type=int, default=max(1, min(8, os.cpu_count() or 1)))
     args = parser.parse_args()
+    if args.skip_hnr and not args.augment_existing:
+        parser.error("--skip-hnr can only be used with --augment-existing")
     started_total = time.perf_counter()
 
     benchmark_dir = args.benchmark_dir.resolve()
