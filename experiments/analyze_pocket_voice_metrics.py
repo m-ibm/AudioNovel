@@ -948,6 +948,7 @@ def augment_existing_analysis(
     total_nisqa_seconds = previous_nisqa_seconds + nisqa_seconds
     total_asr_load_seconds = float(run_metadata.get("asr_load_seconds") or 0.0) + asr_load_seconds
     total_asr_seconds = float(run_metadata.get("asr_inference_seconds") or 0.0) + asr_seconds
+    total_augmentation_seconds = float(run_metadata.get("augmentation_seconds_total") or 0.0) + augmentation_seconds
     run_metadata.update({
         "script_version": 2,
         "speed_formula": "eight-text mean percentile, then ranked across voices into cohort quintiles",
@@ -966,6 +967,7 @@ def augment_existing_analysis(
         ),
         "total_analysis_seconds_initial_timer_correction": round(utmos_correction, 3),
         "total_analysis_seconds": round(total_seconds, 3),
+        "augmentation_seconds_total": round(total_augmentation_seconds, 3),
         "overall_clips_per_minute": round(len(work) / total_seconds * 60, 2) if total_seconds else None,
         "overall_audio_real_time_factor": round(audio_seconds / total_seconds, 3) if total_seconds else None,
         "augmentation": {
@@ -974,7 +976,6 @@ def augment_existing_analysis(
             "nisqa": nisqa_info, "nisqa_seconds": round(nisqa_seconds, 3),
             "asr": asr_info, "asr_seconds": round(asr_seconds, 3),
             "augmentation_seconds": round(augmentation_seconds, 3),
-            "augmentation_seconds_total": round(float(run_metadata.get("augmentation_seconds_total") or 0.0) + augmentation_seconds, 3),
         },
     })
     run_metadata.setdefault("metric_notes", {})["hnr_mean_db"] = "Praat cross-correlation HNR; -200 dB unvoiced frames excluded; periodicity descriptor, not aesthetic quality."
