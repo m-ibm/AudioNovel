@@ -1,6 +1,7 @@
 """Deterministic, engine-aware speaker-to-voice assignment for prepared books."""
 from __future__ import annotations
 
+import csv
 import re
 from collections import OrderedDict
 from pathlib import Path
@@ -22,6 +23,8 @@ TIER_LABELS = {
     "vctk_rating_8": "VCTK rating 8",
     "vctk_rating_7": "VCTK rating 7",
     "other_approved": "other approved voice (fallback)",
+    "pocket_machine_quality": "Pocket machine quality",
+    "pocket_machine_quality_unranked": "Pocket machine quality not yet measured (fallback)",
 }
 
 
@@ -190,15 +193,87 @@ def profile_tier(profile_id: str, profile: dict[str, Any]) -> str:
     return "other_approved"
 
 
+def load_machine_quality_ranks(path: Path) -> dict[str, int]:
+    """Load current Pocket machine-quality ranks; rank 1 is best."""
+    if not path.is_file():
+        raise AssignmentError(
+            f"Pocket machine-quality CSV not found: {path}. "
+            "Generate it with experiments/rank_pocket_voice_quality.py."
+        )
+    with path.open("r", encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle)
+        required = {"voice_actor", "machine_quality_rank"}
+        if not reader.fieldnames or not required.issubset(reader.fieldnames):
+            raise AssignmentError(
+                f"{path} must contain columns: voice_actor, machine_quality_rank"
+            )
+        ranks: dict[str, int] = {}
+        for row_number, row in enumerate(reader, start=2):
+            voice = str(row.get("voice_actor", "") or "").strip()
+            raw_rank = str(row.get("machine_quality_rank", "") or "").strip()
+            if not voice or not raw_rank:
+                continue
+            try:
+                rank = int(raw_rank)
+            except ValueError as exc:
+                raise AssignmentError(
+                    f"{path} row {row_number} has invalid machine_quality_rank {raw_rank!r}"
+                ) from exc
+            if rank < 1:
+                raise AssignmentError(
+                    f"{path} row {row_number} machine_quality_rank must be at least 1"
+                )
+            if voice in ranks:
+                raise AssignmentError(f"{path} contains duplicate voice_actor {voice!r}")
+            ranks[voice] = rank
+    if not ranks:
+        raise AssignmentError(f"{path} contains no ranked Pocket voices")
+    return ranks
+
+
 def build_candidate_tiers(
     profiles: dict[str, dict[str, Any]],
     engine: str,
     project_root: Path,
+    *,
+    pocket_priority: str = "user_rating",
+    machine_quality_ranks: dict[str, int] | None = None,
 ) -> dict[str, list[str]]:
     if engine not in ENGINES:
         raise AssignmentError(
             f"Unsupported cloned-reference engine {engine!r}; choose one of {', '.join(ENGINES)}"
         )
+    if pocket_priority not in {"user_rating", "machine_quality"}:
+        raise AssignmentError(
+            "pocket_priority must be 'user_rating' or 'machine_quality'"
+        )
+    if pocket_priority == "machine_quality" and engine != "pocket":
+        raise AssignmentError("--pocket-priority machine_quality is only valid for Pocket")
+    if pocket_priority == "machine_quality" and not machine_quality_ranks:
+        raise AssignmentError(
+            "Machine-quality priority requires a non-empty Pocket machine-quality rank CSV"
+        )
+
+    if engine == "pocket" and pocket_priority == "machine_quality":
+        tiers = {
+            "pocket_machine_quality": [],
+            "pocket_machine_quality_unranked": [],
+        }
+        ranked: list[tuple[int, str]] = []
+        for profile_id, profile in profiles.items():
+            if not is_engine_eligible(profile_id, profile, engine):
+                continue
+            if not has_usable_reference(project_root, profile):
+                continue
+            rank = machine_quality_ranks.get(profile_id) if machine_quality_ranks else None
+            if rank is None:
+                tiers["pocket_machine_quality_unranked"].append(profile_id)
+            else:
+                ranked.append((rank, profile_id))
+        ranked.sort(key=lambda item: (item[0], item[1].casefold(), item[1]))
+        tiers["pocket_machine_quality"] = [profile_id for _, profile_id in ranked]
+        tiers["pocket_machine_quality_unranked"].sort(key=str.casefold)
+        return tiers
 
     tiers = {tier: [] for tier in TIER_ORDER}
     for profile_id, profile in profiles.items():
@@ -382,6 +457,8 @@ def plan_assignments(
     force: bool = False,
     overrides: Iterable[str] | dict[str, str] = (),
     aliases: Iterable[str] | dict[str, str] = (),
+    pocket_priority: str = "user_rating",
+    machine_quality_ranks: dict[str, int] | None = None,
 ) -> tuple[dict[str, tuple[str, str]], list[str]]:
     """Return {original_speaker: (profile_id, tier)} and warnings without mutating rows.
 
@@ -431,7 +508,12 @@ def plan_assignments(
     engine_changed = bool(assignment_engine_values and assignment_engine_values != {engine})
     preserve_existing = not force and not engine_changed
 
-    tiers = build_candidate_tiers(profiles, engine, project_root)
+    tiers = build_candidate_tiers(
+        profiles, engine, project_root,
+        pocket_priority=pocket_priority,
+        machine_quality_ranks=machine_quality_ranks,
+    )
+    tier_order = tuple(tiers)
     used_profiles: set[str] = set()
     assignment_counts: dict[str, int] = {}
     assignments: dict[str, tuple[str, str]] = {}
@@ -488,7 +570,7 @@ def plan_assignments(
             )
 
         chosen: tuple[str, str] | None = None
-        for tier in TIER_ORDER:
+        for tier in tier_order:
             for profile_id in tiers[tier]:
                 if profile_id in used_profiles:
                     continue
@@ -503,7 +585,7 @@ def plan_assignments(
             # pool. Only the lower-priority half is eligible for reuse.
             gender_candidates = [
                 profile_id
-                for tier in TIER_ORDER
+                for tier in tier_order
                 for profile_id in tiers[tier]
                 if profile_gender(profile_id, profiles[profile_id], engine) == gender
             ]
@@ -530,7 +612,7 @@ def plan_assignments(
                 )
                 tier_by_profile = {
                     candidate: tier
-                    for tier in TIER_ORDER
+                    for tier in tier_order
                     for candidate in tiers[tier]
                 }
                 chosen = (profile_id, f"reused_{tier_by_profile[profile_id]}")
@@ -547,7 +629,7 @@ def plan_assignments(
                     profile_gender(profile_id, profiles[profile_id], engine) == gender
                     for profile_id in tiers[tier]
                 )
-                for tier in TIER_ORDER
+                for tier in tier_order
             }
             raise AssignmentError(
                 f"No eligible {gender} voice is available for speaker {speaker!r}. "

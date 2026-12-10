@@ -26,8 +26,11 @@ Examples:
   # Add NISQA-TTS and optional ASR after setting up their environments:
   python analyze_pocket_voice_metrics.py --benchmark-dir Working_files/pocket_cadence_benchmark --voice-registry voice_library/voice_registry.json --output-dir Working_files/pocket_cadence_analysis --nisqa-repo /path/to/NISQA --nisqa-weights /path/to/NISQA/weights/nisqa_tts.tar --asr-model base.en
 
-  # Small smoke test (first 16 rows; does not change source files):
-  python analyze_pocket_voice_metrics.py --max-renders 16 --skip-hash-check
+  # Add missing metrics to the existing result set without rescoring UTMOSv2:
+  python analyze_pocket_voice_metrics.py --augment-existing --nisqa-repo /path/to/NISQA --nisqa-weights /path/to/nisqa_tts.tar --nisqa-python "$METRICS_PY" --asr-model small.en
+
+  # First validate NISQA/ASR on up to 16 missing clips; rerun without the limit to finish:
+  python analyze_pocket_voice_metrics.py --augment-existing --augment-limit 16 --nisqa-repo /path/to/NISQA --nisqa-weights /path/to/nisqa_tts.tar --nisqa-python "$METRICS_PY" --asr-model small.en
 
 Notes:
   * Speed grades are relative quintiles across voices. Each of the eight fixed
@@ -38,9 +41,9 @@ Notes:
   * HNR, CPPS, spectral tilt and F0 are acoustic descriptors, not direct measures
     of listener preference. They are exported individually; no arbitrary
     composite of these acoustic metrics is imposed.
-  * The provisional naturalness score is the mean percentile rank of UTMOSv2 and
-    NISQA-TTS when both exist (or the one available predictor otherwise). The
-    raw predictor scores are always retained so this formula can be changed.
+  * Naturalness averages the complete UTMOSv2 and NISQA-TTS percentile ranks;
+    NISQA is excluded until its scores cover the full voice cohort. Raw predictor
+    scores are always retained so the ranking remains auditable.
 """
 from __future__ import annotations
 
@@ -114,6 +117,20 @@ def _is_finite(value: Any) -> bool:
         return math.isfinite(float(value))
     except (TypeError, ValueError):
         return False
+
+
+def summarize_hnr_frames(values: Any) -> dict[str, Any]:
+    """Summarize Praat HNR while excluding its -200 dB unvoiced sentinel."""
+    import numpy as np
+
+    raw = np.asarray(values, dtype=float).reshape(-1)
+    finite = raw[np.isfinite(raw)]
+    valid = finite[finite > -199.9]
+    return {
+        "hnr_mean_db": float(np.mean(valid)) if valid.size else "",
+        "hnr_valid_frames": int(valid.size),
+        "hnr_unvoiced_frames": int(finite.size - valid.size),
+    }
 
 
 def average_rank_percentiles(values_by_key: dict[str, float], *, higher_is_better: bool) -> dict[str, float]:
@@ -254,8 +271,9 @@ def build_speed_grades(source_rows: list[dict[str, str]], book_voice_ids: set[st
             "benchmark_rows": meta[voice]["benchmark_rows"],
             "texts_covered": len(rates),
             "text_balanced_gross_wpm": round(balanced_wpm, 2) if balanced_wpm is not None else "",
-            "speed_percentile": round(balanced_score, 4) if balanced_score is not None else "",
-            "speed_grade": grade_from_percentile(balanced_score),
+            "speed_component_score": round(balanced_score, 6) if balanced_score is not None else "",
+            "speed_percentile": "",
+            "speed_grade": "",
             "reference_155_wpm_ratio": round(balanced_wpm / AUDIOBOOK_REFERENCE_WPM, 3)
                 if balanced_wpm is not None else "",
             "reference_155_wpm_note": "Context only; short controlled clips are not finished-book WPM",
@@ -264,6 +282,19 @@ def build_speed_grades(source_rows: list[dict[str, str]], book_voice_ids: set[st
             row[f"{sample}_gross_wpm"] = round(text_mean[voice][sample], 2) if sample in text_mean[voice] else ""
             row[f"{sample}_speed_percentile"] = round(text_rank[voice][sample], 4) if sample in text_rank[voice] else ""
         rows.append(row)
+
+    final_speed_ranks = average_rank_percentiles(
+        {
+            row["voice_actor"]: float(row["speed_component_score"])
+            for row in rows if _is_finite(row.get("speed_component_score"))
+        },
+        higher_is_better=True,
+    )
+    for row in rows:
+        rank = final_speed_ranks.get(row["voice_actor"])
+        row["speed_percentile"] = round(rank, 4) if rank is not None else ""
+        row["speed_grade"] = grade_from_percentile(rank)
+
     rows.sort(key=lambda item: (item["speed_percentile"] if item["speed_percentile"] != "" else -1), reverse=True)
     for index, row in enumerate(rows, start=1):
         row["speed_rank"] = index
@@ -323,11 +354,7 @@ def acoustic_metrics(path: Path) -> dict[str, Any]:
             silence_threshold=0.1,
             periods_per_window=1.0,
         )
-        hnr = np.asarray(harmonicity.values, dtype=float).reshape(-1)
-        # Praat's undefined frames may appear as NaN; omit them.
-        hnr = hnr[np.isfinite(hnr)]
-        result["hnr_mean_db"] = float(np.mean(hnr)) if hnr.size else ""
-        result["hnr_valid_frames"] = int(hnr.size)
+        result.update(summarize_hnr_frames(harmonicity.values))
     except Exception as exc:
         result.update({"hnr_mean_db": "", "hnr_error": f"{type(exc).__name__}: {exc}"})
 
@@ -369,6 +396,21 @@ def acoustic_metrics(path: Path) -> dict[str, Any]:
     except Exception as exc:
         result.update({"spectral_tilt_db_per_octave": "", "spectral_tilt_error": f"{type(exc).__name__}: {exc}"})
     return result
+
+
+def acoustic_hnr_metrics(path: Path) -> dict[str, Any]:
+    """Recompute only HNR, leaving existing CPPS/F0/spectral tilt untouched."""
+    import parselmouth
+
+    audio, sample_rate = load_audio(path)
+    sound = parselmouth.Sound(audio, sampling_frequency=sample_rate)
+    harmonicity = sound.to_harmonicity_cc(
+        time_step=0.01,
+        minimum_pitch=60.0,
+        silence_threshold=0.1,
+        periods_per_window=1.0,
+    )
+    return summarize_hnr_frames(harmonicity.values)
 
 
 def load_utmosv2() -> tuple[Any | None, str]:
@@ -494,9 +536,16 @@ def run_nisqa(
             "--bs", str(batch_size),
         ]
         start = time.perf_counter()
+        # Upstream NISQA calls torch.load(checkpoint, map_location=...) without
+        # specifying weights_only. PyTorch 2.6+ defaults that to True, but this
+        # trusted official NISQA checkpoint includes legacy metadata. Scope the
+        # documented compatibility override to this subprocess only.
+        nisqa_env = os.environ.copy()
+        nisqa_env["TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD"] = "1"
         completed = subprocess.run(
             command,
             cwd=str(repo_dir),
+            env=nisqa_env,
             text=True,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
@@ -547,7 +596,7 @@ def run_nisqa(
                 f"NISQA output has no filepath column and {len(scored_rows)} rows for {len(rows)} inputs"
             )
         run_info = {
-            "status": "complete",
+            "status": "complete" if len(results) == len(rows) else "partial",
             "engine": "NISQA-TTS",
             "score_column": score_column,
             "scores": len(results),
@@ -563,7 +612,45 @@ def word_tokens(text: str) -> list[str]:
     return re.findall(r"[a-z0-9]+(?:['’][a-z0-9]+)*", text.lower().replace("’", "'"))
 
 
+# Only these explicit British/American variants are normalized, and only when
+# the expected fixture uses the British spelling. All other recognized words
+# remain untouched.
+EXPECTED_SPELLING_VARIANTS = {
+    "recognised": ("recognized",),
+    "realised": ("realized",),
+}
+
+
+def normalize_asr_hypothesis(reference: str, hypothesis: str) -> str:
+    """Correct only known spelling variants to the spelling used by the fixture."""
+    expected = set(word_tokens(reference))
+    replacements = {
+        variant: expected_spelling
+        for expected_spelling, variants in EXPECTED_SPELLING_VARIANTS.items()
+        if expected_spelling in expected
+        for variant in variants
+    }
+    if not replacements:
+        return hypothesis
+    pattern = re.compile(
+        r"(?<![a-z0-9])(" + "|".join(re.escape(word) for word in replacements) + r")(?![a-z0-9])",
+        re.IGNORECASE,
+    )
+
+    def replace_word(match: re.Match[str]) -> str:
+        recognized = match.group(0)
+        expected_spelling = replacements[recognized.casefold()]
+        if recognized.isupper():
+            return expected_spelling.upper()
+        if recognized[:1].isupper():
+            return expected_spelling.capitalize()
+        return expected_spelling
+
+    return pattern.sub(replace_word, hypothesis)
+
+
 def word_error_rate(reference: str, hypothesis: str) -> float:
+    hypothesis = normalize_asr_hypothesis(reference, hypothesis)
     ref = word_tokens(reference)
     hyp = word_tokens(hypothesis)
     if not ref:
@@ -592,7 +679,7 @@ def load_asr(model_name: str, device: str, compute_type: str, cpu_threads: int) 
     )
 
 
-def score_asr(model: Any, wav_path: Path, reference_text: str) -> tuple[float, str]:
+def score_asr(model: Any, wav_path: Path, reference_text: str) -> tuple[float, str, str]:
     import numpy as np
 
     audio, sample_rate = load_audio(wav_path)
@@ -604,8 +691,9 @@ def score_asr(model: Any, wav_path: Path, reference_text: str) -> tuple[float, s
         condition_on_previous_text=False,
         vad_filter=False,
     )
-    hypothesis = " ".join(segment.text.strip() for segment in segments).strip()
-    return word_error_rate(reference_text, hypothesis), hypothesis
+    raw_hypothesis = " ".join(segment.text.strip() for segment in segments).strip()
+    hypothesis = normalize_asr_hypothesis(reference_text, raw_hypothesis)
+    return word_error_rate(reference_text, hypothesis), hypothesis, raw_hypothesis
 
 
 def aggregate_quality(rows: list[dict[str, Any]], voice_metadata: dict[str, dict[str, Any]], book_voice_ids: set[str]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
@@ -643,15 +731,35 @@ def aggregate_quality(rows: list[dict[str, Any]], voice_metadata: dict[str, dict
         {r["voice_actor"]: float(r["nisqa_tts_naturalness_median"]) for r in summary if _is_finite(r.get("nisqa_tts_naturalness_median"))},
         higher_is_better=True,
     )
+    nisqa_is_complete = bool(summary) and all(
+        int(row.get("nisqa_tts_naturalness_valid_renders") or 0) == int(row.get("renders_with_wav") or 0)
+        and int(row.get("renders_with_wav") or 0) > 0
+        for row in summary
+    )
+    composite_scores: dict[str, float] = {}
     for row in summary:
         voice = row["voice_actor"]
-        components = [x for x in (utmos_ranks.get(voice), nisqa_ranks.get(voice)) if x is not None]
-        score = statistics.mean(components) if components else None
-        row["naturalness_score_percentile"] = round(score, 4) if score is not None else ""
-        row["naturalness_grade"] = grade_from_percentile(score)
+        components = [utmos_ranks[voice]] if voice in utmos_ranks else []
+        if nisqa_is_complete and voice in nisqa_ranks:
+            components.append(nisqa_ranks[voice])
+        score = statistics.mean(components) if components else float("nan")
+        composite_scores[voice] = score
+        row["naturalness_component_score"] = round(score, 6) if math.isfinite(score) else ""
         row["utmosv2_percentile"] = round(utmos_ranks[voice], 4) if voice in utmos_ranks else ""
-        row["nisqa_tts_percentile"] = round(nisqa_ranks[voice], 4) if voice in nisqa_ranks else ""
-        row["naturalness_formula"] = "mean of available UTMOSv2/NISQA-TTS per-voice percentile ranks"
+        row["nisqa_tts_percentile"] = round(nisqa_ranks[voice], 4) if nisqa_is_complete and voice in nisqa_ranks else ""
+        row["naturalness_formula"] = (
+            "mean of complete UTMOSv2 and NISQA-TTS per-voice percentile ranks"
+            if nisqa_is_complete else
+            "UTMOSv2 percentile rank (NISQA-TTS incomplete/unavailable; excluded from composite)"
+        )
+    final_quality_ranks = average_rank_percentiles(
+        {voice: score for voice, score in composite_scores.items() if math.isfinite(score)},
+        higher_is_better=True,
+    )
+    for row in summary:
+        rank = final_quality_ranks.get(row["voice_actor"])
+        row["naturalness_score_percentile"] = round(rank, 4) if rank is not None else ""
+        row["naturalness_grade"] = grade_from_percentile(rank)
     summary.sort(key=lambda r: (r["naturalness_score_percentile"] if r["naturalness_score_percentile"] != "" else -1), reverse=True)
 
     # Descriptive male/female splits; no gender is inferred from F0. Only use the
@@ -676,6 +784,325 @@ def aggregate_quality(rows: list[dict[str, Any]], voice_metadata: dict[str, dict
     return summary, gender_rows
 
 
+
+
+def write_analysis_outputs(
+    output_dir: Path,
+    quality_rows: list[dict[str, Any]],
+    speed_rows: list[dict[str, Any]],
+    voice_metadata: dict[str, dict[str, Any]],
+    book_voice_ids: set[str],
+) -> None:
+    quality_fields = list(dict.fromkeys(key for result in quality_rows for key in result))
+    csv_write(output_dir / "voice_quality_rows.csv", quality_rows, quality_fields)
+    quality_summary, gender_summary = aggregate_quality(quality_rows, voice_metadata, book_voice_ids)
+    summary_fields = [
+        "voice_actor", "book_voice_status", "selection_reason", "perceived_gender", "user_rating", "renders_attempted",
+        "renders_with_wav", "naturalness_component_score", "naturalness_score_percentile", "naturalness_grade",
+        "utmosv2_percentile", "nisqa_tts_percentile", "naturalness_formula", "utmosv2_domain",
+    ]
+    for metric in METRIC_FIELDS:
+        summary_fields.extend([f"{metric}_median", f"{metric}_p25", f"{metric}_p75", f"{metric}_valid_renders"])
+    csv_write(output_dir / "voice_quality_summary.csv", quality_summary, summary_fields)
+
+    gender_fields = ["perceived_gender", "voices"]
+    for metric in METRIC_FIELDS:
+        gender_fields.extend([f"{metric}_group_median", f"{metric}_group_p25", f"{metric}_group_p75"])
+    gender_fields.extend(["user_rating_median", "naturalness_percentile_median"])
+    csv_write(output_dir / "voice_quality_gender_summary.csv", gender_summary, gender_fields)
+
+    speed_fields = [
+        "speed_rank", "voice_actor", "book_voice_status", "selection_reason", "benchmark_rows", "texts_covered",
+        "text_balanced_gross_wpm", "speed_component_score", "speed_percentile", "speed_grade",
+        "reference_155_wpm_ratio", "reference_155_wpm_note",
+    ]
+    for sample in SAMPLE_IDS:
+        speed_fields.extend([f"{sample}_gross_wpm", f"{sample}_speed_percentile"])
+    csv_write(output_dir / "voice_speed_grades.csv", speed_rows, speed_fields)
+
+
+def augment_existing_analysis(
+    args: argparse.Namespace,
+    work: list[dict[str, Any]],
+    speed_rows: list[dict[str, Any]],
+    output_dir: Path,
+    voice_metadata: dict[str, dict[str, Any]],
+    book_voice_ids: set[str],
+) -> int:
+    """Append missing NISQA/ASR and corrected HNR to an existing result set."""
+    if args.max_renders:
+        raise ValueError("--augment-existing requires all benchmark WAVs; do not use --max-renders.")
+    if args.augment_limit < 0:
+        raise ValueError("--augment-limit cannot be negative.")
+    if args.no_acoustic:
+        raise ValueError("--augment-existing recomputes HNR; do not use --no-acoustic.")
+    detail_path = output_dir / "voice_quality_rows.csv"
+    metadata_path = output_dir / "analysis_run.json"
+    if not detail_path.is_file() or not metadata_path.is_file():
+        raise FileNotFoundError("--augment-existing requires existing voice_quality_rows.csv and analysis_run.json.")
+
+    # Keep a one-time, byte-for-byte baseline before the first in-place update.
+    # Subsequent resumptions never replace that original backup.
+    rows_backup = output_dir / "voice_quality_rows.csv.pre_augmentation.bak"
+    metadata_backup = output_dir / "analysis_run.json.pre_augmentation.bak"
+    if not rows_backup.exists():
+        shutil.copy2(detail_path, rows_backup)
+    if not metadata_backup.exists():
+        shutil.copy2(metadata_path, metadata_backup)
+
+    started_augmentation = time.perf_counter()
+    old_rows = csv_read(detail_path)
+    old_by_key: dict[str, dict[str, Any]] = {}
+    for row in old_rows:
+        key = row.get("row_key", "")
+        if not key or key in old_by_key:
+            raise ValueError(f"Existing analysis has an empty or duplicate row_key: {key!r}")
+        old_by_key[key] = row
+
+    expected_by_key = {item["row_key"]: item for item in work}
+    if len(expected_by_key) != len(work) or set(old_by_key) != set(expected_by_key):
+        missing = sorted(set(expected_by_key) - set(old_by_key))
+        extra = sorted(set(old_by_key) - set(expected_by_key))
+        raise ValueError(f"Existing result set does not match benchmark: missing={missing[:5]}, extra={extra[:5]}.")
+
+    for key, item in expected_by_key.items():
+        expected_hash = str(item.get("expected_sha256") or "").lower()
+        stored_hash = str(old_by_key[key].get("wav_sha256") or "").lower()
+        if not expected_hash or stored_hash != expected_hash:
+            raise ValueError(f"Stored WAV hash does not match benchmark source for {key}.")
+        actual_hash = sha256_file(item["wav_path"]).lower()
+        if actual_hash != expected_hash:
+            raise ValueError(f"Current WAV hash does not match benchmark source for {key}.")
+
+    quality_rows = [old_by_key[item["row_key"]] for item in work]
+    by_key = {row["row_key"]: row for row in quality_rows}
+
+    # Correct HNR once. On later augmentation runs, --skip-hnr reuses those
+    # saved values so only missing NISQA/ASR scores are computed.
+    hnr_ok = hnr_errors = 0
+    hnr_seconds = 0.0
+    if args.skip_hnr:
+        print(f"Skipping HNR recomputation; reusing the existing corrected values for {len(work)} rows.")
+    else:
+        hnr_started = time.perf_counter()
+        for i, item in enumerate(work, start=1):
+            row = by_key[item["row_key"]]
+            try:
+                row.update(acoustic_hnr_metrics(item["wav_path"]))
+                row.pop("hnr_error", None)
+                hnr_ok += 1
+            except Exception as exc:
+                row.update({"hnr_mean_db": "", "hnr_valid_frames": 0, "hnr_unvoiced_frames": 0})
+                row["hnr_error"] = f"{type(exc).__name__}: {exc}"
+                hnr_errors += 1
+            if i == 1 or i % 100 == 0 or i == len(work):
+                print(f"[HNR {i}/{len(work)}] {item['voice_actor']} {item['sample_id']} repeat {item['repeat']}")
+        hnr_seconds = time.perf_counter() - hnr_started
+        fields = list(dict.fromkeys(key for result in quality_rows for key in result))
+        csv_write(detail_path, quality_rows, fields)
+
+    if bool(args.nisqa_repo) != bool(args.nisqa_weights):
+        raise ValueError("NISQA requires both --nisqa-repo and --nisqa-weights.")
+    nisqa_started = time.perf_counter()
+    nisqa_pending = [
+        item for item in work
+        if not _is_finite(by_key[item["row_key"]].get("nisqa_tts_naturalness"))
+    ]
+    if args.augment_limit:
+        nisqa_pending = nisqa_pending[:args.augment_limit]
+    nisqa_info: dict[str, Any] = {"status": "not_requested"}
+    if args.nisqa_repo and args.nisqa_weights:
+        if nisqa_pending:
+            try:
+                print(f"Running NISQA-TTS on {len(nisqa_pending)} WAVs...")
+                scores, nisqa_info = run_nisqa(
+                    nisqa_pending, output_dir, args.nisqa_repo.resolve(), args.nisqa_weights.resolve(),
+                    args.nisqa_python, args.nisqa_batch_size, args.nisqa_workers
+                )
+                for key, score in scores.items():
+                    if key in by_key:
+                        by_key[key]["nisqa_tts_naturalness"] = score
+                        by_key[key].pop("nisqa_error", None)
+                nisqa_info["scores_this_run"] = len(scores)
+            except Exception as exc:
+                nisqa_info = {"status": "failed", "error": f"{type(exc).__name__}: {exc}"}
+                print(f"WARNING: NISQA-TTS failed: {nisqa_info['error']}")
+        else:
+            nisqa_info = {"status": "already_complete", "scores_this_run": 0, "reused": True}
+        nisqa_total_scored = sum(
+            1 for row in quality_rows if _is_finite(row.get("nisqa_tts_naturalness"))
+        )
+        nisqa_info["scores"] = nisqa_total_scored
+        if nisqa_total_scored == len(work):
+            nisqa_info["status"] = "complete"
+        elif nisqa_total_scored > 0:
+            nisqa_info["status"] = "partial"
+        else:
+            nisqa_info["status"] = "failed"
+            nisqa_info.setdefault("error", "NISQA-TTS produced no scores.")
+    else:
+        nisqa_info = {"status": "not_requested"}
+    nisqa_seconds = time.perf_counter() - nisqa_started
+    fields = list(dict.fromkeys(key for result in quality_rows for key in result))
+    csv_write(detail_path, quality_rows, fields)
+
+    asr_info: dict[str, Any] = {"status": "not_requested"}
+    asr_load_seconds = asr_seconds = 0.0
+    asr_pending = [
+        item for item in work
+        if not _is_finite(by_key[item["row_key"]].get("asr_wer"))
+    ]
+    if args.augment_limit:
+        asr_pending = asr_pending[:args.augment_limit]
+    if args.asr_model:
+        if asr_pending:
+            try:
+                t0 = time.perf_counter()
+                model = load_asr(args.asr_model, args.asr_device, args.asr_compute_type, args.asr_cpu_threads)
+                asr_load_seconds = time.perf_counter() - t0
+                t0 = time.perf_counter()
+                scored = failed = 0
+                for i, item in enumerate(asr_pending, start=1):
+                    row = by_key[item["row_key"]]
+                    try:
+                        wer, hypothesis, raw_hypothesis = score_asr(model, item["wav_path"], item["expected_text"])
+                        row["asr_wer"] = wer
+                        row["asr_hypothesis"] = hypothesis
+                        row["asr_hypothesis_raw"] = raw_hypothesis
+                        row.pop("asr_error", None)
+                        scored += 1
+                    except Exception as exc:
+                        row["asr_error"] = f"{type(exc).__name__}: {exc}"
+                        failed += 1
+                    if i == 1 or i % 25 == 0 or i == len(asr_pending):
+                        print(f"[ASR {i}/{len(asr_pending)}] {item['voice_actor']} {item['sample_id']} repeat {item['repeat']}")
+                        fields = list(dict.fromkeys(key for result in quality_rows for key in result))
+                        csv_write(detail_path, quality_rows, fields)
+                asr_seconds = time.perf_counter() - t0
+                asr_total_scored = sum(1 for row in quality_rows if _is_finite(row.get("asr_wer")))
+                asr_info = {
+                    "status": "complete" if asr_total_scored == len(work) else "partial",
+                    "model": args.asr_model, "device": args.asr_device,
+                    "compute_type": args.asr_compute_type, "scores": asr_total_scored,
+                    "scores_this_run": scored, "failed_this_run": failed,
+                    "elapsed_seconds": round(asr_seconds, 2),
+                }
+            except Exception as exc:
+                asr_info = {"status": "failed", "model": args.asr_model, "error": f"{type(exc).__name__}: {exc}"}
+                print(f"WARNING: ASR failed: {asr_info['error']}")
+        else:
+            asr_info = {"status": "complete", "scores": len(work), "scores_this_run": 0, "reused": True}
+
+    # Recalculate every stored WER from the saved raw recognizer transcript.
+    # This is cheap and makes spelling-policy changes resumable without rerunning ASR.
+    wer_rows_recalculated = 0
+    wer_hypotheses_changed = 0
+    recognized_tokens_normalized = 0
+    realized_tokens_normalized = 0
+    for item in work:
+        row = by_key[item["row_key"]]
+        raw_hypothesis = str(
+            row.get("asr_hypothesis_raw") or row.get("asr_hypothesis") or ""
+        )
+        if not raw_hypothesis:
+            continue
+        normalized_hypothesis = normalize_asr_hypothesis(
+            item["expected_text"], raw_hypothesis
+        )
+        if normalized_hypothesis != raw_hypothesis:
+            wer_hypotheses_changed += 1
+        recognized_tokens_normalized += len(re.findall(
+            r"(?<![a-z0-9])recognized(?![a-z0-9])", raw_hypothesis, flags=re.IGNORECASE
+        )) if "recognised" in word_tokens(item["expected_text"]) else 0
+        realized_tokens_normalized += len(re.findall(
+            r"(?<![a-z0-9])realized(?![a-z0-9])", raw_hypothesis, flags=re.IGNORECASE
+        )) if "realised" in word_tokens(item["expected_text"]) else 0
+        row["asr_hypothesis_raw"] = raw_hypothesis
+        row["asr_hypothesis"] = normalized_hypothesis
+        row["asr_wer"] = word_error_rate(item["expected_text"], normalized_hypothesis)
+        wer_rows_recalculated += 1
+
+    write_analysis_outputs(output_dir, quality_rows, speed_rows, voice_metadata, book_voice_ids)
+
+    run_metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    prior_total = float(run_metadata.get("total_analysis_seconds") or 0.0)
+    already_applied_correction = run_metadata.get("total_analysis_seconds_initial_timer_correction") is not None
+    utmos_correction = (
+        float(run_metadata.get("total_analysis_seconds_initial_timer_correction") or 0.0)
+        if already_applied_correction else
+        float(run_metadata.get("utmosv2_load_seconds") or 0.0) + float(run_metadata.get("utmosv2_inference_seconds") or 0.0)
+    )
+    corrected_initial = prior_total if already_applied_correction else prior_total + utmos_correction
+    augmentation_seconds = time.perf_counter() - started_augmentation
+    total_seconds = corrected_initial + augmentation_seconds
+    audio_seconds = sum(float(row.get("duration_seconds") or 0) for row in quality_rows)
+    nisqa_scored = sum(1 for row in quality_rows if _is_finite(row.get("nisqa_tts_naturalness")))
+    asr_scored = sum(1 for row in quality_rows if _is_finite(row.get("asr_wer")))
+    previous_nisqa_seconds = float(run_metadata.get("nisqa_tts_total_seconds") or 0.0)
+    if not previous_nisqa_seconds:
+        previous_nisqa_seconds = float((run_metadata.get("nisqa_tts") or {}).get("elapsed_seconds") or 0.0)
+    total_nisqa_seconds = previous_nisqa_seconds + nisqa_seconds
+    total_asr_load_seconds = float(run_metadata.get("asr_load_seconds") or 0.0) + asr_load_seconds
+    total_asr_seconds = float(run_metadata.get("asr_inference_seconds") or 0.0) + asr_seconds
+    total_augmentation_seconds = float(run_metadata.get("augmentation_seconds_total") or 0.0) + augmentation_seconds
+    run_metadata.update({
+        "script_version": 3,
+        "speed_formula": "eight-text mean percentile, then ranked across voices into cohort quintiles",
+        "naturalness_formula": "complete UTMOSv2/NISQA-TTS percentile components averaged, then ranked across voices; incomplete NISQA excluded",
+        "nisqa_tts": nisqa_info,
+        "nisqa_tts_scored_clips": nisqa_scored,
+        "nisqa_tts_total_seconds": round(total_nisqa_seconds, 3),
+        "asr_model": args.asr_model or run_metadata.get("asr_model", "not_run"),
+        "asr_load_seconds": round(total_asr_load_seconds, 3),
+        "asr_inference_seconds": round(total_asr_seconds, 3),
+        "asr_scored_clips": asr_scored,
+        "asr_wer_spelling_normalization": {
+            "status": "complete" if wer_rows_recalculated == asr_scored else "partial",
+            "rows_recalculated": wer_rows_recalculated,
+            "rows_with_changed_hypothesis": wer_hypotheses_changed,
+            "recognized_to_recognised_token_count": recognized_tokens_normalized,
+            "realized_to_realised_token_count": realized_tokens_normalized,
+            "mappings": {"recognized": "recognised", "realized": "realised"},
+            "policy": "Only these explicit spelling variants are corrected when the expected fixture uses the corresponding British spelling. All other recognized words remain unchanged.",
+        },
+        "asr_clips_per_minute": round(asr_scored / total_asr_seconds * 60, 2) if total_asr_seconds else None,
+        "asr_real_time_factor": round(audio_seconds / total_asr_seconds, 3) if total_asr_seconds else None,
+        "total_analysis_seconds_legacy_reported": round(
+            float(run_metadata.get("total_analysis_seconds_legacy_reported", prior_total)), 3
+        ),
+        "total_analysis_seconds_initial_timer_correction": round(utmos_correction, 3),
+        "total_analysis_seconds": round(total_seconds, 3),
+        "total_analysis_seconds_scope": (
+            "Legacy baseline reconstructed from the old measured interval plus separately recorded "
+            "UTMOSv2 load/inference, then accumulated augmentation time. Legacy pre-analysis setup "
+            "before the old timer started is not recoverable."
+        ),
+        "augmentation_seconds_total": round(total_augmentation_seconds, 3),
+        "overall_clips_per_minute": round(len(work) / total_seconds * 60, 2) if total_seconds else None,
+        "overall_audio_real_time_factor": round(audio_seconds / total_seconds, 3) if total_seconds else None,
+        "augmentation": {
+            "status": "complete" if hnr_errors == 0 and nisqa_info.get("status") in {"complete", "already_complete", "not_requested"} and asr_info.get("status") in {"complete", "already_complete", "not_requested"} else "partial",
+            "hnr_recomputed": hnr_ok, "hnr_reused": len(work) if args.skip_hnr else 0,
+            "hnr_skipped": bool(args.skip_hnr), "hnr_errors": hnr_errors, "hnr_seconds": round(hnr_seconds, 3),
+            "nisqa": nisqa_info, "nisqa_seconds": round(nisqa_seconds, 3),
+            "asr": asr_info, "asr_seconds": round(asr_seconds, 3),
+            "augmentation_seconds": round(augmentation_seconds, 3),
+        },
+    })
+    run_metadata.setdefault("metric_notes", {})["hnr_mean_db"] = "Praat cross-correlation HNR; -200 dB unvoiced frames excluded; periodicity descriptor, not aesthetic quality."
+    metadata_path.write_text(json.dumps(run_metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    print("\nAugmentation finished.")
+    if args.skip_hnr:
+        print(f"  HNR reused: {len(work)} existing rows (no recomputation)")
+    else:
+        print(f"  HNR corrected: {hnr_ok}/{len(work)}")
+    print(f"  NISQA-TTS: {nisqa_info.get('status')} ({nisqa_scored}/{len(work)})")
+    print(f"  ASR/WER: {asr_info.get('status')} ({asr_scored}/{len(work)})")
+    print(f"  Total corrected+augmentation time: {total_seconds / 60:.1f} minutes")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--benchmark-dir", type=Path, default=Path("Working_files/pocket_cadence_benchmark"),
@@ -691,6 +1118,9 @@ def main() -> int:
                         help="Optional current Pocket book.csv, used to mark current-book voices vs benchmark-only voices.")
     parser.add_argument("--output-dir", type=Path, default=Path("Working_files/pocket_cadence_analysis"))
     parser.add_argument("--max-renders", type=int, default=0, help="Smoke test only the first N successful rows (0 = all).")
+    parser.add_argument("--augment-existing", action="store_true", help="Reuse existing voice_quality_rows.csv, preserve UTMOS/CPPS/F0/tilt, recompute HNR, and append NISQA/ASR.")
+    parser.add_argument("--augment-limit", type=int, default=0, help="Cap newly scored NISQA/ASR rows per model; 0 = all pending rows. Does not limit HNR.")
+    parser.add_argument("--skip-hnr", action="store_true", help="Reuse HNR already corrected by an earlier augmentation run; do not recompute it.")
     parser.add_argument("--skip-hash-check", action="store_true", help="Do not compare WAV SHA-256 with the cadence CSV.")
     parser.add_argument("--no-acoustic", action="store_true", help="Skip HNR, CPPS, spectral tilt and F0.")
     parser.add_argument("--no-utmosv2", action="store_true", help="Skip UTMOSv2 even if installed.")
@@ -710,6 +1140,9 @@ def main() -> int:
     parser.add_argument("--asr-compute-type", default="int8")
     parser.add_argument("--asr-cpu-threads", type=int, default=max(1, min(8, os.cpu_count() or 1)))
     args = parser.parse_args()
+    if args.skip_hnr and not args.augment_existing:
+        parser.error("--skip-hnr can only be used with --augment-existing")
+    started_total = time.perf_counter()
 
     benchmark_dir = args.benchmark_dir.resolve()
     rows_csv = (args.rows_csv or (benchmark_dir / "cadence_rows.csv")).resolve()
@@ -738,7 +1171,7 @@ def main() -> int:
     speed_rows = build_speed_grades(source_rows, book_voice_ids)
     speed_fields = [
         "speed_rank", "voice_actor", "book_voice_status", "selection_reason", "benchmark_rows", "texts_covered",
-        "text_balanced_gross_wpm", "speed_percentile", "speed_grade", "reference_155_wpm_ratio",
+        "text_balanced_gross_wpm", "speed_component_score", "speed_percentile", "speed_grade", "reference_155_wpm_ratio",
         "reference_155_wpm_note",
     ]
     for sample in SAMPLE_IDS:
@@ -798,6 +1231,11 @@ def main() -> int:
         csv_write(output_dir / "voice_quality_exclusions.csv", skipped,
                   ["row_key", "voice_actor", "sample_id", "reason"])
 
+    if args.augment_existing:
+        return augment_existing_analysis(
+            args, work, speed_rows, output_dir, voice_metadata, book_voice_ids
+        )
+
     # Optional models are loaded once per run. UTMOS uses one batched folder
     # prediction pass so 1,648 clips do not create 1,648 model/data-loader calls.
     utmos_model = None
@@ -850,7 +1288,6 @@ def main() -> int:
             asr_model = None
 
     quality_rows: list[dict[str, Any]] = []
-    started_total = time.perf_counter()
     acoustic_seconds = 0.0
     asr_seconds = 0.0
     for index, item in enumerate(work, start=1):
@@ -872,6 +1309,7 @@ def main() -> int:
             "nisqa_tts_naturalness": "",
             "asr_wer": "",
             "asr_hypothesis": "",
+            "asr_hypothesis_raw": "",
             "hnr_mean_db": "",
             "cpps_mean_db": "",
             "spectral_tilt_db_per_octave": "",
@@ -890,7 +1328,9 @@ def main() -> int:
         if asr_model is not None:
             try:
                 start = time.perf_counter()
-                row["asr_wer"], row["asr_hypothesis"] = score_asr(asr_model, item["wav_path"], item["expected_text"])
+                row["asr_wer"], row["asr_hypothesis"], row["asr_hypothesis_raw"] = score_asr(
+                    asr_model, item["wav_path"], item["expected_text"]
+                )
                 asr_seconds += time.perf_counter() - start
             except Exception as exc:
                 row["asr_error"] = f"{type(exc).__name__}: {exc}"
@@ -932,7 +1372,7 @@ def main() -> int:
     quality_summary, gender_summary = aggregate_quality(quality_rows, voice_metadata, book_voice_ids)
     summary_fields = [
         "voice_actor", "book_voice_status", "selection_reason", "perceived_gender", "user_rating", "renders_attempted",
-        "renders_with_wav", "naturalness_score_percentile", "naturalness_grade",
+        "renders_with_wav", "naturalness_component_score", "naturalness_score_percentile", "naturalness_grade",
         "utmosv2_percentile", "nisqa_tts_percentile", "naturalness_formula", "utmosv2_domain",
     ]
     for metric in METRIC_FIELDS:
@@ -950,7 +1390,7 @@ def main() -> int:
     utmos_scored = sum(1 for row in quality_rows if _is_finite(row.get("utmosv2_mos")))
     asr_scored = sum(1 for row in quality_rows if _is_finite(row.get("asr_wer")))
     run_metadata = {
-        "script_version": 1,
+        "script_version": 3,
         "benchmark_dir": str(benchmark_dir),
         "rows_csv": str(rows_csv),
         "manifest": str(manifest_path),
@@ -962,8 +1402,8 @@ def main() -> int:
         "excluded_rows": len(skipped),
         "speed_grades_written": len(speed_rows),
         "audiobook_reference_wpm": AUDIOBOOK_REFERENCE_WPM,
-        "speed_formula": "mean of eight within-text percentile ranks; two repeats averaged within each text",
-        "naturalness_formula": "mean of available UTMOSv2/NISQA-TTS per-voice percentile ranks",
+        "speed_formula": "mean of eight within-text percentile ranks, then ranked across the final voice cohort; A-E are cohort quintiles",
+        "naturalness_formula": "mean of complete UTMOSv2/NISQA-TTS per-voice percentile ranks, then ranked across the final voice cohort",
         "utmosv2_status": utmos_status,
         "utmosv2_domain": args.utmos_domain,
         "utmosv2_device": "cpu",
@@ -984,14 +1424,15 @@ def main() -> int:
         "acoustic_seconds": round(acoustic_seconds, 3),
         "acoustic_clips_per_minute": round(len(quality_rows) / acoustic_seconds * 60, 2) if acoustic_seconds else None,
         "total_analysis_seconds": round(total_seconds, 3),
+        "total_analysis_seconds_scope": "Full main() processing time, including input validation, UTMOS model loading/inference, acoustic metrics, optional NISQA/ASR, and output aggregation.",
         "overall_clips_per_minute": round(len(quality_rows) / total_seconds * 60, 2) if total_seconds else None,
         "overall_audio_real_time_factor": round(total_audio_seconds / total_seconds, 3) if total_seconds else None,
         "nisqa_checkpoint_license_note": "NISQA-TTS model weights are CC BY-NC-SA 4.0; non-commercial use only under those terms.",
         "metric_notes": {
             "utmosv2_mos": f"Predicted synthetic-speech naturalness/MOS under UTMOSv2 domain {args.utmos_domain}; higher is better; not human MOS.",
             "nisqa_tts_naturalness": "NISQA-TTS predicted naturalness for synthetic speech; higher is better.",
-            "asr_wer": "Word error rate against fixture text; lower is better; accent/proper-noun/ASR effects apply.",
-            "hnr_mean_db": "Praat cross-correlation harmonics-to-noise ratio; periodicity descriptor, not aesthetic quality.",
+            "asr_wer": "Word error rate against fixture text after normalizing only expected British spellings recognized->recognised and realized->realised; no other words are altered.",
+            "hnr_mean_db": "Praat cross-correlation HNR; -200 dB unvoiced/undefined frames excluded; periodicity descriptor, not aesthetic quality.",
             "cpps_mean_db": "Praat CPPS with fixed settings; cepstral prominence descriptor, not aesthetic quality.",
             "spectral_tilt_db_per_octave": "Linear slope of long-term Welch PSD in dB/octave, 100-5000 Hz; exploratory timbre descriptor, not AVQI.",
             "f0_median_hz": "Median voiced-frame F0 with fixed 50-600 Hz pitch bounds; report F0 range separately from quality.",
