@@ -1,8 +1,20 @@
 import unittest
-from experiments.compare_modernbooknlp_runs import cluster_metrics, scores
+from experiments.compare_modernbooknlp_runs import cluster_metrics, majority_alignment, scores
 
 
 class ModernBookNLPComparisonTests(unittest.TestCase):
+
+    def test_majority_alignment_is_optimistic_and_counts_abstentions(self):
+        result = majority_alignment([
+            ("a", "Alice"), ("a", "Alice"), ("a", "Bob"),
+            ("b", "Bob"), ("0", "Alice")
+        ])
+        self.assertEqual(result["correct_after_same_sample_majority_mapping"], 3)
+        self.assertEqual(result["matched_quotes"], 5)
+        self.assertEqual(result["assigned_quotes"], 4)
+        self.assertAlmostEqual(result["accuracy_including_abstentions"], 0.6)
+        self.assertAlmostEqual(result["accuracy_on_assigned_quotes"], 0.75)
+
     def test_detection_metrics(self):
         result = scores(8, 10, 12)
         self.assertAlmostEqual(result["precision"], 0.8)
