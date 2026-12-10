@@ -117,7 +117,7 @@ def main() -> int:
             "outputs": outputs,
             "settings_warning": "The manifest records the effective constructor parameters and environment. It does not independently attest that every downloaded model/checkpoint file matches the named upstream revision.",
         }
-        manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\\n", encoding="utf-8")
+        manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         print(f"Run provenance manifest: {manifest_path}", flush=True)
     finally:
         temp_input.unlink(missing_ok=True)
