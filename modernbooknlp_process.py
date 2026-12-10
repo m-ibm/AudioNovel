@@ -43,6 +43,16 @@ def main() -> int:
     if not isinstance(params, dict): raise ValueError("--model-params-json must encode an object")
     params.update({"pipeline": a.pipeline, "model": a.model, "model_path": str(a.model_path), "modern_qa": True, "direct_qa": False})
     # Do not ask ModernBookNLP to run its older direct quotation attribution.
+    # Upstream graph attribution enters CUDA autocast even on CPU-only hosts.
+    # Guard that CUDA-only context locally; do not patch installed vendor files.
+    import contextlib
+    import torch
+    _original_autocast = torch.autocast
+    def _cpu_safe_autocast(device_type, *args, **kwargs):
+        if device_type == "cuda" and not torch.cuda.is_available():
+            return contextlib.nullcontext()
+        return _original_autocast(device_type, *args, **kwargs)
+    torch.autocast = _cpu_safe_autocast
     from booknlp.english.english_booknlp import EnglishBookNLP
     with tempfile.NamedTemporaryFile("wb", suffix=".txt", prefix="modernbooknlp_", delete=False) as f:
         temp_input = Path(f.name)
