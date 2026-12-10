@@ -1,0 +1,26 @@
+{
+  "mode": "audit",
+  "reference": "/Users/marcel/VoxNovel/Working_files/Book/book.csv",
+  "reference_sha256": "70ec966fb7929658911e2b927e7274256e24fbd327b45fd28824e2f4ad7fc5a6",
+  "source": null,
+  "source_sha256": null,
+  "rows": 5561,
+  "dialogue_rows": 3151,
+  "required_columns_missing": [],
+  "blank_text_rows": 0,
+  "blank_speaker_rows": 0,
+  "duplicate_ids": 0,
+  "blank_ids": 0,
+  "chapter_distribution": {
+    "": 5561
+  },
+  "offsets_available": true,
+  "identity_mentions": "not evaluated: book.csv speaker labels do not annotate every narrative character mention",
+  "reference_status": "pseudo-gold: measures agreement with the supplied CSV, not independently verified factual correctness",
+  "inputs": {
+    "reference": "/Users/marcel/VoxNovel/Working_files/Book/book.csv",
+    "reference_sha256": "70ec966fb7929658911e2b927e7274256e24fbd327b45fd28824e2f4ad7fc5a6",
+    "predictions": null,
+    "predictions_sha256": null
+  }
+}
