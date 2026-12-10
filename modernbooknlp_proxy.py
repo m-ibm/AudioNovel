@@ -18,11 +18,11 @@ class BookNLP:
     def process(self, filename, outFolder, idd):
         project_root = Path.cwd().resolve()
         script = Path(__file__).with_name("modernbooknlp_process.py").resolve()
-        python = os.environ.get("VOXNOVEL_MODERNBOOKNLP_PYTHON", "/opt/modernbooknlp-env/bin/python")
+        python = os.environ.get("VOXNOVEL_MODERNBOOKNLP_PYTHON", sys.executable)
         if not Path(python).is_file():
             raise FileNotFoundError(
                 f"ModernBookNLP Python environment not found: {python}. "
-                "Run install_modernbooknlp_in_container.sh first."
+                "Install ModernBookNLP into this interpreter or set VOXNOVEL_MODERNBOOKNLP_PYTHON to an interpreter where it is installed."
             )
         cmd = [
             python, str(script), "--input", str(Path(filename).resolve()),
