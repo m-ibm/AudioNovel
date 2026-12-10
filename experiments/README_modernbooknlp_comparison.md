@@ -18,7 +18,9 @@ Outputs:
 - `quote_details_v2.csv` / `quote_details_v3.csv`: predicted quotations matched by exact source offsets where possible.
 - `coref_clusters_v2.csv` / `coref_clusters_v3.csv`: ModernBookNLP character records, aliases, entity counts and quotation assignment counts.
 
-B-cubed metrics compare predicted `char_id` clusters with reference `identity_key` using exact-span-matched quotes. They penalize both merging different speakers and splitting one speaker across multiple IDs. `char_id=0` is treated as an abstention, with a singleton per row in the primary metric; assigned-only results are also supplied. These are clustering metrics, not ordinary per-quote accuracy.
+B-cubed metrics compare predicted `char_id` clusters with reference `identity_key` using exact-span-matched quotes. They penalize both merging different speakers and splitting one speaker across multiple IDs. `char_id=0` is treated as an abstention, with a singleton per row in the primary metric; assigned-only results are also supplied. The report also includes an explicitly optimistic majority-map diagnostic: each predicted `char_id` is mapped to its most frequent reference identity using the same evaluation sample. This is useful for estimating cluster purity, but it is not deployable and not independent test accuracy.
+
+These are clustering metrics, not ordinary per-quote accuracy.
 
 Chapter-level B-cubed uses the model's original IDs; there is no remapping of IDs separately for each chapter.
 
