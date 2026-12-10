@@ -57,7 +57,13 @@ However, IDs must be judged against the canonical `identity_key` labels, not mer
 
 V3 is more willing to assign IDs, but its assignments form less coherent speaker clusters. The small overall F1 difference should not obscure the considerable precision loss. The first chapter alone has similar B-cubed results (V2 54.48%, V3 55.29%); this is not evidence that the full-novel identity clustering improved.
 
-These B-cubed values are **not ordinary per-quote classification accuracy**, and they are not directly comparable to the user's earlier approximately 80% figure unless that figure's unit, matching policy and denominator are reconstructed.
+A second, deliberately optimistic diagnostic maps each predicted `char_id` to its most frequent reference identity **using the same evaluation sample**. It achieves:
+- Whole novel: V2 61.42% of all exact-span matches (70.22% of assigned rows); V3 55.07% (55.39% of assigned rows).
+- Chapter One: V2 78.81%; V3 71.19%.
+
+The Chapter One V2 result is close to the user's earlier approximately 80% figure. It may help explain that result if the original calculation used a per-cluster majority mapping, but the original metric is not documented, so this is not a confirmed match. This diagnostic is an optimistic upper bound, not a deployable prediction: it learns the mapping from the same reference answers being evaluated.
+
+These B-cubed values are **not ordinary per-quote classification accuracy**, and the majority-mapping values are not independent test accuracy. They should not be conflated.
 
 ## 3. Concrete evidence of over-merging in V3
 
