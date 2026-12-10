@@ -41,9 +41,9 @@ Notes:
   * HNR, CPPS, spectral tilt and F0 are acoustic descriptors, not direct measures
     of listener preference. They are exported individually; no arbitrary
     composite of these acoustic metrics is imposed.
-  * The provisional naturalness score is the mean percentile rank of UTMOSv2 and
-    NISQA-TTS when both exist (or the one available predictor otherwise). The
-    raw predictor scores are always retained so this formula can be changed.
+  * Naturalness averages the complete UTMOSv2 and NISQA-TTS percentile ranks;
+    NISQA is excluded until its scores cover the full voice cohort. Raw predictor
+    scores are always retained so the ranking remains auditable.
 """
 from __future__ import annotations
 
@@ -612,7 +612,45 @@ def word_tokens(text: str) -> list[str]:
     return re.findall(r"[a-z0-9]+(?:['’][a-z0-9]+)*", text.lower().replace("’", "'"))
 
 
+# Only these explicit British/American variants are normalized, and only when
+# the expected fixture uses the British spelling. All other recognized words
+# remain untouched.
+EXPECTED_SPELLING_VARIANTS = {
+    "recognised": ("recognized",),
+    "realised": ("realized",),
+}
+
+
+def normalize_asr_hypothesis(reference: str, hypothesis: str) -> str:
+    """Correct only known spelling variants to the spelling used by the fixture."""
+    expected = set(word_tokens(reference))
+    replacements = {
+        variant: expected_spelling
+        for expected_spelling, variants in EXPECTED_SPELLING_VARIANTS.items()
+        if expected_spelling in expected
+        for variant in variants
+    }
+    if not replacements:
+        return hypothesis
+    pattern = re.compile(
+        r"(?<![a-z0-9])(" + "|".join(re.escape(word) for word in replacements) + r")(?![a-z0-9])",
+        re.IGNORECASE,
+    )
+
+    def replace_word(match: re.Match[str]) -> str:
+        recognized = match.group(0)
+        expected_spelling = replacements[recognized.casefold()]
+        if recognized.isupper():
+            return expected_spelling.upper()
+        if recognized[:1].isupper():
+            return expected_spelling.capitalize()
+        return expected_spelling
+
+    return pattern.sub(replace_word, hypothesis)
+
+
 def word_error_rate(reference: str, hypothesis: str) -> float:
+    hypothesis = normalize_asr_hypothesis(reference, hypothesis)
     ref = word_tokens(reference)
     hyp = word_tokens(hypothesis)
     if not ref:
@@ -641,7 +679,7 @@ def load_asr(model_name: str, device: str, compute_type: str, cpu_threads: int) 
     )
 
 
-def score_asr(model: Any, wav_path: Path, reference_text: str) -> tuple[float, str]:
+def score_asr(model: Any, wav_path: Path, reference_text: str) -> tuple[float, str, str]:
     import numpy as np
 
     audio, sample_rate = load_audio(wav_path)
@@ -653,8 +691,9 @@ def score_asr(model: Any, wav_path: Path, reference_text: str) -> tuple[float, s
         condition_on_previous_text=False,
         vad_filter=False,
     )
-    hypothesis = " ".join(segment.text.strip() for segment in segments).strip()
-    return word_error_rate(reference_text, hypothesis), hypothesis
+    raw_hypothesis = " ".join(segment.text.strip() for segment in segments).strip()
+    hypothesis = normalize_asr_hypothesis(reference_text, raw_hypothesis)
+    return word_error_rate(reference_text, hypothesis), hypothesis, raw_hypothesis
 
 
 def aggregate_quality(rows: list[dict[str, Any]], voice_metadata: dict[str, dict[str, Any]], book_voice_ids: set[str]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
@@ -926,9 +965,10 @@ def augment_existing_analysis(
                 for i, item in enumerate(asr_pending, start=1):
                     row = by_key[item["row_key"]]
                     try:
-                        wer, hypothesis = score_asr(model, item["wav_path"], item["expected_text"])
+                        wer, hypothesis, raw_hypothesis = score_asr(model, item["wav_path"], item["expected_text"])
                         row["asr_wer"] = wer
                         row["asr_hypothesis"] = hypothesis
+                        row["asr_hypothesis_raw"] = raw_hypothesis
                         row.pop("asr_error", None)
                         scored += 1
                     except Exception as exc:
@@ -977,7 +1017,7 @@ def augment_existing_analysis(
     total_asr_seconds = float(run_metadata.get("asr_inference_seconds") or 0.0) + asr_seconds
     total_augmentation_seconds = float(run_metadata.get("augmentation_seconds_total") or 0.0) + augmentation_seconds
     run_metadata.update({
-        "script_version": 2,
+        "script_version": 3,
         "speed_formula": "eight-text mean percentile, then ranked across voices into cohort quintiles",
         "naturalness_formula": "complete UTMOSv2/NISQA-TTS percentile components averaged, then ranked across voices; incomplete NISQA excluded",
         "nisqa_tts": nisqa_info,
@@ -1231,6 +1271,7 @@ def main() -> int:
             "nisqa_tts_naturalness": "",
             "asr_wer": "",
             "asr_hypothesis": "",
+            "asr_hypothesis_raw": "",
             "hnr_mean_db": "",
             "cpps_mean_db": "",
             "spectral_tilt_db_per_octave": "",
@@ -1249,7 +1290,9 @@ def main() -> int:
         if asr_model is not None:
             try:
                 start = time.perf_counter()
-                row["asr_wer"], row["asr_hypothesis"] = score_asr(asr_model, item["wav_path"], item["expected_text"])
+                row["asr_wer"], row["asr_hypothesis"], row["asr_hypothesis_raw"] = score_asr(
+                    asr_model, item["wav_path"], item["expected_text"]
+                )
                 asr_seconds += time.perf_counter() - start
             except Exception as exc:
                 row["asr_error"] = f"{type(exc).__name__}: {exc}"
@@ -1309,7 +1352,7 @@ def main() -> int:
     utmos_scored = sum(1 for row in quality_rows if _is_finite(row.get("utmosv2_mos")))
     asr_scored = sum(1 for row in quality_rows if _is_finite(row.get("asr_wer")))
     run_metadata = {
-        "script_version": 1,
+        "script_version": 3,
         "benchmark_dir": str(benchmark_dir),
         "rows_csv": str(rows_csv),
         "manifest": str(manifest_path),
@@ -1350,7 +1393,7 @@ def main() -> int:
         "metric_notes": {
             "utmosv2_mos": f"Predicted synthetic-speech naturalness/MOS under UTMOSv2 domain {args.utmos_domain}; higher is better; not human MOS.",
             "nisqa_tts_naturalness": "NISQA-TTS predicted naturalness for synthetic speech; higher is better.",
-            "asr_wer": "Word error rate against fixture text; lower is better; accent/proper-noun/ASR effects apply.",
+            "asr_wer": "Word error rate against fixture text after normalizing only expected British spellings recognized->recognised and realized->realised; no other words are altered.",
             "hnr_mean_db": "Praat cross-correlation HNR; -200 dB unvoiced/undefined frames excluded; periodicity descriptor, not aesthetic quality.",
             "cpps_mean_db": "Praat CPPS with fixed settings; cepstral prominence descriptor, not aesthetic quality.",
             "spectral_tilt_db_per_octave": "Linear slope of long-term Welch PSD in dB/octave, 100-5000 Hz; exploratory timbre descriptor, not AVQI.",

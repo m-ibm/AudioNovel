@@ -91,8 +91,53 @@ Inspect the console and `analysis_run.json`. If both model integrations work, re
 
 If one model fails to load, it is recorded as failed (not partial), and the other metric is still attempted. Fix the dependency/model issue and rerun with `--skip-hnr`; already completed metric values are retained.
 
+## ASR spelling normalization
+
+WER normalizes only the following recognized-text spelling variants, and only
+when the expected fixture uses the listed British spelling:
+
+| Recognizer output | Expected fixture spelling |
+|---|---|
+| recognized | recognised |
+| realized | realised |
+
+No other words, insertions, omissions, punctuation, or wording are changed.
+The CSV retains the raw recognizer output in `asr_hypothesis_raw` and stores the
+spelling-normalized transcript in `asr_hypothesis`. WER is recalculated from
+the normalized transcript. Add a new spelling variant only when the expected
+fixture establishes that spelling.
+
+## Pocket machine-quality ranking
+
+Generate or refresh the cumulative ranking CSV after each analysis:
+
+```bash
+"$METRICS_PY" experiments/rank_pocket_voice_quality.py \
+  --summary-csv Working_files/pocket_cadence_analysis/voice_quality_summary.csv
+```
+
+The script upserts observations but never removes voice IDs from
+`voice_library/pocket_machine_quality.csv`. It recalculates percentiles from
+the stored raw UTMOSv2 and NISQA-TTS medians, averages those two percentile
+ranks with equal weight, then ranks the composite. Rank 1 is best. Voices
+without both measures remain in the CSV but are not ranked until both are
+available. WER and speed remain diagnostics and are not hidden weights in this
+naturalness score.
+
+Use the machine ranking instead of the default Pocket user-rating tiers:
+
+```bash
+python assign_voices.py --tts-engine pocket --pocket-priority machine_quality --dry-run
+```
+
+Omit `--dry-run` to write assignments. Use `--force` when deliberately
+replacing existing assignments. The existing `user_rating` ordering remains
+the default and is unchanged.
+
 ## Validate the pure calculation logic
 
 ```bash
 "$METRICS_PY" experiments/test_pocket_voice_metrics.py
+python -m unittest tests.test_voice_assignment
+python -m unittest experiments.test_pocket_voice_quality_ranking
 ```

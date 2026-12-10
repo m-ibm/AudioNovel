@@ -78,6 +78,58 @@ class VoiceAssignmentTests(unittest.TestCase):
         self.assertEqual(tiers["vctk_rating_7"], ["vctk-p232"])
         self.assertEqual(tiers["other_approved"], ["unmute-29da"])
 
+    def test_machine_quality_priority_replaces_user_rating_tiers(self):
+        profiles = {
+            "vctk-p225": self.add_external(external_profile("vctk-p225", "vctk", 9, "male")),
+            "train_mouse.M": self.add_legacy(legacy_profile("train_mouse.M")),
+            "vctk-p229": self.add_external(external_profile("vctk-p229", "vctk", 8, "male")),
+            "vctk-p232": self.add_external(external_profile("vctk-p232", "vctk", 7, "male")),
+            "unmute-29da": self.add_external(external_profile("unmute-29da", "unmute", 9, "male")),
+        }
+        ranks = {
+            "train_mouse.M": 1,
+            "vctk-p229": 2,
+            "vctk-p225": 3,
+            "vctk-p232": 4,
+            "unmute-29da": 5,
+        }
+        tiers = build_candidate_tiers(
+            profiles, "pocket", self.root,
+            pocket_priority="machine_quality", machine_quality_ranks=ranks,
+        )
+        self.assertEqual(
+            tiers["pocket_machine_quality"],
+            ["train_mouse.M", "vctk-p229", "vctk-p225", "vctk-p232", "unmute-29da"],
+        )
+        rows = [
+            {"Speaker": f"Character {index}.M", "voice_actor": ""}
+            for index in range(1, 6)
+        ]
+        assignments, warnings = plan_assignments(
+            rows, profiles, "pocket", self.root, force=True,
+            pocket_priority="machine_quality", machine_quality_ranks=ranks,
+        )
+        self.assertEqual(
+            [assignments[f"Character {index}.M"][0] for index in range(1, 6)],
+            ["train_mouse.M", "vctk-p229", "vctk-p225", "vctk-p232", "unmute-29da"],
+        )
+        self.assertEqual(warnings, [])
+        self.assertTrue(all(tier == "pocket_machine_quality" for _, tier in assignments.values()))
+
+    def test_machine_quality_priority_requires_rank_data_and_only_supports_pocket(self):
+        profiles = {
+            "vctk-p225": self.add_external(external_profile("vctk-p225", "vctk", 9, "male")),
+        }
+        with self.assertRaisesRegex(AssignmentError, "requires a non-empty"):
+            build_candidate_tiers(
+                profiles, "pocket", self.root, pocket_priority="machine_quality"
+            )
+        with self.assertRaisesRegex(AssignmentError, "only valid for Pocket"):
+            build_candidate_tiers(
+                profiles, "xtts", self.root, pocket_priority="machine_quality",
+                machine_quality_ranks={"vctk-p225": 1},
+            )
+
     def test_assigns_in_priority_order_and_uses_other_voices_only_after_vctk_7(self):
         profiles = {
             "vctk-p225": self.add_external(external_profile("vctk-p225", "vctk", 9, "male")),

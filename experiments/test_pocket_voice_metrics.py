@@ -30,6 +30,33 @@ class HnrTests(unittest.TestCase):
         self.assertEqual(result["hnr_unvoiced_frames"], 2)
 
 
+class AsrSpellingNormalizationTests(unittest.TestCase):
+    def test_only_fixture_spelling_variants_are_changed(self) -> None:
+        reference = (
+            "I thought I recognised the voice—well, almost recognised it. "
+            "Then the line went quiet, and I realised I had been listening "
+            "to the wrong call."
+        )
+        raw = (
+            "I thought I recognized the voice—well, almost recognized it. "
+            "Then the line went quiet, and I realized I had been listening "
+            "to the wrong call."
+        )
+        expected = raw.replace("recognized", "recognised").replace("realized", "realised")
+        normalized = metrics.normalize_asr_hypothesis(reference, raw)
+        self.assertEqual(normalized, expected)
+        self.assertEqual(metrics.word_error_rate(reference, raw), 0.0)
+
+    def test_unrelated_words_and_non_matching_reference_spellings_are_untouched(self) -> None:
+        reference = "The color of the center was unusual."
+        hypothesis = "The colour of the centre was unusual."
+        self.assertEqual(metrics.normalize_asr_hypothesis(reference, hypothesis), hypothesis)
+        self.assertEqual(
+            metrics.normalize_asr_hypothesis("A recognised voice.", "A familiar voice."),
+            "A familiar voice.",
+        )
+
+
 class PercentileGradeTests(unittest.TestCase):
     def test_speed_grades_are_final_cohort_quintiles(self) -> None:
         source_rows = []

@@ -15,6 +15,7 @@ from scripts.voice_library.assignment import (
     TIER_LABELS,
     canonicalize_speaker_rows,
     plan_assignments,
+    load_machine_quality_ranks,
     resolve_speaker_aliases,
     speaker_genders,
     speaker_importance,
@@ -116,6 +117,18 @@ def main(argv: list[str] | None = None) -> int:
                         help="Engine whose per-profile approval state must be respected")
     parser.add_argument("--book-csv", type=Path, default=Path("Working_files/Book/book.csv"))
     parser.add_argument("--registry", type=Path, default=Path("voice_library/voice_registry.json"))
+    parser.add_argument(
+        "--pocket-priority",
+        choices=("user_rating", "machine_quality"),
+        default="user_rating",
+        help="Pocket candidate ordering: the existing user-rating tiers or the cumulative machine-quality rank.",
+    )
+    parser.add_argument(
+        "--pocket-machine-quality-csv",
+        type=Path,
+        default=Path("voice_library/pocket_machine_quality.csv"),
+        help="Cumulative ranking CSV used with --pocket-priority machine_quality.",
+    )
     parser.add_argument("--force", action="store_true",
                         help="Reassign every speaker, ignoring existing voice_actor values")
     parser.add_argument("--override", action="append", default=[], metavar="SPEAKER=PROFILE_ID",
@@ -138,9 +151,21 @@ def main(argv: list[str] | None = None) -> int:
         ranked_speakers, importance_ranks, word_counts = speaker_importance(
             canonical_rows, genders
         )
+        machine_quality_ranks = None
+        if args.pocket_priority == "machine_quality":
+            if args.tts_engine != "pocket":
+                raise AssignmentError("--pocket-priority machine_quality requires --tts-engine pocket")
+            quality_path = (
+                args.pocket_machine_quality_csv
+                if args.pocket_machine_quality_csv.is_absolute()
+                else project_root / args.pocket_machine_quality_csv
+            )
+            machine_quality_ranks = load_machine_quality_ranks(quality_path)
         assignments, warnings = plan_assignments(
             rows, registry["profiles"], args.tts_engine, project_root,
             force=args.force, overrides=args.override, aliases=args.alias,
+            pocket_priority=args.pocket_priority,
+            machine_quality_ranks=machine_quality_ranks,
         )
         members_by_canonical: dict[str, list[str]] = {
             speaker: [] for speaker in ranked_speakers
@@ -169,6 +194,8 @@ def main(argv: list[str] | None = None) -> int:
             row["voice_assignment_word_count"] = word_counts.get(canonical, 0)
 
         print(f"Voice assignment plan for {book_path} ({args.tts_engine}):")
+        if args.tts_engine == "pocket":
+            print(f"Pocket candidate priority: {args.pocket_priority}.")
         print("Characters are ranked by combined full-book spoken-word totals; gender rank is within each gender pool.")
         print(format_cast_table(
             ranked_speakers, members_by_canonical, word_counts, genders, assignments
