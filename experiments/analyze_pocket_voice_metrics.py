@@ -993,6 +993,35 @@ def augment_existing_analysis(
         else:
             asr_info = {"status": "complete", "scores": len(work), "scores_this_run": 0, "reused": True}
 
+    # Recalculate every stored WER from the saved raw recognizer transcript.
+    # This is cheap and makes spelling-policy changes resumable without rerunning ASR.
+    wer_rows_recalculated = 0
+    wer_hypotheses_changed = 0
+    recognized_tokens_normalized = 0
+    realized_tokens_normalized = 0
+    for item in work:
+        row = by_key[item["row_key"]]
+        raw_hypothesis = str(
+            row.get("asr_hypothesis_raw") or row.get("asr_hypothesis") or ""
+        )
+        if not raw_hypothesis:
+            continue
+        normalized_hypothesis = normalize_asr_hypothesis(
+            item["expected_text"], raw_hypothesis
+        )
+        if normalized_hypothesis != raw_hypothesis:
+            wer_hypotheses_changed += 1
+        recognized_tokens_normalized += len(re.findall(
+            r"(?<![a-z0-9])recognized(?![a-z0-9])", raw_hypothesis, flags=re.IGNORECASE
+        )) if "recognised" in word_tokens(item["expected_text"]) else 0
+        realized_tokens_normalized += len(re.findall(
+            r"(?<![a-z0-9])realized(?![a-z0-9])", raw_hypothesis, flags=re.IGNORECASE
+        )) if "realised" in word_tokens(item["expected_text"]) else 0
+        row["asr_hypothesis_raw"] = raw_hypothesis
+        row["asr_hypothesis"] = normalized_hypothesis
+        row["asr_wer"] = word_error_rate(item["expected_text"], normalized_hypothesis)
+        wer_rows_recalculated += 1
+
     write_analysis_outputs(output_dir, quality_rows, speed_rows, voice_metadata, book_voice_ids)
 
     run_metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
@@ -1027,6 +1056,15 @@ def augment_existing_analysis(
         "asr_load_seconds": round(total_asr_load_seconds, 3),
         "asr_inference_seconds": round(total_asr_seconds, 3),
         "asr_scored_clips": asr_scored,
+        "asr_wer_spelling_normalization": {
+            "status": "complete" if wer_rows_recalculated == asr_scored else "partial",
+            "rows_recalculated": wer_rows_recalculated,
+            "rows_with_changed_hypothesis": wer_hypotheses_changed,
+            "recognized_to_recognised_token_count": recognized_tokens_normalized,
+            "realized_to_realised_token_count": realized_tokens_normalized,
+            "mappings": {"recognized": "recognised", "realized": "realised"},
+            "policy": "Only these explicit spelling variants are corrected when the expected fixture uses the corresponding British spelling. All other recognized words remain unchanged.",
+        },
         "asr_clips_per_minute": round(asr_scored / total_asr_seconds * 60, 2) if total_asr_seconds else None,
         "asr_real_time_factor": round(audio_seconds / total_asr_seconds, 3) if total_asr_seconds else None,
         "total_analysis_seconds_legacy_reported": round(

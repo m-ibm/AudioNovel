@@ -127,7 +127,7 @@ naturalness score.
 Use the machine ranking instead of the default Pocket user-rating tiers:
 
 ```bash
-python assign_voices.py --tts-engine pocket --pocket-priority machine_quality --dry-run
+python assign_voices.py --tts-engine pocket --pocket-priority machine_quality --force --dry-run
 ```
 
 Omit `--dry-run` to write assignments. Use `--force` when deliberately
