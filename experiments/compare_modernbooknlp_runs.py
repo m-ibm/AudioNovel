@@ -41,6 +41,26 @@ def scores(tp: int, predicted: int, reference_count: int) -> dict[str, Any]:
     return {"intersection": tp, "predicted_total": predicted, "reference_total": reference_count,
             "precision": p, "recall": r, "f1": 2*p*r/(p+r) if p+r else 0.0}
 
+def majority_alignment(pairs: list[tuple[str, str]]) -> dict[str, Any]:
+    """Optimistic same-sample mapping of each predicted cluster to its majority reference identity."""
+    groups = defaultdict(Counter)
+    for pred_id, reference_id in pairs:
+        if pred_id != "0":
+            groups[pred_id][reference_id] += 1
+    assigned = sum(sum(counts.values()) for counts in groups.values())
+    correct = sum(max(counts.values()) for counts in groups.values())
+    total = len(pairs)
+    return {
+        "correct_after_same_sample_majority_mapping": correct,
+        "matched_quotes": total,
+        "assigned_quotes": assigned,
+        "coverage": assigned / total if total else 0.0,
+        "accuracy_including_abstentions": correct / total if total else 0.0,
+        "accuracy_on_assigned_quotes": correct / assigned if assigned else 0.0,
+        "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy.",
+    }
+
+
 def cluster_metrics(pairs: list[tuple[str, str]]) -> dict[str, Any]:
     """B-cubed; char_id=0 is an abstention, not a single shared speaker."""
     def calc(items):
@@ -144,7 +164,8 @@ def analyze(run, dialogue):
             "reference_dialogue_rows": len(refs), "predicted_quotes_starting_in_chapter": len(cp),
             "exact_span_matches": len(exact), "exact_span_precision": pr, "exact_span_recall": re,
             "exact_span_f1": 2*pr*re/(pr+re) if pr+re else 0.0,
-            "speaker_cluster_quality": cluster_metrics([(p["char_id"], r["_identity"]) for p, r in exact])}
+            "speaker_cluster_quality": cluster_metrics([(p["char_id"], r["_identity"]) for p, r in exact]),
+            "oracle_majority_alignment": majority_alignment([(p["char_id"], r["_identity"]) for p, r in exact])}
     return {"path": run["path"], "hashes": run["hashes"], "token_count": len(run["tokens"]),
         "quote_count": len(run["quotes"]), "entity_mention_count": len(run["entities"]),
         "book_character_count": len(run["book"].get("characters", [])),
@@ -158,6 +179,7 @@ def analyze(run, dialogue):
         "unmatched_reference_dialogue_rows": len(dialogue)-len(seen),
         "unmatched_prediction_quotes": len(run["preds"])-exact_tp,
         "exact_span_speaker_cluster_quality": cluster_metrics(pairs),
+        "oracle_majority_alignment": majority_alignment(pairs),
         "chapters": chapters, "details": details, "clusters": clusters,
         "_quote_structure": [(q.get("quote_start"), q.get("quote_end"), q.get("mention_start"),
             q.get("mention_end"), q.get("mention_phrase"), q.get("quote")) for q in run["quotes"]],
