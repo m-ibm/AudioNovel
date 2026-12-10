@@ -217,7 +217,7 @@ def main() -> int:
     p.add_argument("--speaker-col", default="Speaker")
     p.add_argument("--quote-col", default="Is Quote")
     p.add_argument("--id-col", default="audio_id")
-    p.add_argument("--chapter-col", default="Chapter")
+    p.add_argument("--chapter-col", default="chapter")
     p.add_argument("--start-col", default="Start Location")
     p.add_argument("--end-col", default="End Location")
     p.add_argument("--pred-id-col", default="audio_id")
