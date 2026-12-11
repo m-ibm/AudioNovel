@@ -110,3 +110,39 @@ Write a run manifest beside each output containing:
 Then compare both runs with the same evaluator in this directory. If the result reproduces V2/V3, we have identified the setting difference. If not, investigate checkpoint/code version changes next.
 
 The B-cubed result strongly argues against accepting V3 as an improvement merely because it assigns a speaker ID to almost every quotation. Neither run is close to the automatic high-90s target.
+
+## 6. Follow-up measurement: overlap-aware evaluation
+
+Strict exact-boundary F1 remains 81.42% for both runs, but it is not a sufficient measure of dialogue coverage when reference annotations and model output split spans differently. A second calculation was performed on the same ZIPs using unions of UTF-8 source-byte intervals, so duplicate or overlapping spans cannot inflate coverage.
+
+| Segmentation-insensitive dialogue measure | V2 | V3 |
+|---|---:|---:|
+| Unique predicted quote bytes | 254,806 | 254,806 |
+| Unique reference dialogue bytes | 235,273 | 235,273 |
+| Bytes in the intersection | 192,828 | 192,828 |
+| Byte precision | 75.68% | 75.68% |
+| Byte recall | 81.96% | 81.96% |
+| **Byte F1** | **78.69%** | **78.69%** |
+| Predictions touching any reference dialogue | 3,179 / 3,196 | 3,179 / 3,196 |
+| Reference dialogue rows touched by at least one prediction | 3,151 / 3,151 | 3,151 / 3,151 |
+
+The 99.47% prediction touch-rate and 100% reference-row touch-rate are deliberately permissive: even a small overlap counts as a touch. The byte recall of 81.96% is the more informative measure of how much reference dialogue text was actually covered. The byte precision also reflects predicted spans that extend outside reference dialogue.
+
+### Overlap-aligned speaker clustering
+
+For a speaker-cluster cross-check, each prediction was aligned to the reference identity covering the largest number of bytes. A prediction was retained only if that identity covered at least 80% of the *entire predicted span*. Ties, predictions below that threshold, and predictions with no dialogue overlap were not scored.
+
+Of 3,196 predicted spans, 2,642 passed the threshold; 327 were ambiguous ties, 210 were below threshold, and 17 had no dialogue overlap.
+
+| Speaker clustering on 2,642 overlap-aligned predictions | V2 | V3 |
+|---|---:|---:|
+| Unweighted B-cubed precision | 62.68% | 40.93% |
+| Unweighted B-cubed recall | 33.50% | 41.56% |
+| **Unweighted B-cubed F1** | **43.66%** | **41.24%** |
+| Byte-weighted B-cubed precision | 65.17% | 41.46% |
+| Byte-weighted B-cubed recall | 37.69% | 44.04% |
+| **Byte-weighted B-cubed F1** | **47.76%** | **42.71%** |
+
+The byte-weighted score gives each retained prediction influence proportional to the bytes assigned to its dominant reference identity, reducing the effect of very short fragments. Unknown `char_id=0` values remain singleton abstentions. The ranking remains V2 over V3 under both overlap-aligned measures.
+
+These overlap-aligned speaker results are **reference-assisted diagnostics**, not deployable prediction accuracy: the reference spans and identities are used to select and label the observations being scored. They exclude 554 predictions and should be interpreted alongside, not instead of, the exact-span speaker metrics. The frozen reference remains pseudo-gold rather than independently verified truth.
