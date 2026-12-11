@@ -1,0 +1,2420 @@
+{
+  "reference": {
+    "sha256": "70ec966fb7929658911e2b927e7274256e24fbd327b45fd28824e2f4ad7fc5a6",
+    "rows": 5561,
+    "dialogue_rows": 3151,
+    "identity_count": 113,
+    "chapter_column": "chapter",
+    "status": "pseudo-gold; agreement target, not independently verified truth"
+  },
+  "run_comparison": {
+    "token_outputs_identical": true,
+    "quote_structure_identical_excluding_char_id": true,
+    "quote_char_id_changed_rows": 2799,
+    "quote_char_id_total": 3196,
+    "entity_mention_sequence_identical_excluding_coref_id": true,
+    "entity_coref_id_changed_rows": 17880,
+    "entity_coref_id_total": 21321
+  },
+  "runs": {
+    "v2": {
+      "path": "/Users/marcel/VoxNovel/Working_files/Book.v2.zip",
+      "hashes": {
+        "Book.tokens": "ceb73cb4921d7f445d5c2e2e4499585b199a77725f99e03d56c45d9b5144cd84",
+        "Book.quotes": "fe16baa678c0191e5a8a3e40bce39edd868254cadb726dd4c95705720da048d8",
+        "Book.entities": "d4a5d36a26c519f4d78868ceeb11695da12a770b4d6e256fbd4d9d3ab0c225bf",
+        "Book.book": "4399611bea3f32b2cdf8fb85ebcc61dff465f40dcfa99f6640e0b24c4fda0f62"
+      },
+      "token_count": 128782,
+      "quote_count": 3196,
+      "entity_mention_count": 21321,
+      "book_character_count": 1176,
+      "entity_coref_ids_excluding_zero": 4413,
+      "entities_with_coref_zero": 3445,
+      "quote_char_id_zero": 440,
+      "quote_distinct_char_ids_including_zero": 138,
+      "exact_quote_span_detection": {
+        "intersection": 2584,
+        "predicted_total": 3196,
+        "reference_total": 3151,
+        "precision": 0.8085106382978723,
+        "recall": 0.8200571247223104,
+        "f1": 0.8142429494249251
+      },
+      "token_level_detection": {
+        "intersection": 51478,
+        "predicted_total": 64456,
+        "reference_total": 61877,
+        "precision": 0.7986533449174631,
+        "recall": 0.8319407857523797,
+        "f1": 0.8149572954018349
+      },
+      "exact_span_matched_reference_rows": 2584,
+      "unmatched_reference_dialogue_rows": 567,
+      "unmatched_prediction_quotes": 612,
+      "exact_span_speaker_cluster_quality": {
+        "coverage": 0.8746130030959752,
+        "unknown_abstentions": 324,
+        "including_unknown_as_singleton": {
+          "items": 2584,
+          "precision": 0.6252362431858866,
+          "recall": 0.3359034254707939,
+          "f1": 0.43702076329480577,
+          "predicted_clusters": 449,
+          "reference_clusters": 102
+        },
+        "assigned_only": {
+          "items": 2260,
+          "precision": 0.5715090497311223,
+          "recall": 0.4034733746778762,
+          "f1": 0.4730109572872294,
+          "predicted_clusters": 125,
+          "reference_clusters": 97
+        },
+        "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+      },
+      "oracle_majority_alignment": {
+        "correct_after_same_sample_majority_mapping": 1587,
+        "matched_quotes": 2584,
+        "assigned_quotes": 2260,
+        "coverage": 0.8746130030959752,
+        "accuracy_including_abstentions": 0.6141640866873065,
+        "accuracy_on_assigned_quotes": 0.702212389380531,
+        "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+      },
+      "chapters": {
+        "1": {
+          "chapter_title": "Chapter One",
+          "reference_dialogue_rows": 124,
+          "predicted_quotes_starting_in_chapter": 128,
+          "exact_span_matches": 118,
+          "exact_span_precision": 0.921875,
+          "exact_span_recall": 0.9516129032258065,
+          "exact_span_f1": 0.9365079365079365,
+          "speaker_cluster_quality": {
+            "coverage": 1.0,
+            "unknown_abstentions": 0,
+            "including_unknown_as_singleton": {
+              "items": 118,
+              "precision": 0.7079328392887708,
+              "recall": 0.44283070329242175,
+              "f1": 0.544845896669391,
+              "predicted_clusters": 13,
+              "reference_clusters": 14
+            },
+            "assigned_only": {
+              "items": 118,
+              "precision": 0.7079328392887708,
+              "recall": 0.44283070329242175,
+              "f1": 0.544845896669391,
+              "predicted_clusters": 13,
+              "reference_clusters": 14
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 93,
+            "matched_quotes": 118,
+            "assigned_quotes": 118,
+            "coverage": 1.0,
+            "accuracy_including_abstentions": 0.788135593220339,
+            "accuracy_on_assigned_quotes": 0.788135593220339,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "10": {
+          "chapter_title": "Chapter Ten",
+          "reference_dialogue_rows": 117,
+          "predicted_quotes_starting_in_chapter": 117,
+          "exact_span_matches": 117,
+          "exact_span_precision": 1.0,
+          "exact_span_recall": 1.0,
+          "exact_span_f1": 1.0,
+          "speaker_cluster_quality": {
+            "coverage": 0.9572649572649573,
+            "unknown_abstentions": 5,
+            "including_unknown_as_singleton": {
+              "items": 117,
+              "precision": 0.6790407198943786,
+              "recall": 0.4622428853198086,
+              "f1": 0.5500503821829819,
+              "predicted_clusters": 15,
+              "reference_clusters": 7
+            },
+            "assigned_only": {
+              "items": 112,
+              "precision": 0.6647121806039488,
+              "recall": 0.49299826313504147,
+              "f1": 0.5661207468494329,
+              "predicted_clusters": 10,
+              "reference_clusters": 7
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 86,
+            "matched_quotes": 117,
+            "assigned_quotes": 112,
+            "coverage": 0.9572649572649573,
+            "accuracy_including_abstentions": 0.7350427350427351,
+            "accuracy_on_assigned_quotes": 0.7678571428571429,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "11": {
+          "chapter_title": "Chapter Eleven",
+          "reference_dialogue_rows": 138,
+          "predicted_quotes_starting_in_chapter": 138,
+          "exact_span_matches": 138,
+          "exact_span_precision": 1.0,
+          "exact_span_recall": 1.0,
+          "exact_span_f1": 1.0,
+          "speaker_cluster_quality": {
+            "coverage": 0.8913043478260869,
+            "unknown_abstentions": 15,
+            "including_unknown_as_singleton": {
+              "items": 138,
+              "precision": 0.7061038263936814,
+              "recall": 0.4613913992267376,
+              "f1": 0.5581011815889967,
+              "predicted_clusters": 21,
+              "reference_clusters": 3
+            },
+            "assigned_only": {
+              "items": 123,
+              "precision": 0.6702628296124228,
+              "recall": 0.558946362410484,
+              "f1": 0.6095642188524085,
+              "predicted_clusters": 6,
+              "reference_clusters": 3
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 96,
+            "matched_quotes": 138,
+            "assigned_quotes": 123,
+            "coverage": 0.8913043478260869,
+            "accuracy_including_abstentions": 0.6956521739130435,
+            "accuracy_on_assigned_quotes": 0.7804878048780488,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "12": {
+          "chapter_title": "Chapter Twelve",
+          "reference_dialogue_rows": 53,
+          "predicted_quotes_starting_in_chapter": 54,
+          "exact_span_matches": 49,
+          "exact_span_precision": 0.9074074074074074,
+          "exact_span_recall": 0.9245283018867925,
+          "exact_span_f1": 0.9158878504672898,
+          "speaker_cluster_quality": {
+            "coverage": 0.9795918367346939,
+            "unknown_abstentions": 1,
+            "including_unknown_as_singleton": {
+              "items": 49,
+              "precision": 0.7496598639455782,
+              "recall": 0.6848072562358277,
+              "f1": 0.715767558999572,
+              "predicted_clusters": 10,
+              "reference_clusters": 5
+            },
+            "assigned_only": {
+              "items": 48,
+              "precision": 0.7444444444444444,
+              "recall": 0.702614379084967,
+              "f1": 0.7229248218408109,
+              "predicted_clusters": 9,
+              "reference_clusters": 5
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 40,
+            "matched_quotes": 49,
+            "assigned_quotes": 48,
+            "coverage": 0.9795918367346939,
+            "accuracy_including_abstentions": 0.8163265306122449,
+            "accuracy_on_assigned_quotes": 0.8333333333333334,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "13": {
+          "chapter_title": "Chapter Thirteen",
+          "reference_dialogue_rows": 200,
+          "predicted_quotes_starting_in_chapter": 201,
+          "exact_span_matches": 196,
+          "exact_span_precision": 0.9751243781094527,
+          "exact_span_recall": 0.98,
+          "exact_span_f1": 0.9775561097256857,
+          "speaker_cluster_quality": {
+            "coverage": 0.8826530612244898,
+            "unknown_abstentions": 23,
+            "including_unknown_as_singleton": {
+              "items": 196,
+              "precision": 0.6466624630147626,
+              "recall": 0.465022301129866,
+              "f1": 0.5410031266135253,
+              "predicted_clusters": 41,
+              "reference_clusters": 15
+            },
+            "assigned_only": {
+              "items": 173,
+              "precision": 0.5996869523173035,
+              "recall": 0.5746626069728431,
+              "f1": 0.5869081563662699,
+              "predicted_clusters": 18,
+              "reference_clusters": 15
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 126,
+            "matched_quotes": 196,
+            "assigned_quotes": 173,
+            "coverage": 0.8826530612244898,
+            "accuracy_including_abstentions": 0.6428571428571429,
+            "accuracy_on_assigned_quotes": 0.7283236994219653,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "14": {
+          "chapter_title": "Chapter Fourteen",
+          "reference_dialogue_rows": 136,
+          "predicted_quotes_starting_in_chapter": 137,
+          "exact_span_matches": 135,
+          "exact_span_precision": 0.9854014598540146,
+          "exact_span_recall": 0.9926470588235294,
+          "exact_span_f1": 0.989010989010989,
+          "speaker_cluster_quality": {
+            "coverage": 0.9777777777777777,
+            "unknown_abstentions": 3,
+            "including_unknown_as_singleton": {
+              "items": 135,
+              "precision": 0.6176243557473335,
+              "recall": 0.7650150150150147,
+              "f1": 0.6834636938266361,
+              "predicted_clusters": 11,
+              "reference_clusters": 11
+            },
+            "assigned_only": {
+              "items": 132,
+              "precision": 0.6089340001961364,
+              "recall": 0.7781705787024923,
+              "f1": 0.683228259112943,
+              "predicted_clusters": 8,
+              "reference_clusters": 10
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 95,
+            "matched_quotes": 135,
+            "assigned_quotes": 132,
+            "coverage": 0.9777777777777777,
+            "accuracy_including_abstentions": 0.7037037037037037,
+            "accuracy_on_assigned_quotes": 0.7196969696969697,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "15": {
+          "chapter_title": "Chapter Fifteen",
+          "reference_dialogue_rows": 105,
+          "predicted_quotes_starting_in_chapter": 106,
+          "exact_span_matches": 104,
+          "exact_span_precision": 0.9811320754716981,
+          "exact_span_recall": 0.9904761904761905,
+          "exact_span_f1": 0.9857819905213271,
+          "speaker_cluster_quality": {
+            "coverage": 0.9615384615384616,
+            "unknown_abstentions": 4,
+            "including_unknown_as_singleton": {
+              "items": 104,
+              "precision": 0.5404914529914528,
+              "recall": 0.351284035881559,
+              "f1": 0.4258157380088347,
+              "predicted_clusters": 11,
+              "reference_clusters": 3
+            },
+            "assigned_only": {
+              "items": 100,
+              "precision": 0.522111111111111,
+              "recall": 0.3801546072974641,
+              "f1": 0.43996561181593635,
+              "predicted_clusters": 7,
+              "reference_clusters": 3
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 62,
+            "matched_quotes": 104,
+            "assigned_quotes": 100,
+            "coverage": 0.9615384615384616,
+            "accuracy_including_abstentions": 0.5961538461538461,
+            "accuracy_on_assigned_quotes": 0.62,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "16": {
+          "chapter_title": "Chapter Sixteen",
+          "reference_dialogue_rows": 72,
+          "predicted_quotes_starting_in_chapter": 74,
+          "exact_span_matches": 22,
+          "exact_span_precision": 0.2972972972972973,
+          "exact_span_recall": 0.3055555555555556,
+          "exact_span_f1": 0.3013698630136986,
+          "speaker_cluster_quality": {
+            "coverage": 0.3181818181818182,
+            "unknown_abstentions": 15,
+            "including_unknown_as_singleton": {
+              "items": 22,
+              "precision": 0.890909090909091,
+              "recall": 0.12272727272727278,
+              "f1": 0.21573583367305352,
+              "predicted_clusters": 18,
+              "reference_clusters": 2
+            },
+            "assigned_only": {
+              "items": 7,
+              "precision": 0.6571428571428571,
+              "recall": 0.5952380952380951,
+              "f1": 0.6246605105920694,
+              "predicted_clusters": 3,
+              "reference_clusters": 2
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 5,
+            "matched_quotes": 22,
+            "assigned_quotes": 7,
+            "coverage": 0.3181818181818182,
+            "accuracy_including_abstentions": 0.22727272727272727,
+            "accuracy_on_assigned_quotes": 0.7142857142857143,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "17": {
+          "chapter_title": "Chapter Seventeen",
+          "reference_dialogue_rows": 123,
+          "predicted_quotes_starting_in_chapter": 124,
+          "exact_span_matches": 117,
+          "exact_span_precision": 0.9435483870967742,
+          "exact_span_recall": 0.9512195121951219,
+          "exact_span_f1": 0.9473684210526316,
+          "speaker_cluster_quality": {
+            "coverage": 0.8461538461538461,
+            "unknown_abstentions": 18,
+            "including_unknown_as_singleton": {
+              "items": 117,
+              "precision": 0.5397002214913931,
+              "recall": 0.3628139290385091,
+              "f1": 0.4339228537242937,
+              "predicted_clusters": 25,
+              "reference_clusters": 7
+            },
+            "assigned_only": {
+              "items": 99,
+              "precision": 0.4560093526716464,
+              "recall": 0.4763860830527503,
+              "f1": 0.46597505957521224,
+              "predicted_clusters": 7,
+              "reference_clusters": 7
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 59,
+            "matched_quotes": 117,
+            "assigned_quotes": 99,
+            "coverage": 0.8461538461538461,
+            "accuracy_including_abstentions": 0.5042735042735043,
+            "accuracy_on_assigned_quotes": 0.5959595959595959,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "18": {
+          "chapter_title": "Chapter Eighteen",
+          "reference_dialogue_rows": 155,
+          "predicted_quotes_starting_in_chapter": 158,
+          "exact_span_matches": 34,
+          "exact_span_precision": 0.21518987341772153,
+          "exact_span_recall": 0.21935483870967742,
+          "exact_span_f1": 0.21725239616613418,
+          "speaker_cluster_quality": {
+            "coverage": 0.5294117647058824,
+            "unknown_abstentions": 16,
+            "including_unknown_as_singleton": {
+              "items": 34,
+              "precision": 0.7923875432525953,
+              "recall": 0.33415032679738554,
+              "f1": 0.4700712928830078,
+              "predicted_clusters": 18,
+              "reference_clusters": 2
+            },
+            "assigned_only": {
+              "items": 18,
+              "precision": 0.607843137254902,
+              "recall": 0.9074074074074076,
+              "f1": 0.7280134196022048,
+              "predicted_clusters": 2,
+              "reference_clusters": 2
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 13,
+            "matched_quotes": 34,
+            "assigned_quotes": 18,
+            "coverage": 0.5294117647058824,
+            "accuracy_including_abstentions": 0.38235294117647056,
+            "accuracy_on_assigned_quotes": 0.7222222222222222,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "19": {
+          "chapter_title": "Chapter Nineteen",
+          "reference_dialogue_rows": 116,
+          "predicted_quotes_starting_in_chapter": 116,
+          "exact_span_matches": 114,
+          "exact_span_precision": 0.9827586206896551,
+          "exact_span_recall": 0.9827586206896551,
+          "exact_span_f1": 0.9827586206896551,
+          "speaker_cluster_quality": {
+            "coverage": 0.7456140350877193,
+            "unknown_abstentions": 29,
+            "including_unknown_as_singleton": {
+              "items": 114,
+              "precision": 0.7367924862661703,
+              "recall": 0.330319388214125,
+              "f1": 0.45614119592237656,
+              "predicted_clusters": 33,
+              "reference_clusters": 3
+            },
+            "assigned_only": {
+              "items": 85,
+              "precision": 0.6469922756981579,
+              "recall": 0.5356587547299618,
+              "f1": 0.5860851050794283,
+              "predicted_clusters": 4,
+              "reference_clusters": 3
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 64,
+            "matched_quotes": 114,
+            "assigned_quotes": 85,
+            "coverage": 0.7456140350877193,
+            "accuracy_including_abstentions": 0.5614035087719298,
+            "accuracy_on_assigned_quotes": 0.7529411764705882,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "2": {
+          "chapter_title": "Chapter Two",
+          "reference_dialogue_rows": 96,
+          "predicted_quotes_starting_in_chapter": 99,
+          "exact_span_matches": 95,
+          "exact_span_precision": 0.9595959595959596,
+          "exact_span_recall": 0.9895833333333334,
+          "exact_span_f1": 0.9743589743589745,
+          "speaker_cluster_quality": {
+            "coverage": 0.968421052631579,
+            "unknown_abstentions": 3,
+            "including_unknown_as_singleton": {
+              "items": 95,
+              "precision": 0.6510677411231426,
+              "recall": 0.5274603174603176,
+              "f1": 0.5827818776478711,
+              "predicted_clusters": 14,
+              "reference_clusters": 11
+            },
+            "assigned_only": {
+              "items": 92,
+              "precision": 0.6396895152902016,
+              "recall": 0.5516869000564655,
+              "f1": 0.5924379921292716,
+              "predicted_clusters": 11,
+              "reference_clusters": 11
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 70,
+            "matched_quotes": 95,
+            "assigned_quotes": 92,
+            "coverage": 0.968421052631579,
+            "accuracy_including_abstentions": 0.7368421052631579,
+            "accuracy_on_assigned_quotes": 0.7608695652173914,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "20": {
+          "chapter_title": "Chapter Twenty",
+          "reference_dialogue_rows": 133,
+          "predicted_quotes_starting_in_chapter": 133,
+          "exact_span_matches": 130,
+          "exact_span_precision": 0.9774436090225563,
+          "exact_span_recall": 0.9774436090225563,
+          "exact_span_f1": 0.9774436090225563,
+          "speaker_cluster_quality": {
+            "coverage": 0.7538461538461538,
+            "unknown_abstentions": 32,
+            "including_unknown_as_singleton": {
+              "items": 130,
+              "precision": 0.7178757994142614,
+              "recall": 0.3808791208791208,
+              "f1": 0.49769770916391826,
+              "predicted_clusters": 40,
+              "reference_clusters": 5
+            },
+            "assigned_only": {
+              "items": 98,
+              "precision": 0.6257536114678974,
+              "recall": 0.5958371985157701,
+              "f1": 0.6104290827517646,
+              "predicted_clusters": 8,
+              "reference_clusters": 5
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 69,
+            "matched_quotes": 130,
+            "assigned_quotes": 98,
+            "coverage": 0.7538461538461538,
+            "accuracy_including_abstentions": 0.5307692307692308,
+            "accuracy_on_assigned_quotes": 0.7040816326530612,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "21": {
+          "chapter_title": "Chapter Twenty-One",
+          "reference_dialogue_rows": 127,
+          "predicted_quotes_starting_in_chapter": 127,
+          "exact_span_matches": 127,
+          "exact_span_precision": 1.0,
+          "exact_span_recall": 1.0,
+          "exact_span_f1": 1.0,
+          "speaker_cluster_quality": {
+            "coverage": 1.0,
+            "unknown_abstentions": 0,
+            "including_unknown_as_singleton": {
+              "items": 127,
+              "precision": 0.4305198614879025,
+              "recall": 0.46805201981331235,
+              "f1": 0.4485021063587287,
+              "predicted_clusters": 10,
+              "reference_clusters": 7
+            },
+            "assigned_only": {
+              "items": 127,
+              "precision": 0.4305198614879025,
+              "recall": 0.46805201981331235,
+              "f1": 0.4485021063587287,
+              "predicted_clusters": 10,
+              "reference_clusters": 7
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 67,
+            "matched_quotes": 127,
+            "assigned_quotes": 127,
+            "coverage": 1.0,
+            "accuracy_including_abstentions": 0.5275590551181102,
+            "accuracy_on_assigned_quotes": 0.5275590551181102,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "22": {
+          "chapter_title": "Chapter Twenty-Two",
+          "reference_dialogue_rows": 14,
+          "predicted_quotes_starting_in_chapter": 14,
+          "exact_span_matches": 14,
+          "exact_span_precision": 1.0,
+          "exact_span_recall": 1.0,
+          "exact_span_f1": 1.0,
+          "speaker_cluster_quality": {
+            "coverage": 0.6428571428571429,
+            "unknown_abstentions": 5,
+            "including_unknown_as_singleton": {
+              "items": 14,
+              "precision": 0.6904761904761905,
+              "recall": 0.6904761904761905,
+              "f1": 0.6904761904761905,
+              "predicted_clusters": 9,
+              "reference_clusters": 9
+            },
+            "assigned_only": {
+              "items": 9,
+              "precision": 0.5185185185185186,
+              "recall": 1.0,
+              "f1": 0.6829268292682927,
+              "predicted_clusters": 4,
+              "reference_clusters": 8
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 5,
+            "matched_quotes": 14,
+            "assigned_quotes": 9,
+            "coverage": 0.6428571428571429,
+            "accuracy_including_abstentions": 0.35714285714285715,
+            "accuracy_on_assigned_quotes": 0.5555555555555556,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "23": {
+          "chapter_title": "Chapter Twenty-Three",
+          "reference_dialogue_rows": 88,
+          "predicted_quotes_starting_in_chapter": 89,
+          "exact_span_matches": 56,
+          "exact_span_precision": 0.6292134831460674,
+          "exact_span_recall": 0.6363636363636364,
+          "exact_span_f1": 0.6327683615819208,
+          "speaker_cluster_quality": {
+            "coverage": 0.8571428571428571,
+            "unknown_abstentions": 8,
+            "including_unknown_as_singleton": {
+              "items": 56,
+              "precision": 0.6654761904761903,
+              "recall": 0.3863756613756615,
+              "f1": 0.48889737232921343,
+              "predicted_clusters": 16,
+              "reference_clusters": 7
+            },
+            "assigned_only": {
+              "items": 48,
+              "precision": 0.6097222222222222,
+              "recall": 0.4845279720279719,
+              "f1": 0.5399632979478802,
+              "predicted_clusters": 8,
+              "reference_clusters": 7
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 32,
+            "matched_quotes": 56,
+            "assigned_quotes": 48,
+            "coverage": 0.8571428571428571,
+            "accuracy_including_abstentions": 0.5714285714285714,
+            "accuracy_on_assigned_quotes": 0.6666666666666666,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "24": {
+          "chapter_title": "Chapter Twenty-Four",
+          "reference_dialogue_rows": 49,
+          "predicted_quotes_starting_in_chapter": 49,
+          "exact_span_matches": 49,
+          "exact_span_precision": 1.0,
+          "exact_span_recall": 1.0,
+          "exact_span_f1": 1.0,
+          "speaker_cluster_quality": {
+            "coverage": 0.5918367346938775,
+            "unknown_abstentions": 20,
+            "including_unknown_as_singleton": {
+              "items": 49,
+              "precision": 0.7537414965986396,
+              "recall": 0.3690655209452203,
+              "f1": 0.49550812161599345,
+              "predicted_clusters": 25,
+              "reference_clusters": 8
+            },
+            "assigned_only": {
+              "items": 29,
+              "precision": 0.5839080459770112,
+              "recall": 0.6425963488843812,
+              "f1": 0.6118480781659885,
+              "predicted_clusters": 5,
+              "reference_clusters": 6
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 20,
+            "matched_quotes": 49,
+            "assigned_quotes": 29,
+            "coverage": 0.5918367346938775,
+            "accuracy_including_abstentions": 0.40816326530612246,
+            "accuracy_on_assigned_quotes": 0.6896551724137931,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "25": {
+          "chapter_title": "Chapter Twenty-Five",
+          "reference_dialogue_rows": 132,
+          "predicted_quotes_starting_in_chapter": 133,
+          "exact_span_matches": 90,
+          "exact_span_precision": 0.6766917293233082,
+          "exact_span_recall": 0.6818181818181818,
+          "exact_span_f1": 0.6792452830188679,
+          "speaker_cluster_quality": {
+            "coverage": 0.6444444444444445,
+            "unknown_abstentions": 32,
+            "including_unknown_as_singleton": {
+              "items": 90,
+              "precision": 0.6513821138211386,
+              "recall": 0.4229254890098812,
+              "f1": 0.5128626071231982,
+              "predicted_clusters": 35,
+              "reference_clusters": 9
+            },
+            "assigned_only": {
+              "items": 58,
+              "precision": 0.45904121110176627,
+              "recall": 0.7605459770114946,
+              "f1": 0.5725247850890185,
+              "predicted_clusters": 3,
+              "reference_clusters": 7
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 36,
+            "matched_quotes": 90,
+            "assigned_quotes": 58,
+            "coverage": 0.6444444444444445,
+            "accuracy_including_abstentions": 0.4,
+            "accuracy_on_assigned_quotes": 0.6206896551724138,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "26": {
+          "chapter_title": "Chapter Twenty-Six",
+          "reference_dialogue_rows": 111,
+          "predicted_quotes_starting_in_chapter": 114,
+          "exact_span_matches": 79,
+          "exact_span_precision": 0.6929824561403509,
+          "exact_span_recall": 0.7117117117117117,
+          "exact_span_f1": 0.7022222222222222,
+          "speaker_cluster_quality": {
+            "coverage": 0.759493670886076,
+            "unknown_abstentions": 19,
+            "including_unknown_as_singleton": {
+              "items": 79,
+              "precision": 0.6715189873417721,
+              "recall": 0.37350709283242034,
+              "f1": 0.4800207564235874,
+              "predicted_clusters": 21,
+              "reference_clusters": 2
+            },
+            "assigned_only": {
+              "items": 60,
+              "precision": 0.5674999999999998,
+              "recall": 0.611672278338945,
+              "f1": 0.5887587833159232,
+              "predicted_clusters": 2,
+              "reference_clusters": 2
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 41,
+            "matched_quotes": 79,
+            "assigned_quotes": 60,
+            "coverage": 0.759493670886076,
+            "accuracy_including_abstentions": 0.5189873417721519,
+            "accuracy_on_assigned_quotes": 0.6833333333333333,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "27": {
+          "chapter_title": "Chapter Twenty-Seven",
+          "reference_dialogue_rows": 114,
+          "predicted_quotes_starting_in_chapter": 116,
+          "exact_span_matches": 112,
+          "exact_span_precision": 0.9655172413793104,
+          "exact_span_recall": 0.9824561403508771,
+          "exact_span_f1": 0.9739130434782608,
+          "speaker_cluster_quality": {
+            "coverage": 0.9017857142857143,
+            "unknown_abstentions": 11,
+            "including_unknown_as_singleton": {
+              "items": 112,
+              "precision": 0.8300414862914858,
+              "recall": 0.5013258592910848,
+              "f1": 0.6251036015612127,
+              "predicted_clusters": 20,
+              "reference_clusters": 7
+            },
+            "assigned_only": {
+              "items": 101,
+              "precision": 0.8115311531153108,
+              "recall": 0.5948342660352993,
+              "f1": 0.6864880652706521,
+              "predicted_clusters": 9,
+              "reference_clusters": 7
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 89,
+            "matched_quotes": 112,
+            "assigned_quotes": 101,
+            "coverage": 0.9017857142857143,
+            "accuracy_including_abstentions": 0.7946428571428571,
+            "accuracy_on_assigned_quotes": 0.8811881188118812,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "28": {
+          "chapter_title": "Chapter Twenty-Eight",
+          "reference_dialogue_rows": 164,
+          "predicted_quotes_starting_in_chapter": 167,
+          "exact_span_matches": 142,
+          "exact_span_precision": 0.8502994011976048,
+          "exact_span_recall": 0.8658536585365854,
+          "exact_span_f1": 0.8580060422960725,
+          "speaker_cluster_quality": {
+            "coverage": 0.8169014084507042,
+            "unknown_abstentions": 26,
+            "including_unknown_as_singleton": {
+              "items": 142,
+              "precision": 0.7386057083240176,
+              "recall": 0.3177528586151052,
+              "f1": 0.4443454761567081,
+              "predicted_clusters": 35,
+              "reference_clusters": 4
+            },
+            "assigned_only": {
+              "items": 116,
+              "precision": 0.6800173326035392,
+              "recall": 0.46102790131828236,
+              "f1": 0.5495083882568427,
+              "predicted_clusters": 9,
+              "reference_clusters": 4
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 89,
+            "matched_quotes": 142,
+            "assigned_quotes": 116,
+            "coverage": 0.8169014084507042,
+            "accuracy_including_abstentions": 0.6267605633802817,
+            "accuracy_on_assigned_quotes": 0.7672413793103449,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "29": {
+          "chapter_title": "Chapter Twenty-Nine",
+          "reference_dialogue_rows": 49,
+          "predicted_quotes_starting_in_chapter": 49,
+          "exact_span_matches": 30,
+          "exact_span_precision": 0.6122448979591837,
+          "exact_span_recall": 0.6122448979591837,
+          "exact_span_f1": 0.6122448979591837,
+          "speaker_cluster_quality": {
+            "coverage": 0.6333333333333333,
+            "unknown_abstentions": 11,
+            "including_unknown_as_singleton": {
+              "items": 30,
+              "precision": 0.7543859649122806,
+              "recall": 0.5155555555555557,
+              "f1": 0.6125130472155708,
+              "predicted_clusters": 12,
+              "reference_clusters": 2
+            },
+            "assigned_only": {
+              "items": 19,
+              "precision": 0.6121883656509693,
+              "recall": 1.0,
+              "f1": 0.7594501718213058,
+              "predicted_clusters": 1,
+              "reference_clusters": 2
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 14,
+            "matched_quotes": 30,
+            "assigned_quotes": 19,
+            "coverage": 0.6333333333333333,
+            "accuracy_including_abstentions": 0.4666666666666667,
+            "accuracy_on_assigned_quotes": 0.7368421052631579,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "3": {
+          "chapter_title": "Chapter Three",
+          "reference_dialogue_rows": 72,
+          "predicted_quotes_starting_in_chapter": 76,
+          "exact_span_matches": 14,
+          "exact_span_precision": 0.18421052631578946,
+          "exact_span_recall": 0.19444444444444445,
+          "exact_span_f1": 0.18918918918918917,
+          "speaker_cluster_quality": {
+            "coverage": 1.0,
+            "unknown_abstentions": 0,
+            "including_unknown_as_singleton": {
+              "items": 14,
+              "precision": 0.6634920634920636,
+              "recall": 0.6845238095238094,
+              "f1": 0.673843867838569,
+              "predicted_clusters": 2,
+              "reference_clusters": 2
+            },
+            "assigned_only": {
+              "items": 14,
+              "precision": 0.6634920634920636,
+              "recall": 0.6845238095238094,
+              "f1": 0.673843867838569,
+              "predicted_clusters": 2,
+              "reference_clusters": 2
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 11,
+            "matched_quotes": 14,
+            "assigned_quotes": 14,
+            "coverage": 1.0,
+            "accuracy_including_abstentions": 0.7857142857142857,
+            "accuracy_on_assigned_quotes": 0.7857142857142857,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "4": {
+          "chapter_title": "Chapter Four",
+          "reference_dialogue_rows": 47,
+          "predicted_quotes_starting_in_chapter": 50,
+          "exact_span_matches": 29,
+          "exact_span_precision": 0.58,
+          "exact_span_recall": 0.6170212765957447,
+          "exact_span_f1": 0.5979381443298969,
+          "speaker_cluster_quality": {
+            "coverage": 1.0,
+            "unknown_abstentions": 0,
+            "including_unknown_as_singleton": {
+              "items": 29,
+              "precision": 0.543103448275862,
+              "recall": 0.8804597701149427,
+              "f1": 0.6718082218478972,
+              "predicted_clusters": 3,
+              "reference_clusters": 4
+            },
+            "assigned_only": {
+              "items": 29,
+              "precision": 0.543103448275862,
+              "recall": 0.8804597701149427,
+              "f1": 0.6718082218478972,
+              "predicted_clusters": 3,
+              "reference_clusters": 4
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 17,
+            "matched_quotes": 29,
+            "assigned_quotes": 29,
+            "coverage": 1.0,
+            "accuracy_including_abstentions": 0.5862068965517241,
+            "accuracy_on_assigned_quotes": 0.5862068965517241,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "5": {
+          "chapter_title": "Chapter Five",
+          "reference_dialogue_rows": 162,
+          "predicted_quotes_starting_in_chapter": 168,
+          "exact_span_matches": 81,
+          "exact_span_precision": 0.48214285714285715,
+          "exact_span_recall": 0.5,
+          "exact_span_f1": 0.4909090909090909,
+          "speaker_cluster_quality": {
+            "coverage": 0.9876543209876543,
+            "unknown_abstentions": 1,
+            "including_unknown_as_singleton": {
+              "items": 81,
+              "precision": 0.7102170506307447,
+              "recall": 0.4711221563073416,
+              "f1": 0.566474026044804,
+              "predicted_clusters": 9,
+              "reference_clusters": 4
+            },
+            "assigned_only": {
+              "items": 80,
+              "precision": 0.706594763763629,
+              "recall": 0.4814484126984128,
+              "f1": 0.5726878183806113,
+              "predicted_clusters": 8,
+              "reference_clusters": 4
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 65,
+            "matched_quotes": 81,
+            "assigned_quotes": 80,
+            "coverage": 0.9876543209876543,
+            "accuracy_including_abstentions": 0.8024691358024691,
+            "accuracy_on_assigned_quotes": 0.8125,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "6": {
+          "chapter_title": "Chapter Six",
+          "reference_dialogue_rows": 62,
+          "predicted_quotes_starting_in_chapter": 63,
+          "exact_span_matches": 24,
+          "exact_span_precision": 0.38095238095238093,
+          "exact_span_recall": 0.3870967741935484,
+          "exact_span_f1": 0.384,
+          "speaker_cluster_quality": {
+            "coverage": 1.0,
+            "unknown_abstentions": 0,
+            "including_unknown_as_singleton": {
+              "items": 24,
+              "precision": 0.7486111111111112,
+              "recall": 0.4430555555555557,
+              "f1": 0.5566595441595443,
+              "predicted_clusters": 8,
+              "reference_clusters": 6
+            },
+            "assigned_only": {
+              "items": 24,
+              "precision": 0.7486111111111112,
+              "recall": 0.4430555555555557,
+              "f1": 0.5566595441595443,
+              "predicted_clusters": 8,
+              "reference_clusters": 6
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 20,
+            "matched_quotes": 24,
+            "assigned_quotes": 24,
+            "coverage": 1.0,
+            "accuracy_including_abstentions": 0.8333333333333334,
+            "accuracy_on_assigned_quotes": 0.8333333333333334,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "7": {
+          "chapter_title": "Chapter Seven",
+          "reference_dialogue_rows": 156,
+          "predicted_quotes_starting_in_chapter": 156,
+          "exact_span_matches": 155,
+          "exact_span_precision": 0.9935897435897436,
+          "exact_span_recall": 0.9935897435897436,
+          "exact_span_f1": 0.9935897435897436,
+          "speaker_cluster_quality": {
+            "coverage": 0.9096774193548387,
+            "unknown_abstentions": 14,
+            "including_unknown_as_singleton": {
+              "items": 155,
+              "precision": 0.7367997239951696,
+              "recall": 0.462884593057007,
+              "f1": 0.5685716409864281,
+              "predicted_clusters": 24,
+              "reference_clusters": 5
+            },
+            "assigned_only": {
+              "items": 141,
+              "precision": 0.7106663632571014,
+              "recall": 0.5296123170236644,
+              "f1": 0.6069243392786092,
+              "predicted_clusters": 10,
+              "reference_clusters": 5
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 116,
+            "matched_quotes": 155,
+            "assigned_quotes": 141,
+            "coverage": 0.9096774193548387,
+            "accuracy_including_abstentions": 0.7483870967741936,
+            "accuracy_on_assigned_quotes": 0.8226950354609929,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "8": {
+          "chapter_title": "Chapter Eight",
+          "reference_dialogue_rows": 135,
+          "predicted_quotes_starting_in_chapter": 136,
+          "exact_span_matches": 115,
+          "exact_span_precision": 0.8455882352941176,
+          "exact_span_recall": 0.8518518518518519,
+          "exact_span_f1": 0.8487084870848709,
+          "speaker_cluster_quality": {
+            "coverage": 1.0,
+            "unknown_abstentions": 0,
+            "including_unknown_as_singleton": {
+              "items": 115,
+              "precision": 0.6129813664596278,
+              "recall": 0.4597538878251527,
+              "f1": 0.5254242652481582,
+              "predicted_clusters": 13,
+              "reference_clusters": 6
+            },
+            "assigned_only": {
+              "items": 115,
+              "precision": 0.6129813664596278,
+              "recall": 0.4597538878251527,
+              "f1": 0.5254242652481582,
+              "predicted_clusters": 13,
+              "reference_clusters": 6
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 83,
+            "matched_quotes": 115,
+            "assigned_quotes": 115,
+            "coverage": 1.0,
+            "accuracy_including_abstentions": 0.7217391304347827,
+            "accuracy_on_assigned_quotes": 0.7217391304347827,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "9": {
+          "chapter_title": "Chapter Nine",
+          "reference_dialogue_rows": 101,
+          "predicted_quotes_starting_in_chapter": 101,
+          "exact_span_matches": 98,
+          "exact_span_precision": 0.9702970297029703,
+          "exact_span_recall": 0.9702970297029703,
+          "exact_span_f1": 0.9702970297029703,
+          "speaker_cluster_quality": {
+            "coverage": 0.8673469387755102,
+            "unknown_abstentions": 13,
+            "including_unknown_as_singleton": {
+              "items": 98,
+              "precision": 0.825528756957328,
+              "recall": 0.4948999687740568,
+              "f1": 0.6188204604742594,
+              "predicted_clusters": 28,
+              "reference_clusters": 9
+            },
+            "assigned_only": {
+              "items": 85,
+              "precision": 0.798844919786096,
+              "recall": 0.6000254575883649,
+              "f1": 0.6853062246359695,
+              "predicted_clusters": 15,
+              "reference_clusters": 9
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 73,
+            "matched_quotes": 98,
+            "assigned_quotes": 85,
+            "coverage": 0.8673469387755102,
+            "accuracy_including_abstentions": 0.7448979591836735,
+            "accuracy_on_assigned_quotes": 0.8588235294117647,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        }
+      }
+    },
+    "v3": {
+      "path": "/Users/marcel/VoxNovel/Working_files/Book.v3.zip",
+      "hashes": {
+        "Book.tokens": "ceb73cb4921d7f445d5c2e2e4499585b199a77725f99e03d56c45d9b5144cd84",
+        "Book.quotes": "41c16cd999b8ae286ae9b32287fffc4b72d033e4c9265e73b88257462588052f",
+        "Book.entities": "4f801a2f3b79ab3004b0208b200be0f796b7429b9d8338e1034b02fac7889150",
+        "Book.book": "e4367d636570bac31fa6922db198e7e6ecf35fc2d2e4fdbb232d511b3ea17dc0"
+      },
+      "token_count": 128782,
+      "quote_count": 3196,
+      "entity_mention_count": 21321,
+      "book_character_count": 1068,
+      "entity_coref_ids_excluding_zero": 3911,
+      "entities_with_coref_zero": 50,
+      "quote_char_id_zero": 15,
+      "quote_distinct_char_ids_including_zero": 105,
+      "exact_quote_span_detection": {
+        "intersection": 2584,
+        "predicted_total": 3196,
+        "reference_total": 3151,
+        "precision": 0.8085106382978723,
+        "recall": 0.8200571247223104,
+        "f1": 0.8142429494249251
+      },
+      "token_level_detection": {
+        "intersection": 51478,
+        "predicted_total": 64456,
+        "reference_total": 61877,
+        "precision": 0.7986533449174631,
+        "recall": 0.8319407857523797,
+        "f1": 0.8149572954018349
+      },
+      "exact_span_matched_reference_rows": 2584,
+      "unmatched_reference_dialogue_rows": 567,
+      "unmatched_prediction_quotes": 612,
+      "exact_span_speaker_cluster_quality": {
+        "coverage": 0.9941950464396285,
+        "unknown_abstentions": 15,
+        "including_unknown_as_singleton": {
+          "items": 2584,
+          "precision": 0.40915809436941253,
+          "recall": 0.4153282368788221,
+          "f1": 0.41222007812275824,
+          "predicted_clusters": 108,
+          "reference_clusters": 102
+        },
+        "assigned_only": {
+          "items": 2569,
+          "precision": 0.40570825840815994,
+          "recall": 0.41920555979400254,
+          "f1": 0.41234648717537187,
+          "predicted_clusters": 93,
+          "reference_clusters": 102
+        },
+        "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+      },
+      "oracle_majority_alignment": {
+        "correct_after_same_sample_majority_mapping": 1423,
+        "matched_quotes": 2584,
+        "assigned_quotes": 2569,
+        "coverage": 0.9941950464396285,
+        "accuracy_including_abstentions": 0.5506965944272446,
+        "accuracy_on_assigned_quotes": 0.5539120280264694,
+        "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+      },
+      "chapters": {
+        "1": {
+          "chapter_title": "Chapter One",
+          "reference_dialogue_rows": 124,
+          "predicted_quotes_starting_in_chapter": 128,
+          "exact_span_matches": 118,
+          "exact_span_precision": 0.921875,
+          "exact_span_recall": 0.9516129032258065,
+          "exact_span_f1": 0.9365079365079365,
+          "speaker_cluster_quality": {
+            "coverage": 1.0,
+            "unknown_abstentions": 0,
+            "including_unknown_as_singleton": {
+              "items": 118,
+              "precision": 0.5928383410374932,
+              "recall": 0.5179719462302745,
+              "f1": 0.5528822208919563,
+              "predicted_clusters": 10,
+              "reference_clusters": 14
+            },
+            "assigned_only": {
+              "items": 118,
+              "precision": 0.5928383410374932,
+              "recall": 0.5179719462302745,
+              "f1": 0.5528822208919563,
+              "predicted_clusters": 10,
+              "reference_clusters": 14
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 84,
+            "matched_quotes": 118,
+            "assigned_quotes": 118,
+            "coverage": 1.0,
+            "accuracy_including_abstentions": 0.711864406779661,
+            "accuracy_on_assigned_quotes": 0.711864406779661,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "10": {
+          "chapter_title": "Chapter Ten",
+          "reference_dialogue_rows": 117,
+          "predicted_quotes_starting_in_chapter": 117,
+          "exact_span_matches": 117,
+          "exact_span_precision": 1.0,
+          "exact_span_recall": 1.0,
+          "exact_span_f1": 1.0,
+          "speaker_cluster_quality": {
+            "coverage": 1.0,
+            "unknown_abstentions": 0,
+            "including_unknown_as_singleton": {
+              "items": 117,
+              "precision": 0.6125898792565461,
+              "recall": 0.553737471319889,
+              "f1": 0.5816788408983566,
+              "predicted_clusters": 7,
+              "reference_clusters": 7
+            },
+            "assigned_only": {
+              "items": 117,
+              "precision": 0.6125898792565461,
+              "recall": 0.553737471319889,
+              "f1": 0.5816788408983566,
+              "predicted_clusters": 7,
+              "reference_clusters": 7
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 87,
+            "matched_quotes": 117,
+            "assigned_quotes": 117,
+            "coverage": 1.0,
+            "accuracy_including_abstentions": 0.7435897435897436,
+            "accuracy_on_assigned_quotes": 0.7435897435897436,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "11": {
+          "chapter_title": "Chapter Eleven",
+          "reference_dialogue_rows": 138,
+          "predicted_quotes_starting_in_chapter": 138,
+          "exact_span_matches": 138,
+          "exact_span_precision": 1.0,
+          "exact_span_recall": 1.0,
+          "exact_span_f1": 1.0,
+          "speaker_cluster_quality": {
+            "coverage": 1.0,
+            "unknown_abstentions": 0,
+            "including_unknown_as_singleton": {
+              "items": 138,
+              "precision": 0.6135239949321708,
+              "recall": 0.5856139851514508,
+              "f1": 0.5992441864500233,
+              "predicted_clusters": 5,
+              "reference_clusters": 3
+            },
+            "assigned_only": {
+              "items": 138,
+              "precision": 0.6135239949321708,
+              "recall": 0.5856139851514508,
+              "f1": 0.5992441864500233,
+              "predicted_clusters": 5,
+              "reference_clusters": 3
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 101,
+            "matched_quotes": 138,
+            "assigned_quotes": 138,
+            "coverage": 1.0,
+            "accuracy_including_abstentions": 0.7318840579710145,
+            "accuracy_on_assigned_quotes": 0.7318840579710145,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "12": {
+          "chapter_title": "Chapter Twelve",
+          "reference_dialogue_rows": 53,
+          "predicted_quotes_starting_in_chapter": 54,
+          "exact_span_matches": 49,
+          "exact_span_precision": 0.9074074074074074,
+          "exact_span_recall": 0.9245283018867925,
+          "exact_span_f1": 0.9158878504672898,
+          "speaker_cluster_quality": {
+            "coverage": 1.0,
+            "unknown_abstentions": 0,
+            "including_unknown_as_singleton": {
+              "items": 49,
+              "precision": 0.7496598639455782,
+              "recall": 0.6893424036281178,
+              "f1": 0.7182369953969611,
+              "predicted_clusters": 9,
+              "reference_clusters": 5
+            },
+            "assigned_only": {
+              "items": 49,
+              "precision": 0.7496598639455782,
+              "recall": 0.6893424036281178,
+              "f1": 0.7182369953969611,
+              "predicted_clusters": 9,
+              "reference_clusters": 5
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 41,
+            "matched_quotes": 49,
+            "assigned_quotes": 49,
+            "coverage": 1.0,
+            "accuracy_including_abstentions": 0.8367346938775511,
+            "accuracy_on_assigned_quotes": 0.8367346938775511,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "13": {
+          "chapter_title": "Chapter Thirteen",
+          "reference_dialogue_rows": 200,
+          "predicted_quotes_starting_in_chapter": 201,
+          "exact_span_matches": 196,
+          "exact_span_precision": 0.9751243781094527,
+          "exact_span_recall": 0.98,
+          "exact_span_f1": 0.9775561097256857,
+          "speaker_cluster_quality": {
+            "coverage": 1.0,
+            "unknown_abstentions": 0,
+            "including_unknown_as_singleton": {
+              "items": 196,
+              "precision": 0.5349676647947234,
+              "recall": 0.5307471768014217,
+              "f1": 0.532849063722518,
+              "predicted_clusters": 15,
+              "reference_clusters": 15
+            },
+            "assigned_only": {
+              "items": 196,
+              "precision": 0.5349676647947234,
+              "recall": 0.5307471768014217,
+              "f1": 0.532849063722518,
+              "predicted_clusters": 15,
+              "reference_clusters": 15
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 135,
+            "matched_quotes": 196,
+            "assigned_quotes": 196,
+            "coverage": 1.0,
+            "accuracy_including_abstentions": 0.6887755102040817,
+            "accuracy_on_assigned_quotes": 0.6887755102040817,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "14": {
+          "chapter_title": "Chapter Fourteen",
+          "reference_dialogue_rows": 136,
+          "predicted_quotes_starting_in_chapter": 137,
+          "exact_span_matches": 135,
+          "exact_span_precision": 0.9854014598540146,
+          "exact_span_recall": 0.9926470588235294,
+          "exact_span_f1": 0.989010989010989,
+          "speaker_cluster_quality": {
+            "coverage": 1.0,
+            "unknown_abstentions": 0,
+            "including_unknown_as_singleton": {
+              "items": 135,
+              "precision": 0.5790962031213596,
+              "recall": 0.7986569903236569,
+              "f1": 0.6713818307853838,
+              "predicted_clusters": 6,
+              "reference_clusters": 11
+            },
+            "assigned_only": {
+              "items": 135,
+              "precision": 0.5790962031213596,
+              "recall": 0.7986569903236569,
+              "f1": 0.6713818307853838,
+              "predicted_clusters": 6,
+              "reference_clusters": 11
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 95,
+            "matched_quotes": 135,
+            "assigned_quotes": 135,
+            "coverage": 1.0,
+            "accuracy_including_abstentions": 0.7037037037037037,
+            "accuracy_on_assigned_quotes": 0.7037037037037037,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "15": {
+          "chapter_title": "Chapter Fifteen",
+          "reference_dialogue_rows": 105,
+          "predicted_quotes_starting_in_chapter": 106,
+          "exact_span_matches": 104,
+          "exact_span_precision": 0.9811320754716981,
+          "exact_span_recall": 0.9904761904761905,
+          "exact_span_f1": 0.9857819905213271,
+          "speaker_cluster_quality": {
+            "coverage": 1.0,
+            "unknown_abstentions": 0,
+            "including_unknown_as_singleton": {
+              "items": 104,
+              "precision": 0.45189570865567086,
+              "recall": 0.43931094705088525,
+              "f1": 0.4455144729150686,
+              "predicted_clusters": 6,
+              "reference_clusters": 3
+            },
+            "assigned_only": {
+              "items": 104,
+              "precision": 0.45189570865567086,
+              "recall": 0.43931094705088525,
+              "f1": 0.4455144729150686,
+              "predicted_clusters": 6,
+              "reference_clusters": 3
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 56,
+            "matched_quotes": 104,
+            "assigned_quotes": 104,
+            "coverage": 1.0,
+            "accuracy_including_abstentions": 0.5384615384615384,
+            "accuracy_on_assigned_quotes": 0.5384615384615384,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "16": {
+          "chapter_title": "Chapter Sixteen",
+          "reference_dialogue_rows": 72,
+          "predicted_quotes_starting_in_chapter": 74,
+          "exact_span_matches": 22,
+          "exact_span_precision": 0.2972972972972973,
+          "exact_span_recall": 0.3055555555555556,
+          "exact_span_f1": 0.3013698630136986,
+          "speaker_cluster_quality": {
+            "coverage": 1.0,
+            "unknown_abstentions": 0,
+            "including_unknown_as_singleton": {
+              "items": 22,
+              "precision": 0.5242424242424243,
+              "recall": 0.5439393939393938,
+              "f1": 0.5339093058241995,
+              "predicted_clusters": 3,
+              "reference_clusters": 2
+            },
+            "assigned_only": {
+              "items": 22,
+              "precision": 0.5242424242424243,
+              "recall": 0.5439393939393938,
+              "f1": 0.5339093058241995,
+              "predicted_clusters": 3,
+              "reference_clusters": 2
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 12,
+            "matched_quotes": 22,
+            "assigned_quotes": 22,
+            "coverage": 1.0,
+            "accuracy_including_abstentions": 0.5454545454545454,
+            "accuracy_on_assigned_quotes": 0.5454545454545454,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "17": {
+          "chapter_title": "Chapter Seventeen",
+          "reference_dialogue_rows": 123,
+          "predicted_quotes_starting_in_chapter": 124,
+          "exact_span_matches": 117,
+          "exact_span_precision": 0.9435483870967742,
+          "exact_span_recall": 0.9512195121951219,
+          "exact_span_f1": 0.9473684210526316,
+          "speaker_cluster_quality": {
+            "coverage": 1.0,
+            "unknown_abstentions": 0,
+            "including_unknown_as_singleton": {
+              "items": 117,
+              "precision": 0.43808578654362473,
+              "recall": 0.3889482230773123,
+              "f1": 0.41205727031628947,
+              "predicted_clusters": 8,
+              "reference_clusters": 7
+            },
+            "assigned_only": {
+              "items": 117,
+              "precision": 0.43808578654362473,
+              "recall": 0.3889482230773123,
+              "f1": 0.41205727031628947,
+              "predicted_clusters": 8,
+              "reference_clusters": 7
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 67,
+            "matched_quotes": 117,
+            "assigned_quotes": 117,
+            "coverage": 1.0,
+            "accuracy_including_abstentions": 0.5726495726495726,
+            "accuracy_on_assigned_quotes": 0.5726495726495726,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "18": {
+          "chapter_title": "Chapter Eighteen",
+          "reference_dialogue_rows": 155,
+          "predicted_quotes_starting_in_chapter": 158,
+          "exact_span_matches": 34,
+          "exact_span_precision": 0.21518987341772153,
+          "exact_span_recall": 0.21935483870967742,
+          "exact_span_f1": 0.21725239616613418,
+          "speaker_cluster_quality": {
+            "coverage": 1.0,
+            "unknown_abstentions": 0,
+            "including_unknown_as_singleton": {
+              "items": 34,
+              "precision": 0.615916955017301,
+              "recall": 0.5718954248366014,
+              "f1": 0.5930904486734004,
+              "predicted_clusters": 3,
+              "reference_clusters": 2
+            },
+            "assigned_only": {
+              "items": 34,
+              "precision": 0.615916955017301,
+              "recall": 0.5718954248366014,
+              "f1": 0.5930904486734004,
+              "predicted_clusters": 3,
+              "reference_clusters": 2
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 25,
+            "matched_quotes": 34,
+            "assigned_quotes": 34,
+            "coverage": 1.0,
+            "accuracy_including_abstentions": 0.7352941176470589,
+            "accuracy_on_assigned_quotes": 0.7352941176470589,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "19": {
+          "chapter_title": "Chapter Nineteen",
+          "reference_dialogue_rows": 116,
+          "predicted_quotes_starting_in_chapter": 116,
+          "exact_span_matches": 114,
+          "exact_span_precision": 0.9827586206896551,
+          "exact_span_recall": 0.9827586206896551,
+          "exact_span_f1": 0.9827586206896551,
+          "speaker_cluster_quality": {
+            "coverage": 1.0,
+            "unknown_abstentions": 0,
+            "including_unknown_as_singleton": {
+              "items": 114,
+              "precision": 0.6436285419225528,
+              "recall": 0.40494826810616313,
+              "f1": 0.4971238365420176,
+              "predicted_clusters": 5,
+              "reference_clusters": 3
+            },
+            "assigned_only": {
+              "items": 114,
+              "precision": 0.6436285419225528,
+              "recall": 0.40494826810616313,
+              "f1": 0.4971238365420176,
+              "predicted_clusters": 5,
+              "reference_clusters": 3
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 86,
+            "matched_quotes": 114,
+            "assigned_quotes": 114,
+            "coverage": 1.0,
+            "accuracy_including_abstentions": 0.7543859649122807,
+            "accuracy_on_assigned_quotes": 0.7543859649122807,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "2": {
+          "chapter_title": "Chapter Two",
+          "reference_dialogue_rows": 96,
+          "predicted_quotes_starting_in_chapter": 99,
+          "exact_span_matches": 95,
+          "exact_span_precision": 0.9595959595959596,
+          "exact_span_recall": 0.9895833333333334,
+          "exact_span_f1": 0.9743589743589745,
+          "speaker_cluster_quality": {
+            "coverage": 1.0,
+            "unknown_abstentions": 0,
+            "including_unknown_as_singleton": {
+              "items": 95,
+              "precision": 0.5202802460697196,
+              "recall": 0.545588972431078,
+              "f1": 0.5326341354122786,
+              "predicted_clusters": 9,
+              "reference_clusters": 11
+            },
+            "assigned_only": {
+              "items": 95,
+              "precision": 0.5202802460697196,
+              "recall": 0.545588972431078,
+              "f1": 0.5326341354122786,
+              "predicted_clusters": 9,
+              "reference_clusters": 11
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 60,
+            "matched_quotes": 95,
+            "assigned_quotes": 95,
+            "coverage": 1.0,
+            "accuracy_including_abstentions": 0.631578947368421,
+            "accuracy_on_assigned_quotes": 0.631578947368421,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "20": {
+          "chapter_title": "Chapter Twenty",
+          "reference_dialogue_rows": 133,
+          "predicted_quotes_starting_in_chapter": 133,
+          "exact_span_matches": 130,
+          "exact_span_precision": 0.9774436090225563,
+          "exact_span_recall": 0.9774436090225563,
+          "exact_span_f1": 0.9774436090225563,
+          "speaker_cluster_quality": {
+            "coverage": 1.0,
+            "unknown_abstentions": 0,
+            "including_unknown_as_singleton": {
+              "items": 130,
+              "precision": 0.5688061190945809,
+              "recall": 0.49612848689771727,
+              "f1": 0.5299873205671713,
+              "predicted_clusters": 7,
+              "reference_clusters": 5
+            },
+            "assigned_only": {
+              "items": 130,
+              "precision": 0.5688061190945809,
+              "recall": 0.49612848689771727,
+              "f1": 0.5299873205671713,
+              "predicted_clusters": 7,
+              "reference_clusters": 5
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 86,
+            "matched_quotes": 130,
+            "assigned_quotes": 130,
+            "coverage": 1.0,
+            "accuracy_including_abstentions": 0.6615384615384615,
+            "accuracy_on_assigned_quotes": 0.6615384615384615,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "21": {
+          "chapter_title": "Chapter Twenty-One",
+          "reference_dialogue_rows": 127,
+          "predicted_quotes_starting_in_chapter": 127,
+          "exact_span_matches": 127,
+          "exact_span_precision": 1.0,
+          "exact_span_recall": 1.0,
+          "exact_span_f1": 1.0,
+          "speaker_cluster_quality": {
+            "coverage": 1.0,
+            "unknown_abstentions": 0,
+            "including_unknown_as_singleton": {
+              "items": 127,
+              "precision": 0.39039987648602775,
+              "recall": 0.492320861208138,
+              "f1": 0.4354763521455722,
+              "predicted_clusters": 7,
+              "reference_clusters": 7
+            },
+            "assigned_only": {
+              "items": 127,
+              "precision": 0.39039987648602775,
+              "recall": 0.492320861208138,
+              "f1": 0.4354763521455722,
+              "predicted_clusters": 7,
+              "reference_clusters": 7
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 61,
+            "matched_quotes": 127,
+            "assigned_quotes": 127,
+            "coverage": 1.0,
+            "accuracy_including_abstentions": 0.48031496062992124,
+            "accuracy_on_assigned_quotes": 0.48031496062992124,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "22": {
+          "chapter_title": "Chapter Twenty-Two",
+          "reference_dialogue_rows": 14,
+          "predicted_quotes_starting_in_chapter": 14,
+          "exact_span_matches": 14,
+          "exact_span_precision": 1.0,
+          "exact_span_recall": 1.0,
+          "exact_span_f1": 1.0,
+          "speaker_cluster_quality": {
+            "coverage": 1.0,
+            "unknown_abstentions": 0,
+            "including_unknown_as_singleton": {
+              "items": 14,
+              "precision": 0.4904761904761904,
+              "recall": 0.7976190476190476,
+              "f1": 0.6074289235102543,
+              "predicted_clusters": 5,
+              "reference_clusters": 9
+            },
+            "assigned_only": {
+              "items": 14,
+              "precision": 0.4904761904761904,
+              "recall": 0.7976190476190476,
+              "f1": 0.6074289235102543,
+              "predicted_clusters": 5,
+              "reference_clusters": 9
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 8,
+            "matched_quotes": 14,
+            "assigned_quotes": 14,
+            "coverage": 1.0,
+            "accuracy_including_abstentions": 0.5714285714285714,
+            "accuracy_on_assigned_quotes": 0.5714285714285714,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "23": {
+          "chapter_title": "Chapter Twenty-Three",
+          "reference_dialogue_rows": 88,
+          "predicted_quotes_starting_in_chapter": 89,
+          "exact_span_matches": 56,
+          "exact_span_precision": 0.6292134831460674,
+          "exact_span_recall": 0.6363636363636364,
+          "exact_span_f1": 0.6327683615819208,
+          "speaker_cluster_quality": {
+            "coverage": 1.0,
+            "unknown_abstentions": 0,
+            "including_unknown_as_singleton": {
+              "items": 56,
+              "precision": 0.5558427318295739,
+              "recall": 0.43994708994709,
+              "f1": 0.4911506163024582,
+              "predicted_clusters": 7,
+              "reference_clusters": 7
+            },
+            "assigned_only": {
+              "items": 56,
+              "precision": 0.5558427318295739,
+              "recall": 0.43994708994709,
+              "f1": 0.4911506163024582,
+              "predicted_clusters": 7,
+              "reference_clusters": 7
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 36,
+            "matched_quotes": 56,
+            "assigned_quotes": 56,
+            "coverage": 1.0,
+            "accuracy_including_abstentions": 0.6428571428571429,
+            "accuracy_on_assigned_quotes": 0.6428571428571429,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "24": {
+          "chapter_title": "Chapter Twenty-Four",
+          "reference_dialogue_rows": 49,
+          "predicted_quotes_starting_in_chapter": 49,
+          "exact_span_matches": 49,
+          "exact_span_precision": 1.0,
+          "exact_span_recall": 1.0,
+          "exact_span_f1": 1.0,
+          "speaker_cluster_quality": {
+            "coverage": 1.0,
+            "unknown_abstentions": 0,
+            "including_unknown_as_singleton": {
+              "items": 49,
+              "precision": 0.6129251700680275,
+              "recall": 0.6290010741138556,
+              "f1": 0.6208590761815724,
+              "predicted_clusters": 6,
+              "reference_clusters": 8
+            },
+            "assigned_only": {
+              "items": 49,
+              "precision": 0.6129251700680275,
+              "recall": 0.6290010741138556,
+              "f1": 0.6208590761815724,
+              "predicted_clusters": 6,
+              "reference_clusters": 8
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 36,
+            "matched_quotes": 49,
+            "assigned_quotes": 49,
+            "coverage": 1.0,
+            "accuracy_including_abstentions": 0.7346938775510204,
+            "accuracy_on_assigned_quotes": 0.7346938775510204,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "25": {
+          "chapter_title": "Chapter Twenty-Five",
+          "reference_dialogue_rows": 132,
+          "predicted_quotes_starting_in_chapter": 133,
+          "exact_span_matches": 90,
+          "exact_span_precision": 0.6766917293233082,
+          "exact_span_recall": 0.6818181818181818,
+          "exact_span_f1": 0.6792452830188679,
+          "speaker_cluster_quality": {
+            "coverage": 0.8333333333333334,
+            "unknown_abstentions": 15,
+            "including_unknown_as_singleton": {
+              "items": 90,
+              "precision": 0.6079098915989162,
+              "recall": 0.5398417019560395,
+              "f1": 0.5718573816137454,
+              "predicted_clusters": 18,
+              "reference_clusters": 9
+            },
+            "assigned_only": {
+              "items": 75,
+              "precision": 0.5294918699186992,
+              "recall": 0.7165432098765432,
+              "f1": 0.6089777249889693,
+              "predicted_clusters": 3,
+              "reference_clusters": 9
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 51,
+            "matched_quotes": 90,
+            "assigned_quotes": 75,
+            "coverage": 0.8333333333333334,
+            "accuracy_including_abstentions": 0.5666666666666667,
+            "accuracy_on_assigned_quotes": 0.68,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "26": {
+          "chapter_title": "Chapter Twenty-Six",
+          "reference_dialogue_rows": 111,
+          "predicted_quotes_starting_in_chapter": 114,
+          "exact_span_matches": 79,
+          "exact_span_precision": 0.6929824561403509,
+          "exact_span_recall": 0.7117117117117117,
+          "exact_span_f1": 0.7022222222222222,
+          "speaker_cluster_quality": {
+            "coverage": 1.0,
+            "unknown_abstentions": 0,
+            "including_unknown_as_singleton": {
+              "items": 79,
+              "precision": 0.5782478347768152,
+              "recall": 0.4363595001706176,
+              "f1": 0.4973824404118387,
+              "predicted_clusters": 3,
+              "reference_clusters": 2
+            },
+            "assigned_only": {
+              "items": 79,
+              "precision": 0.5782478347768152,
+              "recall": 0.4363595001706176,
+              "f1": 0.4973824404118387,
+              "predicted_clusters": 3,
+              "reference_clusters": 2
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 55,
+            "matched_quotes": 79,
+            "assigned_quotes": 79,
+            "coverage": 1.0,
+            "accuracy_including_abstentions": 0.6962025316455697,
+            "accuracy_on_assigned_quotes": 0.6962025316455697,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "27": {
+          "chapter_title": "Chapter Twenty-Seven",
+          "reference_dialogue_rows": 114,
+          "predicted_quotes_starting_in_chapter": 116,
+          "exact_span_matches": 112,
+          "exact_span_precision": 0.9655172413793104,
+          "exact_span_recall": 0.9824561403508771,
+          "exact_span_f1": 0.9739130434782608,
+          "speaker_cluster_quality": {
+            "coverage": 1.0,
+            "unknown_abstentions": 0,
+            "including_unknown_as_singleton": {
+              "items": 112,
+              "precision": 0.7275396337896339,
+              "recall": 0.5250598594701038,
+              "f1": 0.6099345559886866,
+              "predicted_clusters": 8,
+              "reference_clusters": 7
+            },
+            "assigned_only": {
+              "items": 112,
+              "precision": 0.7275396337896339,
+              "recall": 0.5250598594701038,
+              "f1": 0.6099345559886866,
+              "predicted_clusters": 8,
+              "reference_clusters": 7
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 92,
+            "matched_quotes": 112,
+            "assigned_quotes": 112,
+            "coverage": 1.0,
+            "accuracy_including_abstentions": 0.8214285714285714,
+            "accuracy_on_assigned_quotes": 0.8214285714285714,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "28": {
+          "chapter_title": "Chapter Twenty-Eight",
+          "reference_dialogue_rows": 164,
+          "predicted_quotes_starting_in_chapter": 167,
+          "exact_span_matches": 142,
+          "exact_span_precision": 0.8502994011976048,
+          "exact_span_recall": 0.8658536585365854,
+          "exact_span_f1": 0.8580060422960725,
+          "speaker_cluster_quality": {
+            "coverage": 1.0,
+            "unknown_abstentions": 0,
+            "including_unknown_as_singleton": {
+              "items": 142,
+              "precision": 0.5838984958703274,
+              "recall": 0.5014706122916355,
+              "f1": 0.5395545792456149,
+              "predicted_clusters": 7,
+              "reference_clusters": 4
+            },
+            "assigned_only": {
+              "items": 142,
+              "precision": 0.5838984958703274,
+              "recall": 0.5014706122916355,
+              "f1": 0.5395545792456149,
+              "predicted_clusters": 7,
+              "reference_clusters": 4
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 103,
+            "matched_quotes": 142,
+            "assigned_quotes": 142,
+            "coverage": 1.0,
+            "accuracy_including_abstentions": 0.7253521126760564,
+            "accuracy_on_assigned_quotes": 0.7253521126760564,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "29": {
+          "chapter_title": "Chapter Twenty-Nine",
+          "reference_dialogue_rows": 49,
+          "predicted_quotes_starting_in_chapter": 49,
+          "exact_span_matches": 30,
+          "exact_span_precision": 0.6122448979591837,
+          "exact_span_recall": 0.6122448979591837,
+          "exact_span_f1": 0.6122448979591837,
+          "speaker_cluster_quality": {
+            "coverage": 1.0,
+            "unknown_abstentions": 0,
+            "including_unknown_as_singleton": {
+              "items": 30,
+              "precision": 0.69377990430622,
+              "recall": 0.7155555555555556,
+              "f1": 0.7044995020671756,
+              "predicted_clusters": 2,
+              "reference_clusters": 2
+            },
+            "assigned_only": {
+              "items": 30,
+              "precision": 0.69377990430622,
+              "recall": 0.7155555555555556,
+              "f1": 0.7044995020671756,
+              "predicted_clusters": 2,
+              "reference_clusters": 2
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 24,
+            "matched_quotes": 30,
+            "assigned_quotes": 30,
+            "coverage": 1.0,
+            "accuracy_including_abstentions": 0.8,
+            "accuracy_on_assigned_quotes": 0.8,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "3": {
+          "chapter_title": "Chapter Three",
+          "reference_dialogue_rows": 72,
+          "predicted_quotes_starting_in_chapter": 76,
+          "exact_span_matches": 14,
+          "exact_span_precision": 0.18421052631578946,
+          "exact_span_recall": 0.19444444444444445,
+          "exact_span_f1": 0.18918918918918917,
+          "speaker_cluster_quality": {
+            "coverage": 1.0,
+            "unknown_abstentions": 0,
+            "including_unknown_as_singleton": {
+              "items": 14,
+              "precision": 0.510204081632653,
+              "recall": 1.0,
+              "f1": 0.6756756756756755,
+              "predicted_clusters": 1,
+              "reference_clusters": 2
+            },
+            "assigned_only": {
+              "items": 14,
+              "precision": 0.510204081632653,
+              "recall": 1.0,
+              "f1": 0.6756756756756755,
+              "predicted_clusters": 1,
+              "reference_clusters": 2
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 8,
+            "matched_quotes": 14,
+            "assigned_quotes": 14,
+            "coverage": 1.0,
+            "accuracy_including_abstentions": 0.5714285714285714,
+            "accuracy_on_assigned_quotes": 0.5714285714285714,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "4": {
+          "chapter_title": "Chapter Four",
+          "reference_dialogue_rows": 47,
+          "predicted_quotes_starting_in_chapter": 50,
+          "exact_span_matches": 29,
+          "exact_span_precision": 0.58,
+          "exact_span_recall": 0.6170212765957447,
+          "exact_span_f1": 0.5979381443298969,
+          "speaker_cluster_quality": {
+            "coverage": 1.0,
+            "unknown_abstentions": 0,
+            "including_unknown_as_singleton": {
+              "items": 29,
+              "precision": 0.478735632183908,
+              "recall": 0.8804597701149427,
+              "f1": 0.6202308570873126,
+              "predicted_clusters": 2,
+              "reference_clusters": 4
+            },
+            "assigned_only": {
+              "items": 29,
+              "precision": 0.478735632183908,
+              "recall": 0.8804597701149427,
+              "f1": 0.6202308570873126,
+              "predicted_clusters": 2,
+              "reference_clusters": 4
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 15,
+            "matched_quotes": 29,
+            "assigned_quotes": 29,
+            "coverage": 1.0,
+            "accuracy_including_abstentions": 0.5172413793103449,
+            "accuracy_on_assigned_quotes": 0.5172413793103449,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "5": {
+          "chapter_title": "Chapter Five",
+          "reference_dialogue_rows": 162,
+          "predicted_quotes_starting_in_chapter": 168,
+          "exact_span_matches": 81,
+          "exact_span_precision": 0.48214285714285715,
+          "exact_span_recall": 0.5,
+          "exact_span_f1": 0.4909090909090909,
+          "speaker_cluster_quality": {
+            "coverage": 1.0,
+            "unknown_abstentions": 0,
+            "including_unknown_as_singleton": {
+              "items": 81,
+              "precision": 0.44377484829462227,
+              "recall": 0.6426611796982175,
+              "f1": 0.5250136412584047,
+              "predicted_clusters": 5,
+              "reference_clusters": 4
+            },
+            "assigned_only": {
+              "items": 81,
+              "precision": 0.44377484829462227,
+              "recall": 0.6426611796982175,
+              "f1": 0.5250136412584047,
+              "predicted_clusters": 5,
+              "reference_clusters": 4
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 39,
+            "matched_quotes": 81,
+            "assigned_quotes": 81,
+            "coverage": 1.0,
+            "accuracy_including_abstentions": 0.48148148148148145,
+            "accuracy_on_assigned_quotes": 0.48148148148148145,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "6": {
+          "chapter_title": "Chapter Six",
+          "reference_dialogue_rows": 62,
+          "predicted_quotes_starting_in_chapter": 63,
+          "exact_span_matches": 24,
+          "exact_span_precision": 0.38095238095238093,
+          "exact_span_recall": 0.3870967741935484,
+          "exact_span_f1": 0.384,
+          "speaker_cluster_quality": {
+            "coverage": 1.0,
+            "unknown_abstentions": 0,
+            "including_unknown_as_singleton": {
+              "items": 24,
+              "precision": 0.7486111111111112,
+              "recall": 0.4430555555555557,
+              "f1": 0.5566595441595443,
+              "predicted_clusters": 8,
+              "reference_clusters": 6
+            },
+            "assigned_only": {
+              "items": 24,
+              "precision": 0.7486111111111112,
+              "recall": 0.4430555555555557,
+              "f1": 0.5566595441595443,
+              "predicted_clusters": 8,
+              "reference_clusters": 6
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 20,
+            "matched_quotes": 24,
+            "assigned_quotes": 24,
+            "coverage": 1.0,
+            "accuracy_including_abstentions": 0.8333333333333334,
+            "accuracy_on_assigned_quotes": 0.8333333333333334,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "7": {
+          "chapter_title": "Chapter Seven",
+          "reference_dialogue_rows": 156,
+          "predicted_quotes_starting_in_chapter": 156,
+          "exact_span_matches": 155,
+          "exact_span_precision": 0.9935897435897436,
+          "exact_span_recall": 0.9935897435897436,
+          "exact_span_f1": 0.9935897435897436,
+          "speaker_cluster_quality": {
+            "coverage": 1.0,
+            "unknown_abstentions": 0,
+            "including_unknown_as_singleton": {
+              "items": 155,
+              "precision": 0.6100969138388488,
+              "recall": 0.5273172960603433,
+              "f1": 0.5656948051823183,
+              "predicted_clusters": 8,
+              "reference_clusters": 5
+            },
+            "assigned_only": {
+              "items": 155,
+              "precision": 0.6100969138388488,
+              "recall": 0.5273172960603433,
+              "f1": 0.5656948051823183,
+              "predicted_clusters": 8,
+              "reference_clusters": 5
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 113,
+            "matched_quotes": 155,
+            "assigned_quotes": 155,
+            "coverage": 1.0,
+            "accuracy_including_abstentions": 0.7290322580645161,
+            "accuracy_on_assigned_quotes": 0.7290322580645161,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "8": {
+          "chapter_title": "Chapter Eight",
+          "reference_dialogue_rows": 135,
+          "predicted_quotes_starting_in_chapter": 136,
+          "exact_span_matches": 115,
+          "exact_span_precision": 0.8455882352941176,
+          "exact_span_recall": 0.8518518518518519,
+          "exact_span_f1": 0.8487084870848709,
+          "speaker_cluster_quality": {
+            "coverage": 1.0,
+            "unknown_abstentions": 0,
+            "including_unknown_as_singleton": {
+              "items": 115,
+              "precision": 0.5401515151515149,
+              "recall": 0.4262041750338578,
+              "f1": 0.476459823741046,
+              "predicted_clusters": 11,
+              "reference_clusters": 6
+            },
+            "assigned_only": {
+              "items": 115,
+              "precision": 0.5401515151515149,
+              "recall": 0.4262041750338578,
+              "f1": 0.476459823741046,
+              "predicted_clusters": 11,
+              "reference_clusters": 6
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 73,
+            "matched_quotes": 115,
+            "assigned_quotes": 115,
+            "coverage": 1.0,
+            "accuracy_including_abstentions": 0.6347826086956522,
+            "accuracy_on_assigned_quotes": 0.6347826086956522,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        },
+        "9": {
+          "chapter_title": "Chapter Nine",
+          "reference_dialogue_rows": 101,
+          "predicted_quotes_starting_in_chapter": 101,
+          "exact_span_matches": 98,
+          "exact_span_precision": 0.9702970297029703,
+          "exact_span_recall": 0.9702970297029703,
+          "exact_span_f1": 0.9702970297029703,
+          "speaker_cluster_quality": {
+            "coverage": 1.0,
+            "unknown_abstentions": 0,
+            "including_unknown_as_singleton": {
+              "items": 98,
+              "precision": 0.6562426038912279,
+              "recall": 0.539466087904636,
+              "f1": 0.592151972577602,
+              "predicted_clusters": 13,
+              "reference_clusters": 9
+            },
+            "assigned_only": {
+              "items": 98,
+              "precision": 0.6562426038912279,
+              "recall": 0.539466087904636,
+              "f1": 0.592151972577602,
+              "predicted_clusters": 13,
+              "reference_clusters": 9
+            },
+            "note": "B-cubed on exact-span-matched quotes; unknown char_id=0 is a singleton per row, not a shared cluster."
+          },
+          "oracle_majority_alignment": {
+            "correct_after_same_sample_majority_mapping": 75,
+            "matched_quotes": 98,
+            "assigned_quotes": 98,
+            "coverage": 1.0,
+            "accuracy_including_abstentions": 0.7653061224489796,
+            "accuracy_on_assigned_quotes": 0.7653061224489796,
+            "interpretation": "Optimistic diagnostic only: each predicted ID is mapped to its most common reference identity using this same evaluation sample. Not deployable and not independent test accuracy."
+          }
+        }
+      }
+    }
+  },
+  "settings_note": "The ZIPs do not preserve model_params, package commit, checkpoint hash or CLI invocation; exact historical setting changes cannot be recovered from output alone."
+}

@@ -1,0 +1,13 @@
+curated-transformers==0.1.1
+huggingface_hub==0.36.2
+numpy==2.4.6
+pocket-tts==4.0.1
+safetensors==0.8.0
+spacy==3.8.18
+spacy-curated-transformers==0.3.1
+spacy-legacy==3.0.12
+spacy-loggers==1.0.5
+torch==2.15.0
+torchaudio==2.11.0
+torchvision==0.29.2
+transformers==4.57.6
