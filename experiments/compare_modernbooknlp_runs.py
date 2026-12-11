@@ -365,7 +365,7 @@ def analyze(run, dialogue, min_dominant_identity_overlap: float = 0.80):
             "reference_speaker": ref.get("Speaker", "") if ref else "",
             "reference_identity": ref.get("_identity", "") if ref else "",
             "chapter": ref.get("_chapter", "") if ref else "",
-            "exact_span_status": "duplicate_exact_span" if duplicate else ("exact" if ref else "unmatched"),
+            "status": "duplicate_exact_span" if duplicate else ("exact" if ref else "unmatched"),
             **{key: value for key, value in overlap_detail.items() if not key.startswith("_")},
         })
 
