@@ -1,5 +1,9 @@
 import unittest
-from experiments.compare_modernbooknlp_runs import (\n    align_overlaps, analyze, cluster_metrics, dialogue_overlap_metrics,\n    interval_intersection_length, majority_alignment, merge_intervals, scores,\n    weighted_b_cubed,\n)
+from experiments.compare_modernbooknlp_runs import (
+    align_overlaps, analyze, cluster_metrics, dialogue_overlap_metrics,
+    interval_intersection_length, majority_alignment, merge_intervals, scores,
+    weighted_b_cubed,
+)
 
 
 class ModernBookNLPComparisonTests(unittest.TestCase):
