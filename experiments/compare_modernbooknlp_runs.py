@@ -149,7 +149,7 @@ def analyze(run, dialogue):
         clusters.append({"char_id": cid, "entity_mention_count": c.get("count", ""),
                          "quote_assignments": quote_counts.get(cid, 0),
                          "proper_mentions": "; ".join(f"{m.get('n')} ({m.get('c')})" for m in names[:20]),
-                         "gender_guess": c.get("g", {}).get("argmax", "")})
+                         "gender_guess": (c.get("g") or {}).get("argmax", "")})
     clusters.sort(key=lambda x: int(x["quote_assignments"]), reverse=True)
     chapters = {}
     for chapter in sorted({r["_chapter"] for r in dialogue if r["_chapter"]}):
