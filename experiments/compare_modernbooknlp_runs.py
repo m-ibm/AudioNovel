@@ -517,7 +517,7 @@ def main():
             "speaker_alignment": "dominant overlapping reference identity; ties and low-coverage spans excluded",
         },
         "run_comparison": comp, "runs": {"v2": public(v2), "v3": public(v3)},
-        "settings_note": "The ZIPs do not preserve model_params, package commit, checkpoint hash or CLI invocation; exact historical setting changes cannot be recovered from output alone."}
+        "settings_note": "The user confirmed that the V2/V3 experiment compared pronominalCorefOnly=True versus False. The ZIPs themselves do not preserve the per-run parameter values, package commit, checkpoint hash or CLI invocation; new runs should retain a provenance manifest."}
     a.output_dir.mkdir(parents=True, exist_ok=True)
     (a.output_dir/"summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False)+"\n", encoding="utf-8")
     for name, run in (("v2", v2), ("v3", v3)):
