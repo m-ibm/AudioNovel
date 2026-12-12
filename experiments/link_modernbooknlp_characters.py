@@ -155,7 +155,7 @@ def merge_gender(records: list[dict[str, Any]]) -> dict[str, Any] | None:
         }
     else:
         combined = {
-            label: sum(float(g.get("inference", {}).get(label, 0.0)) for g in valid) / len(valid)
+            label: sum(float((g.get("inference") or {}).get(label, 0.0)) for g in valid) / len(valid)
             for label in labels
         }
     return {
