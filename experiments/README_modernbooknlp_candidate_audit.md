@@ -25,14 +25,20 @@ cp /path/to/AudioNovel/experiments/patches/modernbooknlp_candidate_audit/modern_
    /path/to/ModernBookNLP_QA/ModernBookNLP/booknlp/english/modern_qa.py
 ~~~
 
-Commit this one-file change in your fork and install that fork into the existing
-Python environment (editable install is appropriate). Confirm which source
-file Python imports before running:
+Commit this one-file change in your fork and install that fork into
+the same Python environment that currently runs ModernBookNLP. Do not assume
+the shared tts_comparison common environment is suitable: the earlier
+diagnostic showed that it did not have booknlp or torch-geometric installed.
 
 ~~~bash
-PY=tts_comparison/.venvs/common/bin/python
-$PY -c "import booknlp.english.modern_qa as m; print(m.__file__)"
+MBPY=/path/to/the/python-that-runs-ModernBookNLP
+$MBPY -m pip install -e /path/to/ModernBookNLP_QA/ModernBookNLP --no-deps
+$MBPY -c "import booknlp.english.modern_qa as m; print(m.__file__)"
 ~~~
+
+The --no-deps flag avoids changing the shared environment's dependency versions.
+If VoxNovel's proxy launches a separate interpreter, set
+VOXNOVEL_MODERNBOOKNLP_PYTHON to this same MBPY path before starting VoxNovel.
 
 The patch does nothing unless MODERNBOOKNLP_QA_AUDIT is set. Run the usual
 VoxNovel/ModernBookNLP command with these environment variables:
