@@ -41,7 +41,7 @@ def write_tsv(path: Path, fieldnames: list[str], rows: list[dict[str, Any]]) -> 
     with path.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(
             handle, fieldnames=fieldnames, delimiter="\t",
-            quoting=csv.QUOTE_MINIMAL, extrasaction="ignore",
+            quoting=csv.QUOTE_NONE, escapechar="\\", extrasaction="ignore",
         )
         writer.writeheader()
         writer.writerows(rows)
