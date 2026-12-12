@@ -144,11 +144,11 @@ def merge_gender(records: list[dict[str, Any]]) -> dict[str, Any] | None:
     weight_sum = sum(totals)
     labels = set()
     for g in valid:
-        labels.update((g.get("inference") or {}).keys())
+        labels.update(((g.get("inference") or {}).keys()))
     if weight_sum:
         combined = {
             label: sum(
-                float(g.get("inference", {}).get(label, 0.0)) * weight
+                float((g.get("inference") or {}).get(label, 0.0)) * weight
                 for g, weight in zip(valid, totals)
             ) / weight_sum
             for label in labels
