@@ -57,9 +57,10 @@ outputs.
 
 The JSONL contains one record per quote/context-window occurrence. Each record
 includes the top K mention candidates, entity-list index, token span, text,
-entity category, probability and logit. It also identifies the context window
-selected by ModernBookNLP's existing rule (highest top-1 probability across
-the quote's context-window copies).
+entity category, probability and logit. It also includes the full list of
+entity indices scored in that context graph (not just the top K), and
+identifies the context window selected by ModernBookNLP's existing rule
+(highest top-1 probability across the quote's context-window copies).
 
 Then join the candidate indices to the final .entities and .quotes
 outputs, because character/coreference IDs are assigned after quotation
@@ -81,9 +82,13 @@ candidate's final COREF ID and whether it matches the quote's final char_id.
 Interpretation:
 - If the correct person's mention appears high in the list but another mention
   wins, investigate the ranking/scoring model.
-- If the correct person's mention is absent from the top K, inspect the full
-  entity list and the context graph before concluding it was not a candidate:
-  the audit exports top K, not every scored mention.
+- If the correct person's mention is in scored_entity_indices but absent
+  from top K, the model considered it but ranked it lower. Increase
+  MODERNBOOKNLP_QA_AUDIT_TOP_K (for example, 50 or 100) on a targeted run to
+  inspect its exact rank.
+- If the correct mention is absent from scored_entity_indices, it was not a
+  mention candidate in that context graph; inspect entity extraction and
+  context/candidate construction.
 - If the selected mention text is correct but its final COREF ID is wrong or
   fragmented, the remaining problem is in character linking/coreference.
 - The score is a softmax over the mentions scored in that context graph. It is
