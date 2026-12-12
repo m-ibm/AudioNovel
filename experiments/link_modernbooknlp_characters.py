@@ -37,14 +37,12 @@ def read_tsv(path: Path) -> tuple[list[str], list[dict[str, str]]]:
         return list(reader.fieldnames or []), list(reader)
 
 def write_tsv(path: Path, fieldnames: list[str], rows: list[dict[str, Any]]) -> None:
+    """Write the same unquoted tab-delimited format emitted by ModernBookNLP."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.DictWriter(
-            handle, fieldnames=fieldnames, delimiter="\t",
-            quoting=csv.QUOTE_NONE, escapechar="\\", extrasaction="ignore",
-        )
-        writer.writeheader()
-        writer.writerows(rows)
+        handle.write("\t".join(fieldnames) + "\n")
+        for row in rows:
+            handle.write("\t".join(str(row.get(field, "")) for field in fieldnames) + "\n")
 
 def build_suggestions(entities: list[dict[str, str]],
                       quotes: list[dict[str, str]],
