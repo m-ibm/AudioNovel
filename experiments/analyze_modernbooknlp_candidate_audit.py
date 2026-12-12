@@ -99,6 +99,9 @@ def analyze(audit_rows: list[dict[str, Any]],
                 ),
                 "top1_probability": context_record.get("top1_probability", ""),
                 "candidate_count": context_record.get("candidate_count", ""),
+                "scored_entity_indices_json": json.dumps(
+                    context_record.get("scored_entity_indices", []), ensure_ascii=False
+                ),
                 "candidate_rank": rank,
                 "candidate_probability": candidate.get("probability", ""),
                 "candidate_logit": candidate.get("logit", ""),
