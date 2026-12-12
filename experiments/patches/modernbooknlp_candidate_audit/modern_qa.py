@@ -500,6 +500,10 @@ class GraphQuotationAttribution:
                                     "top1_entity_index": int(mg) if mg is not None else None,
                                     "top1_probability": float(val),
                                     "candidate_count": candidate_count,
+                                    "scored_entity_indices": [
+                                        int(entity_index) for entity_index in m_gidx
+                                        if entity_index is not None and entity_index >= 0
+                                    ],
                                     "candidates": candidates,
                                 })
 
