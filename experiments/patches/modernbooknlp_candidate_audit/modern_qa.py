@@ -528,7 +528,7 @@ class GraphQuotationAttribution:
                     )
                     row["final_selected_entity_index"] = best_mention.get(quote_idx)
                     row["final_selected_confidence"] = best_score.get(quote_idx)
-                    audit_out.write(json.dumps(row, ensure_ascii=False) + "\\n")
+                    audit_out.write(json.dumps(row, ensure_ascii=False) + "\n")
             print(
                 f"Quotation-attribution candidate audit written: {audit_file} "
                 f"({len(audit_rows)} quote/context records, top {audit_top_k})",
