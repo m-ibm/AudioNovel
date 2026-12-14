@@ -38,11 +38,15 @@ mark and performs conservative offline English spelling correction. The same
 canonical text is used to generate the text rows consumed by TTS. This stage
 does not classify quotations as dialogue or change speaker attribution.
 
-The spelling pass considers lowercase alphabetic words of at least five
-characters. A candidate must be one edit away, and the most frequent candidate
-must be at least three times as common as the runner-up. Ambiguous candidates,
-capitalized/mixed-case words and short words are left unchanged. The audit log
-is written to `Working_files/Book/Chapter_Book.txt.preprocessing.json`.
+Stage A considers lowercase dictionary-unknown words from three
+characters upward. It generates one-edit candidates and uses local grammatical
+context to identify an expected part of speech. A correction is made only when
+exactly one candidate receives that POS; ambiguous and context-free cases are
+left unchanged. Capitalized/mixed-case words and protected vocabulary are
+skipped. Dictionary-known real-word substitutions (such as `form` for
+`from`) are deliberately not attempted and are recorded as a limitation in
+the audit report. The audit log is written to
+`Working_files/Book/Chapter_Book.txt.preprocessing.json`.
 
 An optional protected vocabulary can be placed at
 `Working_files/Book/protected_vocabulary.txt`, one name or invented term per
