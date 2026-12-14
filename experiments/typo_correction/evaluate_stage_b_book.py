@@ -77,6 +77,8 @@ def evaluate(args) -> dict[str, Any]:
         "source_sha256": _sha256(source_path),
         "reference_sha256": _sha256(reference_path),
         "candidate_policy": "Stage A dictionary candidates, without POS filtering",
+        "runner_version": "stage-b-book-v1",
+        "timeout": args.timeout if args.ranker == "qwen" else None,
     }
     checkpoint = args.checkpoint or (
         output_dir / f"stage_b_{args.ranker}_{_safe_name(args.model)}.checkpoint.json"
