@@ -269,6 +269,10 @@ def evaluate(args):
         "reference_sha256": _sha256(reference_path),
         "method": "whole-sentence constrained proofread" if args.ranker == "qwen"
                   else "unfiltered dictionary candidate selection; MLM cannot generate prose",
+        "runner_version": "naive-book-v1",
+        "timeout": args.timeout if args.ranker == "qwen" else None,
+        "num_predict": args.num_predict if args.ranker == "qwen" else None,
+        "spacy_model": args.spacy_model if args.ranker == "qwen" else None,
     }
     checkpoint = args.checkpoint or (
         output_dir / f"naive_{args.ranker}_{_safe_name(args.model)}.checkpoint.json"
