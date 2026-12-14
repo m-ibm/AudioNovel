@@ -18,6 +18,16 @@ Run from the repository root:
 
 The fixture runner exercises production Stage A control flow with deterministic test doubles. The real runner uses the installed pyspellchecker dictionary and en_core_web_sm; it also reports whether the dictionary generated each gold candidate. Neither result is a book-level estimate.
 
+### Evaluation against the corrected book CSV
+
+The project Library includes a corrected book CSV with Start Location and End Location character offsets into the original Chapter_Book.txt. The book-reference evaluator uses those offsets row by row, ignoring punctuation and whitespace when aligning tokens:
+
+    python experiments/typo_correction/evaluate_stage_a_book.py --source Working_files/Book/Chapter_Book.txt --reference 'Working_files/Book/book.csv'
+
+It runs the production Stage A function and writes overall precision, recall and F1, separate 3–4 and 5+ character metrics, plus false-positive, false-negative, excluded-edit and complex-alignment CSVs. Only one-word, one-edit, lowercase corrections of at least three characters that the installed dictionary can generate are included in the recall gold set. Dictionary-known words, protected vocabulary, unavailable candidates and token-count changes are reported separately. The reference CSV and source text are user data and are not committed.
+
+The original/corrected pair used to build this evaluator must come from the same processing run. The evaluator reports a live book-level F1 only when run with the project's real pyspellchecker package and spaCy model; fixture or alternative-dictionary scores must not be presented as production Stage A metrics.
+
 The deterministic fixture run currently records 11 correct corrections from 11 applied (100% precision), 11/16 errors recovered (68.75% recall), 0 false corrections, 3/6 short errors recovered (50% coverage), 4/4 clean controls preserved (100%), and 75% exact case accuracy. These scores are for the labelled synthetic set and deterministic doubles only.
 
 ## Experiment 1: DistilRoBERTa masked-LM ranker
