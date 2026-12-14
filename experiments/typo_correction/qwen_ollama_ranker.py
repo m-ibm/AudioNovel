@@ -55,8 +55,8 @@ class QwenOllamaRanker:
                         "You are a conservative OCR proofreader. Decide only whether the "
                         "marked token is an obvious non-word typo. Choose exactly one item "
                         "from allowed_choices, or KEEP. Do not rewrite any text. Use the "
-                        "sentence context, but never invent a name or a replacement. Return "
-                        "JSON only in the form {\\"choice\\":\\"exact allowed value\\"}."
+                        "sentence context, but never invent a name or a replacement. Return a JSON object "
+                        "with one key named choice whose value is exactly one allowed choice."
                     ),
                 },
                 {
