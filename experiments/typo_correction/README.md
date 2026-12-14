@@ -18,6 +18,8 @@ Run from the repository root:
 
 The fixture runner exercises production Stage A control flow with deterministic test doubles. The real runner uses the installed pyspellchecker dictionary and en_core_web_sm; it also reports whether the dictionary generated each gold candidate. Neither result is a book-level estimate.
 
+The deterministic fixture run currently records 11 correct corrections from 11 applied (100% precision), 11/16 errors recovered (68.75% recall), 0 false corrections, 3/6 short errors recovered (50% coverage), 4/4 clean controls preserved (100%), and 75% exact case accuracy. These scores are for the labelled synthetic set and deterministic doubles only.
+
 ## Experiment 1: DistilRoBERTa masked-LM ranker
 
 The runner scores each supplied candidate and KEEP in context using mean subword pseudo-log-likelihood. It supports multi-subword words and only corrects when the best candidate beats KEEP by --min-margin.
@@ -33,6 +35,7 @@ Qwen receives the sentence, marked token, candidate list, and KEEP. The JSON res
     ollama pull qwen3:1.7b
     python experiments/typo_correction/qwen_ollama_ranker.py --model qwen3:1.7b
     python experiments/typo_correction/qwen_ollama_ranker.py --model qwen3:4b
+python experiments/typo_correction/qwen_ollama_ranker.py --model qwen3:8b
 
 Both rankers use the exact same JSONL cases and metric implementation. Keep result JSONs for every model/version/configuration.
 
