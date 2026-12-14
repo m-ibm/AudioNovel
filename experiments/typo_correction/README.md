@@ -20,9 +20,9 @@ The fixture runner exercises production Stage A control flow with deterministic 
 
 ### Evaluation against the corrected book CSV
 
-The project Library includes a corrected book CSV with Start Location and End Location character offsets into the original Chapter_Book.txt. The book-reference evaluator uses those offsets row by row, ignoring punctuation and whitespace when aligning tokens:
+When you have a corrected book CSV with Start Location and End Location character offsets into the original Chapter_Book.txt, the book-reference evaluator uses those offsets row by row, ignoring punctuation and whitespace when aligning tokens:
 
-    python experiments/typo_correction/evaluate_stage_a_book.py --source Working_files/Book/Chapter_Book.txt --reference 'Working_files/Book/book.csv'
+    python experiments/typo_correction/evaluate_stage_a_book.py --source Working_files/Book/Chapter_Book.txt --reference '/path/to/book(5).csv'
 
 It runs the production Stage A function and writes overall precision, recall and F1, separate 3–4 and 5+ character metrics, plus false-positive, false-negative, excluded-edit and complex-alignment CSVs. Only one-word, one-edit, lowercase corrections of at least three characters that the installed dictionary can generate are included in the recall gold set. Dictionary-known words, protected vocabulary, unavailable candidates and token-count changes are reported separately. The reference CSV and source text are user data and are not committed.
 
