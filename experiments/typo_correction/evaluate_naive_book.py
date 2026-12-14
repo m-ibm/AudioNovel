@@ -386,8 +386,18 @@ def evaluate(args):
                     if inside_spans(offset, spans):
                         evaluated_offsets.add(offset)
     else:
-        evaluated_offsets = {int(unit["offset"]) for unit in units
-                             if str(unit["id"]) in completed}
+        # Tokens without a spellchecker candidate are deterministic KEEP decisions.
+        # Only candidate-bearing tokens not yet processed in this partial run are
+        # withheld from scoring.
+        unprocessed_candidate_offsets = {
+            int(unit["offset"]) for unit in units
+            if str(unit["id"]) not in completed
+        }
+        all_covered_word_offsets = {
+            match.start() for match in WORD.finditer(source_text)
+            if inside_spans(match.start(), spans)
+        }
+        evaluated_offsets = all_covered_word_offsets - unprocessed_candidate_offsets
 
     raw_metrics, raw_by_length, raw_details = _score_groups(
         raw_gold, predictions, evaluated_offsets
@@ -423,6 +433,7 @@ def evaluate(args):
             "Token insertions, deletions, splits and merges are not treated as word corrections; a Qwen sentence containing such changes is rejected in full.",
             "Only word substitutions are applied to the saved text. Original punctuation, whitespace and all other characters are preserved exactly.",
             "DistilRoBERTa is a masked language model, not an instruction-following generator. Its naive baseline is therefore dictionary-candidate scoring without POS rules, with the output sentence reconstructed by the script.",
+            "For Distil, covered tokens with no dictionary candidates are scored as implicit KEEP decisions, so the full-run raw-reference metrics still include all one-word gold substitutions.",
             "Partial runs score only completed positions; use --resume with the same paths/model/settings to continue.",
         ],
     }
