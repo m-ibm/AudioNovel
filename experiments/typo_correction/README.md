@@ -1,0 +1,41 @@
+# OCR typo-correction experiments
+
+Stage A is the production default. It checks lowercase, dictionary-unknown tokens of at least three characters; it applies a one-edit candidate only when a strong local grammatical cue identifies an expected POS and exactly one candidate receives that POS. Ambiguous or context-free cases stay unchanged. Optional protected vocabulary remains supported.
+
+Dictionary-known real-word substitutions (such as "form" for "from") are deliberately out of scope. The preprocessing JSON records this limitation for future reconsideration.
+
+## Shared fixture and metrics
+
+The 20-case hand-labelled synthetic set contains 16 injected nonword errors, 4 clean controls, including 6 short (3–4 character) errors, same-POS ambiguities, and no-context cases. It is a reproducible logic fixture, not a representative sample of book OCR. Each runner reports correction precision/recall, false corrections, short-word coverage, clean-control preservation, exact case accuracy, and runtime.
+
+## Stage A evaluation
+
+Run from the repository root:
+
+    python -m unittest discover -s tests -v
+    python experiments/typo_correction/evaluate_stage_a_fixture.py
+    python experiments/typo_correction/evaluate_stage_a.py
+
+The fixture runner exercises production Stage A control flow with deterministic test doubles. The real runner uses the installed pyspellchecker dictionary and en_core_web_sm; it also reports whether the dictionary generated each gold candidate. Neither result is a book-level estimate.
+
+## Experiment 1: DistilRoBERTa masked-LM ranker
+
+The runner scores each supplied candidate and KEEP in context using mean subword pseudo-log-likelihood. It supports multi-subword words and only corrects when the best candidate beats KEEP by --min-margin.
+
+    python experiments/typo_correction/distilroberta_ranker.py --model distilroberta-base --device cpu --min-margin 0.35
+
+Uses torch and transformers from an existing environment; it does not create an environment. Model weights must be cached locally or downloaded on first use.
+
+## Experiment 2: Qwen3 through local Ollama
+
+Qwen receives the sentence, marked token, candidate list, and KEEP. The JSON response parser rejects anything outside that allowlist; the model cannot rewrite the sentence.
+
+    ollama pull qwen3:1.7b
+    python experiments/typo_correction/qwen_ollama_ranker.py --model qwen3:1.7b
+    python experiments/typo_correction/qwen_ollama_ranker.py --model qwen3:4b
+
+Both rankers use the exact same JSONL cases and metric implementation. Keep result JSONs for every model/version/configuration.
+
+## Interpretation
+
+Do not promote a ranker based only on this synthetic fixture. The current BookNLP audit files do not provide gold spelling-error labels. Actual book precision and recall need a manually checked OCR typo set. Valid-word substitution errors are deliberately not included.
