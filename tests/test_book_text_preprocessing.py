@@ -14,9 +14,8 @@ from book_text_preprocessing import (
 
 
 class FakeSpellChecker:
-    def __init__(self, candidates=None, frequencies=None, known=()):
+    def __init__(self, candidates=None, known=()):
         self._candidates = candidates or {}
-        self._frequencies = frequencies or {}
         self._known = set(known)
 
     def known(self, words):
@@ -26,7 +25,47 @@ class FakeSpellChecker:
         return self._candidates.get(word, set())
 
     def word_usage_frequency(self, word):
-        return self._frequencies.get(word, 0.0)
+        return 0.0
+
+
+class FakeToken:
+    def __init__(self, text, idx, pos, tag=""):
+        self.text = text
+        self.idx = idx
+        self.pos_ = pos
+        self.tag_ = tag
+
+
+class FakeNLP:
+    """Deterministic POS fixture; production uses en_core_web_sm."""
+    def __init__(self, candidate_pos=None, to_tag="IN"):
+        self.candidate_pos = candidate_pos or {}
+        self.to_tag = to_tag
+
+    def __call__(self, text):
+        import re
+        tokens = []
+        for match in re.finditer(r"[A-Za-z]+|[^\w\s]", text):
+            word = match.group(0)
+            lower = word.casefold()
+            if lower in self.candidate_pos:
+                pos = self.candidate_pos[lower]
+            elif lower in {"i", "you", "we", "they", "he", "she", "it"}:
+                pos = "PRON"
+            elif lower in {"the", "a", "an", "this", "that"}:
+                pos = "DET"
+            elif lower in {"to", "in", "on", "at", "of", "with", "from"}:
+                pos = "ADP"
+            elif word.isalpha():
+                pos = "NOUN"
+            else:
+                pos = "PUNCT"
+            tag = self.to_tag if lower == "to" else ""
+            tokens.append(FakeToken(word, match.start(), pos, tag))
+        return tokens
+
+    def pipe(self, texts, batch_size=64):
+        return [self(text) for text in texts]
 
 
 class BookTextPreprocessingTests(unittest.TestCase):
@@ -50,89 +89,122 @@ class BookTextPreprocessingTests(unittest.TestCase):
         first = normalize_em_dash_quote_spacing("shrug—“they”—pointing")
         self.assertEqual(normalize_em_dash_quote_spacing(first), first)
 
-    def test_clear_one_edit_typo_is_corrected(self):
-        spell = FakeSpellChecker(
-            candidates={"folowed": {"followed", "folded"}},
-            frequencies={"followed": 0.002, "folded": 0.0001},
-        )
+    def test_short_word_tel_is_corrected_by_expected_pos(self):
+        spell = FakeSpellChecker(candidates={"tel": {"tell", "ten"}})
+        nlp = FakeNLP({"tell": "VERB", "ten": "NUM"})
         corrected, changes = correct_obvious_typos(
-            "the witness folowed him.", spellchecker=spell
+            "I tel him the story.", spellchecker=spell, pos_tagger=nlp
         )
-        self.assertEqual(corrected, "the witness followed him.")
-        self.assertEqual(changes[0]["original"], "folowed")
-        self.assertEqual(changes[0]["replacement"], "followed")
-        self.assertIn("witness folowed him", changes[0]["context"])
+        self.assertEqual(corrected, "I tell him the story.")
+        self.assertEqual(changes[0]["expected_pos"], ["VERB"])
+        self.assertEqual(changes[0]["original"], "tel")
 
-    def test_ambiguous_candidates_are_not_corrected(self):
-        spell = FakeSpellChecker(
-            candidates={"wrold": {"world", "would"}},
-            frequencies={"world": 0.001, "would": 0.0008},
-        )
+    def test_short_word_cal_is_corrected_by_expected_pos(self):
+        spell = FakeSpellChecker(candidates={"cal": {"call", "can"}})
+        nlp = FakeNLP({"call": "VERB", "can": "AUX"})
         corrected, changes = correct_obvious_typos(
-            "a wrold of difference", spellchecker=spell
+            "They cal the guard.", spellchecker=spell, pos_tagger=nlp
         )
-        self.assertEqual(corrected, "a wrold of difference")
+        self.assertEqual(corrected, "They call the guard.")
+        self.assertEqual(len(changes), 1)
+
+    def test_prepositional_to_does_not_force_a_verb_candidate(self):
+        spell = FakeSpellChecker(candidates={"cal": {"call"}})
+        nlp = FakeNLP({"call": "VERB"}, to_tag="IN")
+        corrected, changes = correct_obvious_typos(
+            "She walked to cal.", spellchecker=spell, pos_tagger=nlp
+        )
+        self.assertEqual(corrected, "She walked to cal.")
         self.assertEqual(changes, [])
 
-    def test_short_titlecase_and_protected_words_are_untouched(self):
-        spell = FakeSpellChecker(
-            candidates={"cal": {"call"}, "borlu": {"borla"}, "beszel": {"bezel"}},
-            frequencies={"call": 0.01, "borla": 0.0001, "bezel": 0.002},
-        )
+    def test_infinitive_to_allows_a_verb_candidate(self):
+        spell = FakeSpellChecker(candidates={"cal": {"call"}})
+        nlp = FakeNLP({"call": "VERB"}, to_tag="TO")
         corrected, changes = correct_obvious_typos(
-            "cal Borlu and beszel", vocabulary=["beszel"], spellchecker=spell
+            "I want to cal him.", spellchecker=spell, pos_tagger=nlp
         )
-        self.assertEqual(corrected, "cal Borlu and beszel")
+        self.assertEqual(corrected, "I want to call him.")
+        self.assertEqual(len(changes), 1)
+
+    def test_same_pos_candidates_remain_ambiguous(self):
+        spell = FakeSpellChecker(candidates={"tel": {"tell", "telt"}})
+        nlp = FakeNLP({"tell": "VERB", "telt": "VERB"})
+        corrected, changes = correct_obvious_typos(
+            "I tel him.", spellchecker=spell, pos_tagger=nlp
+        )
+        self.assertEqual(corrected, "I tel him.")
+        self.assertEqual(changes, [])
+
+    def test_no_strong_contextual_pos_means_no_correction(self):
+        spell = FakeSpellChecker(candidates={"folowed": {"followed"}})
+        nlp = FakeNLP({"followed": "VERB"})
+        corrected, changes = correct_obvious_typos(
+            "The witness folowed him.", spellchecker=spell, pos_tagger=nlp
+        )
+        self.assertEqual(corrected, "The witness folowed him.")
+        self.assertEqual(changes, [])
+
+    def test_known_valid_word_is_not_examined(self):
+        spell = FakeSpellChecker(candidates={"form": {"from"}}, known={"form"})
+        corrected, changes = correct_obvious_typos(
+            "I form the room.", spellchecker=spell, pos_tagger=FakeNLP({"from": "ADP"})
+        )
+        self.assertEqual(corrected, "I form the room.")
+        self.assertEqual(changes, [])
+
+    def test_capitalized_and_protected_words_are_untouched(self):
+        spell = FakeSpellChecker(candidates={"borlu": {"borla"}, "beszel": {"bezel"}})
+        corrected, changes = correct_obvious_typos(
+            "I saw Borlu and beszel.", vocabulary=["beszel"],
+            spellchecker=spell, pos_tagger=FakeNLP({"borla": "VERB", "bezel": "VERB"})
+        )
+        self.assertEqual(corrected, "I saw Borlu and beszel.")
         self.assertEqual(changes, [])
 
     def test_optional_vocabulary_file_protects_invented_terms(self):
-        spell = FakeSpellChecker(
-            candidates={"ulqoma": {"qoma"}},
-            frequencies={"qoma": 0.001},
-        )
+        spell = FakeSpellChecker(candidates={"ulqoma": {"qoma"}})
         with tempfile.TemporaryDirectory() as directory:
             vocab = Path(directory) / "vocabulary.txt"
             vocab.write_text("ulqoma # invented place\n", encoding="utf-8")
             corrected, changes = correct_obvious_typos(
-                "the ulqoma district", vocabulary_path=vocab, spellchecker=spell
+                "I saw ulqoma.", vocabulary_path=vocab, spellchecker=spell,
+                pos_tagger=FakeNLP({"qoma": "VERB"})
             )
-        self.assertEqual(corrected, "the ulqoma district")
+        self.assertEqual(corrected, "I saw ulqoma.")
         self.assertEqual(changes, [])
 
-    def test_pipeline_order_and_idempotence(self):
-        spell = FakeSpellChecker(
-            candidates={"folowed": {"followed"}},
-            frequencies={"followed": 0.002},
-        )
-        original = "The man folowed—“the route.”"
-        processed, report = preprocess_book_text(original, spellchecker=spell)
-        self.assertEqual(processed, "The man followed — “the route.”")
+    def test_pipeline_order_idempotence_and_valid_word_scope_log(self):
+        spell = FakeSpellChecker(candidates={"folowed": {"followed"}})
+        nlp = FakeNLP({"followed": "VERB"})
+        original = "I folowed—“the route.”"
+        processed, report = preprocess_book_text(original, spellchecker=spell, pos_tagger=nlp)
+        self.assertEqual(processed, "I followed — “the route.”")
         self.assertEqual(report["dash_quote_spacing_changes"], 1)
         self.assertEqual(len(report["typo_corrections"]), 1)
-        repeated, report_again = preprocess_book_text(processed, spellchecker=spell)
+        self.assertIn("valid_word_substitution_errors", report["limitations"])
+        repeated, report_again = preprocess_book_text(processed, spellchecker=spell, pos_tagger=nlp)
         self.assertEqual(repeated, processed)
         self.assertEqual(report_again["typo_corrections"], [])
         self.assertEqual(report_again["dash_quote_spacing_changes"], 0)
 
     def test_file_copy_preserves_source_and_writes_audit_report(self):
-        spell = FakeSpellChecker(
-            candidates={"folowed": {"followed"}},
-            frequencies={"followed": 0.002},
-        )
+        spell = FakeSpellChecker(candidates={"folowed": {"followed"}})
+        nlp = FakeNLP({"followed": "VERB"})
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / "source.txt"
             output = Path(directory) / "Working_files" / "Book" / "Chapter_Book.txt"
-            source.write_text("the folowed path—“ahead.”", encoding="utf-8")
-            result = prepare_chapter_book_file(source, output, spellchecker=spell)
+            source.write_text("I folowed the path—“ahead.”", encoding="utf-8")
+            result = prepare_chapter_book_file(source, output, spellchecker=spell, pos_tagger=nlp)
             self.assertEqual(Path(result), output)
             self.assertEqual(source.read_text(encoding="utf-8"),
-                             "the folowed path—“ahead.”")
+                             "I folowed the path—“ahead.”")
             self.assertEqual(output.read_text(encoding="utf-8"),
-                             "the followed path — “ahead.”")
+                             "I followed the path — “ahead.”")
             report = json.loads(
                 Path(str(output) + ".preprocessing.json").read_text(encoding="utf-8")
             )
             self.assertEqual(report["typo_corrections"][0]["replacement"], "followed")
+            self.assertGreater(report["typo_correction_stats"]["tokens_scanned"], 0)
 
 
 if __name__ == "__main__":
