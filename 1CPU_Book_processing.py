@@ -460,7 +460,12 @@ def process_file():
     input_text_path_to_cleanup = file_path
     canonical_book_path = os.path.abspath('Working_files/Book/Chapter_Book.txt')
     if file_path.lower().endswith('.txt') and os.path.abspath(file_path) != canonical_book_path:
-        file_path = prepare_chapter_book_file(file_path, canonical_book_path)
+        if calibre_installed():
+            os.makedirs(os.path.dirname(canonical_book_path), exist_ok=True)
+            shutil.copyfile(file_path, canonical_book_path)
+            file_path = canonical_book_path
+        else:
+            file_path = prepare_chapter_book_file(file_path, canonical_book_path)
 
     process_large_numbers_in_txt(file_path)
     booknlp = BookNLP("en", model_params)
