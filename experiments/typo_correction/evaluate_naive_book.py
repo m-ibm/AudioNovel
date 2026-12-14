@@ -259,6 +259,32 @@ def evaluate(args):
         units = _sentence_units(source_text, spans, args.spacy_model)
     else:
         units = build_candidate_targets(source_text, spans, spellchecker, protected)
+        candidate_offsets = {int(item["offset"]) for item in units}
+        missing_gold = sorted(
+            int(item["offset"]) for item in eligible_gold
+            if int(item["offset"]) not in candidate_offsets
+        )
+        if missing_gold:
+            raise ValueError(
+                f"Distil candidate enumeration missed {len(missing_gold)} eligible gold offsets; "
+                f"first offsets: {missing_gold[:10]}"
+            )
+    if args.ranker == "qwen":
+        sentence_offsets = {
+            int(unit["offset"]) + match.start()
+            for unit in units
+            for match in WORD.finditer(unit["text"])
+            if inside_spans(int(unit["offset"]) + match.start(), spans)
+        }
+        missing_reference = sorted(
+            int(item["offset"]) for item in raw_gold
+            if int(item["offset"]) not in sentence_offsets
+        )
+        if missing_reference:
+            raise ValueError(
+                f"Sentence segmentation missed {len(missing_reference)} raw reference offsets; "
+                f"first offsets: {missing_reference[:10]}"
+            )
 
     metadata = {
         "ranker": args.ranker, "model": args.model,
