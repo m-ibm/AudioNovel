@@ -27,7 +27,7 @@ import re
 
 def process_large_numbers_in_txt(file_path):
     # Read the contents of the file
-    with open(file_path, 'r') as file:
+    with open(file_path, 'r', encoding='utf-8') as file:
         content = file.read()
 
     # Regular expression to match numbers with commas
@@ -37,7 +37,7 @@ def process_large_numbers_in_txt(file_path):
     modified_content = re.sub(pattern, lambda m: m.group().replace(',', ''), content)
 
     # Write the modified content back to the file
-    with open(file_path, 'w') as file:
+    with open(file_path, 'w', encoding='utf-8', newline='') as file:
         file.write(modified_content)
 
 # Usage example
