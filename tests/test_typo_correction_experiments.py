@@ -9,6 +9,7 @@ from benchmark import KEEP, evaluate, load_cases
 from distilroberta_ranker import resolve_target_start as distil_target_start
 from qwen_ollama_ranker import parse_choice, resolve_target_start as qwen_target_start
 from evaluate_naive_book import _aligned_sentence_predictions, _apply_predictions
+from book_eval_common import build_candidate_targets
 
 
 class ExperimentTests(unittest.TestCase):
@@ -100,6 +101,26 @@ class ExperimentTests(unittest.TestCase):
         self.assertFalse(structural)
         self.assertTrue(formatting)
         self.assertEqual(_apply_predictions("This is teh!", predictions), "This is the!")
+
+
+    def test_book_candidate_enumerator_keeps_repeated_targets_and_omits_pos_filter(self):
+        class FakeSpellChecker:
+            def known(self, words):
+                return set(words) & {"known"}
+
+            def candidates(self, word):
+                return {"tel": {"tell"}}.get(word, set())
+
+        source = "tel saw tel. known stays."
+        targets = build_candidate_targets(
+            source, [(0, len(source))], FakeSpellChecker(), set()
+        )
+        self.assertEqual([item["original"] for item in targets], ["tel", "tel"])
+        self.assertEqual([item["offset"] for item in targets], [0, 8])
+        self.assertEqual([item["candidates"] for item in targets], [["tell"], ["tell"]])
+        self.assertEqual(targets[0]["target_start"], 0)
+        self.assertEqual(targets[1]["target_start"], 8)
+
 
 
 if __name__ == "__main__":
