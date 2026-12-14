@@ -44,6 +44,21 @@ class DistilRobertaRanker:
         start = resolve_target_start(sentence, observed, start)
         variant = sentence[:start] + replacement + sentence[start + len(observed):]
         end = start + len(replacement)
+        # Center the model window on the target. Plain right truncation would
+        # silently lose words late in long sentences.
+        window_left = max(0, start - 600)
+        window_right = min(len(variant), end + 600)
+        if window_left:
+            boundary = variant.rfind(" ", 0, window_left)
+            if boundary >= 0:
+                window_left = boundary + 1
+        if window_right < len(variant):
+            boundary = variant.find(" ", window_right)
+            if boundary >= 0:
+                window_right = boundary
+        variant = variant[window_left:window_right]
+        start -= window_left
+        end -= window_left
         enc = self.tokenizer(
             variant, return_tensors="pt", return_offsets_mapping=True,
             truncation=True, max_length=256
