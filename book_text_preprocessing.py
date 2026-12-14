@@ -1,24 +1,25 @@
-"""Generic preprocessing for extracted book text, independent of quote/dialogue parsing."""
+"""Generic extracted-book normalization and conservative OCR typo correction."""
 from __future__ import annotations
-
 import json
 import re
 from pathlib import Path
-from typing import Iterable, Optional, Union
 
-PathLike = Union[str, Path]
 DEFAULT_VOCABULARY_PATH = Path("Working_files/Book/protected_vocabulary.txt")
-MIN_CORRECTABLE_WORD_LENGTH = 5
-MIN_FREQUENCY_MARGIN = 3.0
-
-_OPENING_QUOTES = '“‘"\''
-_CLOSING_QUOTES = '”’"\''
-_OPEN = re.compile(r'(?<=\S)—(?=[' + re.escape(_OPENING_QUOTES) + r'])')
-_CLOSE_TEXT = re.compile(r'(?<=[' + re.escape(_CLOSING_QUOTES) + r'])—(?=\S)')
-_CLOSE_SPACE = re.compile(r'(?<=[' + re.escape(_CLOSING_QUOTES) + r'])—(?=\s)')
-_DASH_OPEN = re.compile(r'—(?=[' + re.escape(_OPENING_QUOTES) + r'])')
+DEFAULT_SPACY_MODEL = "en_core_web_sm"
+MIN_CORRECTABLE_WORD_LENGTH = 3
+_OPEN_QUOTES = '“‘"\''
+_CLOSE_QUOTES = '”’"\''
+_OPEN = re.compile(r'(?<=\S)—(?=[' + re.escape(_OPEN_QUOTES) + r'])')
+_CLOSE_TEXT = re.compile(r'(?<=[' + re.escape(_CLOSE_QUOTES) + r'])—(?=\S)')
+_CLOSE_SPACE = re.compile(r'(?<=[' + re.escape(_CLOSE_QUOTES) + r'])—(?=\s)')
+_DASH_OPEN = re.compile(r'—(?=[' + re.escape(_OPEN_QUOTES) + r'])')
 _WORD = re.compile(r"(?<![^\W\d_])[^\W\d_]+(?![^\W\d_])", re.UNICODE)
 _SENTENCE_END = re.compile(r"[.!?]+(?:[\"'”’)]*)")
+_SUBJECT = {"i", "you", "we", "they", "he", "she", "it", "who", "what"}
+_VERB_SELECTORS = {"can", "could", "may", "might", "must", "shall", "should", "will", "would", "do", "does", "did", "don't", "doesn't", "didn't"}
+_DETERMINERS = {"a", "an", "the", "this", "that", "these", "those", "each", "every", "some", "any", "no", "another", "my", "your", "his", "her", "its", "our", "their"}
+_PREPOSITIONS = set("about above across after against among around at before behind below beneath beside between by despite down during for from in inside into near of off on onto out outside over past since through throughout to toward under until up upon with within without".split())
+_DEGREE = {"very", "quite", "rather", "too", "so", "more", "most", "less", "least"}
 
 
 def normalize_em_dash_quote_spacing(text):
@@ -29,196 +30,223 @@ def normalize_em_dash_quote_spacing(text):
     return _DASH_OPEN.sub("— ", text)
 
 
-def _one_edit_apart(left, right):
-    if left == right or abs(len(left) - len(right)) > 1:
-        return False
-    if len(left) > len(right):
-        left, right = right, left
+def _one_edit_apart(a, b):
+    if a == b or abs(len(a) - len(b)) > 1: return False
+    if len(a) > len(b): a, b = b, a
     i = j = edits = 0
-    while i < len(left) and j < len(right):
-        if left[i] == right[j]:
-            i += 1
-            j += 1
-            continue
+    while i < len(a) and j < len(b):
+        if a[i] == b[j]: i += 1; j += 1; continue
         edits += 1
-        if edits > 1:
-            return False
-        if len(left) == len(right):
-            i += 1
-            j += 1
-        else:
-            j += 1
-    if j < len(right) or i < len(left):
-        edits += 1
+        if edits > 1: return False
+        if len(a) == len(b): i += 1
+        j += 1
+    if i < len(a) or j < len(b): edits += 1
     return edits == 1
 
 
 def _load_vocabulary(vocabulary=None, vocabulary_path=None):
     protected = set()
-
-    def add_lines(lines):
+    def add(lines):
         for line in lines:
-            line = line.split("#", 1)[0]
-            protected.update(
-                word.casefold() for word in re.findall(r"[^\W\d_]+", line, re.UNICODE)
-            )
-
+            protected.update(w.casefold() for w in re.findall(r"[^\W\d_]+", line.split("#", 1)[0], re.UNICODE))
     if isinstance(vocabulary, (str, Path)):
-        vocab_path = Path(vocabulary)
-        if vocab_path.is_file():
-            add_lines(vocab_path.read_text(encoding="utf-8").splitlines())
-        else:
-            add_lines([str(vocabulary)])
-    elif vocabulary is not None:
-        add_lines(vocabulary)
-
-    vocab_path = Path(vocabulary_path) if vocabulary_path is not None else DEFAULT_VOCABULARY_PATH
-    if vocab_path.is_file():
-        add_lines(vocab_path.read_text(encoding="utf-8").splitlines())
+        p = Path(vocabulary)
+        add(p.read_text(encoding="utf-8").splitlines() if p.is_file() else [str(vocabulary)])
+    elif vocabulary is not None: add(vocabulary)
+    p = Path(vocabulary_path) if vocabulary_path is not None else DEFAULT_VOCABULARY_PATH
+    if p.is_file(): add(p.read_text(encoding="utf-8").splitlines())
     return protected
 
 
-def _make_spellchecker(spellchecker=None):
-    if spellchecker is not None:
-        return spellchecker
-    try:
-        from spellchecker import SpellChecker
+def _spellchecker(injected=None):
+    if injected is not None: return injected
+    try: from spellchecker import SpellChecker
     except ImportError as exc:
-        raise RuntimeError(
-            "Typo correction requires pyspellchecker; install pyspellchecker==0.8.4."
-        ) from exc
+        raise RuntimeError("Typo correction requires pyspellchecker==0.8.4.") from exc
     return SpellChecker(language="en", distance=1)
 
 
-def _sentence_context(text, start, end):
+def _pos_tagger(injected=None, model=DEFAULT_SPACY_MODEL):
+    if injected is not None: return injected
+    try:
+        import spacy
+        return spacy.load(model, disable=["ner"])
+    except (ImportError, OSError) as exc:
+        raise RuntimeError("Stage A requires spaCy and en_core_web_sm (already listed in project requirements).") from exc
+
+
+def _pipe(nlp, texts, batch=64):
+    return list(nlp.pipe(texts, batch_size=batch)) if hasattr(nlp, "pipe") else [nlp(t) for t in texts]
+
+
+def _bounds(text, start, end):
     left = 0
-    for match in _SENTENCE_END.finditer(text, 0, start):
-        left = match.end()
-    right_match = _SENTENCE_END.search(text, end)
-    right = right_match.end() if right_match else len(text)
-    return text[left:right].strip()
+    for m in _SENTENCE_END.finditer(text, 0, start): left = m.end()
+    m = _SENTENCE_END.search(text, end)
+    return left, m.end() if m else len(text)
 
 
-def correct_obvious_typos(text, vocabulary=None, vocabulary_path=None, spellchecker=None):
-    """Correct conservative, high-confidence English spelling candidates.
+def _context(text, start, end):
+    a, b = _bounds(text, start, end)
+    return text[a:b].strip()
 
-    Only lowercase alphabetic words of at least five characters are considered.
-    Replacements must be one edit away; the most frequent candidate must be at
-    least three times as common as the runner-up. Ambiguous candidates, short
-    words, capitalized/mixed-case words and protected vocabulary are preserved.
+
+def _token_at(doc, pos):
+    for i, token in enumerate(doc):
+        if getattr(token, "idx", None) is not None and token.idx <= pos < token.idx + len(token.text): return i, token
+    return None, None
+
+
+def _expected_pos(doc, i):
+    prevtok = doc[i - 1] if i > 0 else None
+    prev2 = doc[i - 2] if i > 1 else None
+    if prevtok is None: return set()
+    prev = prevtok.text.casefold()
+    p2 = prev2.text.casefold() if prev2 is not None else ""
+    if prev in _SUBJECT or prev in _VERB_SELECTORS: return {"VERB"}
+    if prev in _DEGREE: return {"ADJ", "ADV"}
+    if prev in _DETERMINERS: return {"NOUN", "ADJ"}
+    if prev == "to":
+        tag = getattr(prevtok, "tag_", "")
+        if tag == "TO": return {"VERB"}
+        if tag == "IN": return {"NOUN", "PROPN", "PRON"}
+        return set()
+    if prev in _PREPOSITIONS: return {"NOUN", "PROPN", "PRON"}
+    if prev in {"and", "or", "but"} and p2 in _SUBJECT: return {"VERB"}
+    dep = getattr(doc[i], "dep_", "")
+    if dep in {"nsubj", "nsubjpass", "dobj", "obj", "pobj", "attr", "dative"}: return {"NOUN", "PROPN", "PRON"}
+    if dep in {"amod", "acomp"}: return {"ADJ"}
+    if dep == "advmod": return {"ADV"}
+    if dep in {"ROOT", "conj", "ccomp", "xcomp", "advcl", "relcl"}: return {"VERB"}
+    return set()
+
+
+def _candidates(word, spell):
+    if len(word) < MIN_CORRECTABLE_WORD_LENGTH or word != word.lower() or spell.known([word]): return []
+    return sorted({str(c) for c in (spell.candidates(word) or set())
+                   if str(c) != word and str(c) == str(c).lower() and str(c).isalpha()
+                   and _one_edit_apart(word, str(c))})
+
+
+def _correct_stage_a(text, vocabulary=None, vocabulary_path=None, spellchecker=None,
+                     pos_tagger=None, spacy_model=DEFAULT_SPACY_MODEL, batch_size=64):
+    protected, spell = _load_vocabulary(vocabulary, vocabulary_path), _spellchecker(spellchecker)
+    entries, stats = [], {"tokens_scanned": 0, "unknown_tokens_considered": 0,
+        "short_unknown_tokens_considered": 0, "candidate_words_generated": 0,
+        "tokens_with_context_pos": 0, "tokens_with_one_pos_candidate": 0,
+        "ambiguous_after_pos_filter": 0, "no_context_pos": 0}
+    for m in _WORD.finditer(text):
+        stats["tokens_scanned"] += 1
+        word = m.group()
+        if word != word.lower() or word.casefold() in protected: continue
+        candidates = _candidates(word, spell)
+        if not candidates: continue
+        stats["unknown_tokens_considered"] += 1
+        if len(word) < 5: stats["short_unknown_tokens_considered"] += 1
+        stats["candidate_words_generated"] += len(candidates)
+        a, b = _bounds(text, m.start(), m.end())
+        sentence = text[a:b]
+        entries.append({"word": word, "start": m.start(), "end": m.end(), "sentence": sentence,
+                        "relative_start": m.start() - a, "candidates": candidates})
+    if not entries: return text, [], stats
+    nlp = _pos_tagger(pos_tagger, spacy_model)
+    sentences = list(dict.fromkeys(e["sentence"] for e in entries))
+    docs = dict(zip(sentences, _pipe(nlp, sentences, batch_size)))
+    variants = []
+    for e in entries:
+        doc = docs[e["sentence"]]
+        i, _ = _token_at(doc, e["relative_start"])
+        expected = _expected_pos(doc, i) if i is not None else set()
+        if not expected: stats["no_context_pos"] += 1; continue
+        stats["tokens_with_context_pos"] += 1
+        for candidate in e["candidates"]:
+            at = e["relative_start"]
+            variants.append((e, candidate, expected, e["sentence"][:at] + candidate + e["sentence"][at + len(e["word"]):], at))
+    vdocs = _pipe(nlp, [v[3] for v in variants], batch_size)
+    compatible = {}
+    for (e, candidate, expected, _, at), doc in zip(variants, vdocs):
+        _, token = _token_at(doc, at)
+        if token is None or token.idx != at or token.text.casefold() != candidate: continue
+        if token.pos_ in expected: compatible.setdefault((e["start"], e["end"]), []).append((candidate, sorted(expected)))
+    replacements = {}
+    for e in entries:
+        candidates = compatible.get((e["start"], e["end"]), [])
+        if len(candidates) == 1:
+            stats["tokens_with_one_pos_candidate"] += 1
+            replacements[(e["start"], e["end"])] = candidates[0]
+        elif len(candidates) > 1: stats["ambiguous_after_pos_filter"] += 1
+    corrections = []
+    for m in _WORD.finditer(text):
+        r = replacements.get((m.start(), m.end()))
+        if r:
+            corrections.append({"original": m.group(), "replacement": r[0], "offset": m.start(),
+                                "context": _context(text, m.start(), m.end()), "expected_pos": r[1]})
+    if not corrections: return text, [], stats
+    by_offset = {(c["offset"], len(c["original"])): c["replacement"] for c in corrections}
+    pieces, cursor = [], 0
+    for m in _WORD.finditer(text):
+        pieces.extend((text[cursor:m.start()], by_offset.get((m.start(), len(m.group())), m.group())))
+        cursor = m.end()
+    pieces.append(text[cursor:])
+    return "".join(pieces), corrections, stats
+
+
+def correct_obvious_typos(text, vocabulary=None, vocabulary_path=None, spellchecker=None,
+                           pos_tagger=None, spacy_model=DEFAULT_SPACY_MODEL):
+    """Stage A: correct unknown 3+ character words only with a unique contextual POS match.
+
+    Valid-word substitutions (e.g. ``form`` for ``from``) are out of scope: known
+    dictionary words are not examined. See the preprocessing report limitation.
     """
-    protected = _load_vocabulary(vocabulary, vocabulary_path)
-    spell = _make_spellchecker(spellchecker)
-    corrections, output, cursor = [], [], 0
-
-    for match in _WORD.finditer(text):
-        word = match.group(0)
-        output.append(text[cursor:match.start()])
-        replacement = word
-
-        if (len(word) >= MIN_CORRECTABLE_WORD_LENGTH
-                and word == word.lower()
-                and word.casefold() not in protected
-                and not spell.known([word])):
-            ranked = []
-            for candidate in (spell.candidates(word) or set()):
-                candidate = str(candidate)
-                if (candidate == word or candidate != candidate.lower()
-                        or not candidate.isalpha() or not _one_edit_apart(word, candidate)):
-                    continue
-                frequency = float(spell.word_usage_frequency(candidate) or 0.0)
-                ranked.append((frequency, candidate))
-            ranked.sort(key=lambda item: (-item[0], item[1]))
-            if ranked:
-                best_frequency, best_candidate = ranked[0]
-                runner_up = ranked[1][0] if len(ranked) > 1 else 0.0
-                if best_frequency > 0 and (
-                    runner_up == 0.0 or best_frequency >= MIN_FREQUENCY_MARGIN * runner_up
-                ):
-                    replacement = best_candidate
-
-        if replacement != word:
-            corrections.append({
-                "original": word,
-                "replacement": replacement,
-                "offset": match.start(),
-                "context": _sentence_context(text, match.start(), match.end()),
-            })
-        output.append(replacement)
-        cursor = match.end()
-
-    output.append(text[cursor:])
-    return "".join(output), corrections
+    corrected, changes, _ = _correct_stage_a(text, vocabulary, vocabulary_path, spellchecker, pos_tagger, spacy_model)
+    return corrected, changes
 
 
-def preprocess_book_text(text, vocabulary=None, vocabulary_path=None, spellchecker=None):
+def preprocess_book_text(text, vocabulary=None, vocabulary_path=None, spellchecker=None,
+                         pos_tagger=None, spacy_model=DEFAULT_SPACY_MODEL):
     normalized = normalize_em_dash_quote_spacing(text)
-    corrected, corrections = correct_obvious_typos(
-        normalized, vocabulary=vocabulary,
-        vocabulary_path=vocabulary_path, spellchecker=spellchecker,
-    )
-    dash_changes = (
-        sum(1 for _ in _OPEN.finditer(text))
-        + sum(1 for _ in _CLOSE_TEXT.finditer(text))
-        + sum(1 for _ in _CLOSE_SPACE.finditer(text))
-    )
-    return corrected, {
-        "schema_version": 1,
-        "dash_quote_spacing_changes": dash_changes,
-        "typo_corrections": corrections,
-    }
+    corrected, changes, stats = _correct_stage_a(normalized, vocabulary, vocabulary_path, spellchecker, pos_tagger, spacy_model)
+    dash_count = sum(1 for pattern in (_OPEN, _CLOSE_TEXT, _CLOSE_SPACE) for _ in pattern.finditer(text))
+    return corrected, {"schema_version": 2, "dash_quote_spacing_changes": dash_count,
+        "typo_corrections": changes, "typo_correction_stats": stats,
+        "limitations": {"valid_word_substitution_errors": "Not attempted in Stage A. Dictionary-known tokens are not examined; revisit separately if real-word OCR errors become a priority."}}
 
 
 def _write_report(report, destination, report_path=None):
-    report_file = Path(report_path) if report_path is not None else Path(
-        str(destination) + ".preprocessing.json"
-    )
-    report_file.parent.mkdir(parents=True, exist_ok=True)
-    report_file.write_text(
-        json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
-    return report_file
+    path = Path(report_path) if report_path is not None else Path(str(destination) + ".preprocessing.json")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return path
 
 
-def preprocess_book_file(input_path, output_path=None, vocabulary=None,
-                         vocabulary_path=None, spellchecker=None, report_path=None):
-    source = Path(input_path)
-    destination = Path(output_path) if output_path is not None else source
-    processed, report = preprocess_book_text(
-        source.read_text(encoding="utf-8"), vocabulary=vocabulary,
-        vocabulary_path=vocabulary_path, spellchecker=spellchecker,
-    )
+def preprocess_book_file(input_path, output_path=None, vocabulary=None, vocabulary_path=None,
+                         spellchecker=None, report_path=None, pos_tagger=None,
+                         spacy_model=DEFAULT_SPACY_MODEL):
+    source = Path(input_path); destination = Path(output_path) if output_path is not None else source
+    processed, report = preprocess_book_text(source.read_text(encoding="utf-8"), vocabulary,
+        vocabulary_path, spellchecker, pos_tagger, spacy_model)
     destination.parent.mkdir(parents=True, exist_ok=True)
-    with destination.open("w", encoding="utf-8", newline="") as handle:
-        handle.write(processed)
-    report["source"] = str(source)
-    report["output"] = str(destination)
-    report_file = _write_report(report, destination, report_path)
-    report["report_path"] = str(report_file)
+    destination.write_text(processed, encoding="utf-8", newline="")
+    report.update({"source": str(source), "output": str(destination)})
+    report["report_path"] = str(_write_report(report, destination, report_path))
     return report
 
 
 def prepare_chapter_book_text(text, output_path="Working_files/Book/Chapter_Book.txt",
-                              vocabulary=None, vocabulary_path=None, spellchecker=None):
+                              vocabulary=None, vocabulary_path=None, spellchecker=None,
+                              pos_tagger=None, spacy_model=DEFAULT_SPACY_MODEL):
     destination = Path(output_path)
-    processed, report = preprocess_book_text(
-        text, vocabulary=vocabulary,
-        vocabulary_path=vocabulary_path, spellchecker=spellchecker,
-    )
+    processed, report = preprocess_book_text(text, vocabulary, vocabulary_path, spellchecker, pos_tagger, spacy_model)
     destination.parent.mkdir(parents=True, exist_ok=True)
-    with destination.open("w", encoding="utf-8", newline="") as handle:
-        handle.write(processed)
-    report["source"] = "<extracted text>"
-    report["output"] = str(destination)
+    destination.write_text(processed, encoding="utf-8", newline="")
+    report.update({"source": "<extracted text>", "output": str(destination)})
     _write_report(report, destination)
     return str(destination)
 
 
 def prepare_chapter_book_file(source_path, output_path="Working_files/Book/Chapter_Book.txt",
-                              vocabulary=None, vocabulary_path=None, spellchecker=None):
+                              vocabulary=None, vocabulary_path=None, spellchecker=None,
+                              pos_tagger=None, spacy_model=DEFAULT_SPACY_MODEL):
     source = Path(source_path)
-    return prepare_chapter_book_text(
-        source.read_text(encoding="utf-8"), output_path=output_path,
-        vocabulary=vocabulary, vocabulary_path=vocabulary_path,
-        spellchecker=spellchecker,
-    )
+    return prepare_chapter_book_text(source.read_text(encoding="utf-8"), output_path,
+                                     vocabulary, vocabulary_path, spellchecker, pos_tagger, spacy_model)
