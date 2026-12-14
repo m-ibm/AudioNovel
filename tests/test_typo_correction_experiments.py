@@ -82,7 +82,7 @@ class ExperimentTests(unittest.TestCase):
         self.assertEqual(len(predictions), 1)
         self.assertEqual(predictions[0]["offset"], 108)
         full_source = "prefix " + original + " suffix"
-        adjusted = [{**predictions[0], "offset": predictions[0]["offset"] + 7}]
+        adjusted = [{**predictions[0], "offset": predictions[0]["offset"] - 100 + 7}]
         self.assertEqual(_apply_predictions(full_source, adjusted),
                          "prefix This is the, indeed! suffix")
 
