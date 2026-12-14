@@ -4,8 +4,9 @@ from __future__ import annotations
 import csv
 from pathlib import Path
 from typing import Any
+import re
 
-from evaluate_stage_a_book import build_reference_edits, score, _write_csv
+from evaluate_stage_a_book import build_reference_edits, score, _write_csv, WORD
 
 
 def load_book_reference(source_path: Path, reference_csv: Path):
@@ -83,3 +84,92 @@ def write_metric_artifacts(output_dir: Path, prefix: str,
     _write_csv(output_dir / f"{prefix}_true_positives.csv", details["true_positives"])
     _write_csv(output_dir / f"{prefix}_false_positives.csv", details["false_positives"])
     _write_csv(output_dir / f"{prefix}_false_negatives.csv", details["false_negatives"])
+
+
+
+def build_candidate_targets(source_text: str, spans: list[tuple[int, int]],
+                            spellchecker, protected: set[str]) -> list[dict[str, Any]]:
+    """All covered lowercase non-word tokens for which Stage A can generate candidates.
+
+    This deliberately does not apply Stage A's contextual POS filter: Stage B gets
+    every candidate set, including ambiguous and context-free positions Stage A
+    declined to change.
+    """
+    from book_text_preprocessing import _bounds, _candidates
+
+    targets = []
+    for match in WORD.finditer(source_text):
+        offset = match.start()
+        word = match.group()
+        if not inside_spans(offset, spans):
+            continue
+        if word != word.lower() or word.casefold() in protected:
+            continue
+        candidates = _candidates(word, spellchecker)
+        if not candidates:
+            continue
+        sentence_start, sentence_end = _bounds(source_text, match.start(), match.end())
+        targets.append({
+            "id": str(offset),
+            "offset": offset,
+            "original": word,
+            "sentence": source_text[sentence_start:sentence_end],
+            "target_start": offset - sentence_start,
+            "candidates": candidates,
+            "length": len(word),
+        })
+    return targets
+
+
+def make_book_summary(source_path: Path, reference_csv: Path,
+                      source_text: str, all_edits: list[dict[str, Any]],
+                      complex_edits: list[dict[str, Any]], gold: list[dict[str, Any]],
+                      targets: list[dict[str, Any]], predictions: list[dict[str, Any]],
+                      completed_offsets: set[int], run_metadata: dict[str, Any],
+                      include_unscored_counts: bool = True):
+    scoped_gold = [item for item in gold if int(item["offset"]) in completed_offsets]
+    overall = score(scoped_gold, predictions)
+    by_length = {}
+    for label, length_filter in (
+        ("short_3_to_4_chars", lambda n: 3 <= n <= 4),
+        ("long_5_plus_chars", lambda n: n >= 5),
+    ):
+        metric = score(
+            [item for item in scoped_gold if length_filter(int(item["length"]))],
+            [item for item in predictions if length_filter(len(item["original"]))],
+        )
+        by_length[label] = {key: value for key, value in metric.items()
+                            if not key.endswith("_items")}
+    exclusions = {}
+    for item in all_edits:
+        if item["eligibility"] != "eligible":
+            exclusions[item["eligibility"]] = exclusions.get(item["eligibility"], 0) + 1
+    summary = {
+        "source_file": str(source_path),
+        "reference_csv": str(reference_csv),
+        "source_characters": len(source_text),
+        "raw_one_word_reference_substitutions": len(all_edits),
+        "eligible_gold_corrections": len(gold),
+        "excluded_reference_edits": exclusions,
+        "complex_alignment_regions_excluded": len(complex_edits),
+        "candidate_bearing_source_tokens": len(targets),
+        "completed_candidate_positions": len(completed_offsets),
+        "metrics": {key: value for key, value in overall.items()
+                    if not key.endswith("_items")},
+        "by_source_word_length": by_length,
+        "run": run_metadata,
+        "notes": [
+            "Every covered lowercase unknown word with one-edit dictionary candidates is sent to the ranker; Stage A contextual POS filtering is not applied.",
+            "Gold is restricted to one-word lowercase 3+ character substitutions where the actual PySpellChecker dictionary offers the reference target.",
+            "Partial runs score only completed source offsets; resume with --resume to continue the same run.",
+            "Predictions are corrections only; KEEP decisions are represented by absence of a prediction.",
+        ],
+    }
+    if include_unscored_counts:
+        summary["eligible_gold_not_yet_evaluated"] = len(gold) - len(scoped_gold)
+    details = {
+        "true_positives": overall["true_positive_items"],
+        "false_positives": overall["false_positive_items"],
+        "false_negatives": overall["false_negative_items"],
+    }
+    return summary, details
