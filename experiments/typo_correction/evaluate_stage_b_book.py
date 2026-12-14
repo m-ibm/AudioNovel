@@ -67,6 +67,16 @@ def evaluate(args) -> dict[str, Any]:
     (source_text, spellchecker, protected, all_edits, complex_edits,
      spans, gold) = load_book_reference(source_path, reference_path)
     targets = build_candidate_targets(source_text, spans, spellchecker, protected)
+    candidate_offsets = {int(item["offset"]) for item in targets}
+    missing_gold = sorted(
+        int(item["offset"]) for item in gold
+        if int(item["offset"]) not in candidate_offsets
+    )
+    if missing_gold:
+        raise ValueError(
+            f"Candidate enumeration missed {len(missing_gold)} eligible gold offsets; "
+            f"first offsets: {missing_gold[:10]}"
+        )
 
     metadata = {
         "ranker": args.ranker,
