@@ -1,34 +1,106 @@
 import sys, unittest
 from pathlib import Path
-ROOT=Path(__file__).resolve().parents[1]
-EXPERIMENTS=ROOT/"experiments"/"typo_correction"
-sys.path.insert(0,str(EXPERIMENTS))
-from benchmark import KEEP,evaluate,load_cases
-from qwen_ollama_ranker import parse_choice
+
+ROOT = Path(__file__).resolve().parents[1]
+EXPERIMENTS = ROOT / "experiments" / "typo_correction"
+sys.path.insert(0, str(EXPERIMENTS))
+
+from benchmark import KEEP, evaluate, load_cases
+from distilroberta_ranker import resolve_target_start as distil_target_start
+from qwen_ollama_ranker import parse_choice, resolve_target_start as qwen_target_start
+from evaluate_naive_book import _aligned_sentence_predictions, _apply_predictions
+
 
 class ExperimentTests(unittest.TestCase):
     def test_dataset_has_labels_and_unique_ids(self):
-        cases=load_cases(EXPERIMENTS/"synthetic_cases.jsonl")
-        self.assertEqual(len(cases),20)
-        self.assertEqual(len({c["id"] for c in cases}),20)
-    def test_keep_preserves_original_and_clean_control(self):
-        cases=[{"id":"e","sentence":"I tel him.","observed":"tel","candidates":["tell"],"gold":"tell"},
-               {"id":"c","sentence":"I can go.","observed":"can","candidates":["call"],"gold":"can"}]
-        m=evaluate(cases,lambda c:KEEP,"keep")["metrics"]
-        self.assertIsNone(m["correction_precision"]); self.assertEqual(m["correction_recall"],0)
-        self.assertEqual(m["clean_control_preservation_rate"],1)
-        self.assertEqual(m["exact_case_accuracy"],.5)
-    def test_metrics_separate_false_and_short_corrections(self):
-        cases=[{"id":"s","sentence":"I tel him.","observed":"tel","candidates":["tell"],"gold":"tell"},
-               {"id":"f","sentence":"I saw the rom.","observed":"rom","candidates":["room","ram"],"gold":"room"}]
-        pred={"s":"tell","f":"ram"}; m=evaluate(cases,lambda c:pred[c["id"]],"x")["metrics"]
-        self.assertEqual(m["correct_corrections"],1); self.assertEqual(m["false_corrections"],1)
-        self.assertEqual(m["correction_precision"],.5); self.assertEqual(m["short_word_correction_coverage"],.5)
-    def test_qwen_output_is_allowlisted(self):
-        allowed=[KEEP,"tell","ten"]
-        self.assertEqual(parse_choice('{"choice":"tell"}',allowed),"tell")
-        self.assertEqual(parse_choice('<think>hmm</think>{"choice":"freeform"}',allowed),KEEP)
-        self.assertEqual(parse_choice("no json",allowed),KEEP)
-        self.assertEqual(parse_choice('{"wrong":"tell"}',allowed),KEEP)
+        cases = load_cases(EXPERIMENTS / "synthetic_cases.jsonl")
+        self.assertEqual(len(cases), 20)
+        self.assertEqual(len({c["id"] for c in cases}), 20)
 
-if __name__=="__main__": unittest.main(verbosity=2)
+    def test_keep_preserves_original_and_clean_control(self):
+        cases = [
+            {"id": "e", "sentence": "I tel him.", "observed": "tel",
+             "candidates": ["tell"], "gold": "tell"},
+            {"id": "c", "sentence": "I can go.", "observed": "can",
+             "candidates": ["call"], "gold": "can"},
+        ]
+        metrics = evaluate(cases, lambda case: KEEP, "keep")["metrics"]
+        self.assertIsNone(metrics["correction_precision"])
+        self.assertEqual(metrics["correction_recall"], 0)
+        self.assertEqual(metrics["clean_control_preservation_rate"], 1)
+        self.assertEqual(metrics["exact_case_accuracy"], .5)
+
+    def test_metrics_separate_false_and_short_corrections(self):
+        cases = [
+            {"id": "s", "sentence": "I tel him.", "observed": "tel",
+             "candidates": ["tell"], "gold": "tell"},
+            {"id": "f", "sentence": "I saw the rom.", "observed": "rom",
+             "candidates": ["room", "ram"], "gold": "room"},
+        ]
+        predictions = {"s": "tell", "f": "ram"}
+        metrics = evaluate(cases, lambda case: predictions[case["id"]], "x")["metrics"]
+        self.assertEqual(metrics["correct_corrections"], 1)
+        self.assertEqual(metrics["false_corrections"], 1)
+        self.assertEqual(metrics["correction_precision"], .5)
+        self.assertEqual(metrics["short_word_correction_coverage"], .5)
+
+    def test_qwen_output_is_allowlisted(self):
+        allowed = [KEEP, "tell", "ten"]
+        self.assertEqual(parse_choice('{"choice":"tell"}', allowed), "tell")
+        self.assertEqual(parse_choice('<think>hmm</think>{"choice":"freeform"}', allowed), KEEP)
+        self.assertEqual(parse_choice("no json", allowed), KEEP)
+        self.assertEqual(parse_choice('{"wrong":"tell"}', allowed), KEEP)
+
+    def test_explicit_target_offsets_disambiguate_repeated_words(self):
+        sentence = "tel says that tel is wrong."
+        second = sentence.rfind("tel")
+        self.assertEqual(distil_target_start(sentence, "tel", second), second)
+        self.assertEqual(qwen_target_start(sentence, "tel", second), second)
+
+    def test_duplicate_target_without_offset_is_rejected(self):
+        sentence = "tel says that tel is wrong."
+        with self.assertRaises(ValueError):
+            distil_target_start(sentence, "tel")
+        with self.assertRaises(ValueError):
+            qwen_target_start(sentence, "tel")
+
+    def test_explicit_target_offset_must_point_at_exact_word(self):
+        sentence = "the tel was here"
+        with self.assertRaises(ValueError):
+            distil_target_start(sentence, "tel", 0)
+        with self.assertRaises(ValueError):
+            qwen_target_start(sentence, "tel", 0)
+
+    def test_naive_alignment_applies_only_word_substitutions(self):
+        original = "This is teh, indeed!"
+        corrected = "This is the, indeed!"
+        predictions, structural, formatting = _aligned_sentence_predictions(
+            original, corrected, 100, [(0, 1000)]
+        )
+        self.assertFalse(structural)
+        self.assertFalse(formatting)
+        self.assertEqual(len(predictions), 1)
+        self.assertEqual(predictions[0]["offset"], 108)
+        full_source = "prefix " + original + " suffix"
+        adjusted = [{**predictions[0], "offset": predictions[0]["offset"] + 7}]
+        self.assertEqual(_apply_predictions(full_source, adjusted),
+                         "prefix This is the, indeed! suffix")
+
+    def test_naive_alignment_rejects_word_splits_and_insertions(self):
+        predictions, structural, _ = _aligned_sentence_predictions(
+            "itcame yesterday", "it came yesterday", 50, [(0, 1000)]
+        )
+        self.assertEqual(predictions, [])
+        self.assertTrue(structural)
+
+    def test_naive_output_keeps_original_punctuation(self):
+        predictions, structural, formatting = _aligned_sentence_predictions(
+            "This is teh!", "This is the.", 0, [(0, 100)]
+        )
+        self.assertFalse(structural)
+        self.assertTrue(formatting)
+        self.assertEqual(_apply_predictions("This is teh!", predictions), "This is the!")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
