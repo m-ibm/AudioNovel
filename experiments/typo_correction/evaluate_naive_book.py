@@ -550,7 +550,9 @@ def main() -> int:
     parser.add_argument("--model", default=None)
     parser.add_argument("--host", default="http://127.0.0.1:11434")
     parser.add_argument("--timeout", type=int, default=120)
-    parser.add_argument("--num-predict", type=int, default=1024)
+    parser.add_argument("--num-predict", type=int, default=2048)
+    parser.add_argument("--retries", type=int, default=1,
+                        help="Retry malformed/empty Qwen output with a doubled token budget.")
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--min-margin", type=float, default=0.35)
     parser.add_argument("--spacy-model", default="en_core_web_sm")
