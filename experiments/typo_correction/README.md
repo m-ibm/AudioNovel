@@ -1,6 +1,6 @@
 # OCR typo-correction experiments
 
-Stage A is the production default. It checks lowercase, dictionary-unknown tokens of at least three characters; it applies a one-edit candidate only when a strong local grammatical cue identifies an expected POS and exactly one candidate receives that POS. Ambiguous or context-free cases stay unchanged. Optional protected vocabulary remains supported.
+Stage A is the conservative preprocessing default. It checks lowercase, dictionary-unknown tokens of at least three characters; it applies a one-edit candidate only when a strong local grammatical cue identifies an expected POS and exactly one candidate receives that POS. Ambiguous or context-free cases stay unchanged. Optional protected vocabulary remains supported. The dictionary is the union of SCOWL en_US and en_GB-large; a word found in either list is treated as known.
 
 Dictionary-known real-word substitutions (such as "form" for "from") are deliberately out of scope in Stage A.
 
@@ -97,7 +97,7 @@ Use `--max-items 100` for a small trial. Resume with `--resume` and the same inp
 
 - Compare Stage B candidate-ranker metrics with Stage A on the same 1,105 eligible gold items.
 - Compare naive Qwen primarily on all 1,919 raw one-word substitutions, while also inspecting its 1,105-item comparable subset.
-- The 20-case synthetic result (including Qwen's 16/16 correct) is encouraging but too small to predict book performance.
+- The 20-case synthetic result (including Qwen's 16/16 correct) is encouraging but too small to predict book performance. The December 15, 2026 book results below were obtained with the old single-English-dictionary Stage B v1 runner; they are historical baselines, not expected metrics for the new dictionary-union/context-aware runner.
 - The three reference token-count changes are intentionally excluded from one-word precision/recall. They are listed in the alignment diagnostics.
 - The reference CSV and source text are user data and must not be committed.
 
@@ -145,3 +145,30 @@ On the 10 Stage A-eligible gold edits within the same sample, it got 9 right, ma
 This is a very small, first-50-sentences sample (17 reference edits); it is **not a representative full-book estimate** and should not be compared directly with the 70.77% full-book candidate Stage B score. The full naive Qwen run remains outstanding. One malformed response was logged and skipped without aborting; inspect `naive_qwen_qwen3_8b_invalid_responses.csv`.
 
 DistilRoBERTa has only been run on the first 100 candidate-bearing tokens (F1 56.72% on 60 eligible edits); a full-book Distil run remains outstanding.
+## Dictionary, apostrophes and contextual occurrence evidence
+
+The current implementation uses the open SCOWL word lists in `dictionaries/`:
+
+- `en_US.txt` — American English.
+- `en_GB-large.txt` — British English, including both common `-ise` and Oxford `-ize` spellings.
+- `THIRD_PARTY_NOTICES.md` — source and licence notice.
+
+For each token, the spellchecker checks both dictionaries. If either recognizes the token, it is not sent to Stage A candidate correction or Stage B/Qwen. Otherwise, one-edit candidates from both dictionaries are unioned and deduplicated. This avoids flagging legitimate British spellings as errors and broadens the candidate set without a manually curated book-terminology list.
+
+Alphabetic fragments immediately next to an internal straight or curly apostrophe are excluded before dictionary lookup. This prevents pieces such as `couldn` and `t` from the contraction `couldn't` from reaching a ranker.
+
+For each unknown candidate-bearing word, Stage B also supplies up to three sentence examples from other occurrences of the same source spelling, plus its total occurrence count. Qwen is explicitly told that dictionary absence does not prove a typo; repeated uses help it distinguish likely coinages or local vocabulary from OCR errors. No book-specific terminology dictionary is maintained.
+
+## Candidate order and decision audit
+
+Qwen receives the candidate list with `KEEP` **last by default**. The current list is alphabetically ordered; this is an option order, not a confidence ranking. To test order sensitivity, use:
+
+    --candidate-order reverse
+
+To reproduce the previous KEEP-first arrangement as a control, use:
+
+    --keep-first
+
+Every candidate-bearing position now produces a row in `*_decisions.csv`, including KEEP decisions. The file records the source offset, target, choice, context, other occurrences, candidate order, selected-option position, and the position of the reference target when the reference has one. This makes false negatives and candidate-rank analysis possible without reconstructing missing KEEP cases from separate predictions.
+
+The runner/checkpoint version has changed. **Do not resume a checkpoint from the previous Stage B runner.** Start a fresh run without `--resume`; the new evaluator will reject an incompatible checkpoint. Results from the earlier single-English-dictionary run are not directly comparable because dictionary membership, candidate enumeration and context supplied to Qwen have changed. Compare the new Stage A and Stage B against the same newly calculated eligibility scope.
