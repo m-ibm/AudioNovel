@@ -1,6 +1,6 @@
 # OCR typo-correction experiments
 
-Stage A is the conservative preprocessing default. It checks lowercase, dictionary-unknown tokens of at least three characters; it applies a one-edit candidate only when a strong local grammatical cue identifies an expected POS and exactly one candidate receives that POS. Ambiguous or context-free cases stay unchanged. Optional protected vocabulary remains supported. The dictionary is the union of SCOWL en_US and en_GB-large; a word found in either list is treated as known.
+Stage A is the conservative preprocessing default. It checks lowercase, dictionary-unknown tokens of at least three characters; it applies a one-edit candidate only when a strong local grammatical cue identifies an expected POS and exactly one candidate receives that POS. Ambiguous or context-free cases stay unchanged. Optional protected vocabulary remains supported. The dictionary is the union of SCOWL en_US and en_GB-large; a word found in either list is treated as known. An explicit vocabulary can still be passed through the API, but no book-specific vocabulary file is loaded automatically.
 
 Dictionary-known real-word substitutions (such as "form" for "from") are deliberately out of scope in Stage A.
 
