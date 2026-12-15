@@ -4,7 +4,7 @@ import json
 import re
 from pathlib import Path
 
-DEFAULT_VOCABULARY_PATH = Path("Working_files/Book/protected_vocabulary.txt")
+DEFAULT_VOCABULARY_PATH = None  # No book-specific vocabulary is loaded automatically.
 DEFAULT_SPACY_MODEL = "en_core_web_sm"
 MIN_CORRECTABLE_WORD_LENGTH = 3
 _OPEN_QUOTES = '“‘"\''
@@ -54,8 +54,10 @@ def _load_vocabulary(vocabulary=None, vocabulary_path=None):
         p = Path(vocabulary)
         add(p.read_text(encoding="utf-8").splitlines() if p.is_file() else [str(vocabulary)])
     elif vocabulary is not None: add(vocabulary)
-    p = Path(vocabulary_path) if vocabulary_path is not None else DEFAULT_VOCABULARY_PATH
-    if p.is_file(): add(p.read_text(encoding="utf-8").splitlines())
+    # A vocabulary is opt-in only. Never auto-load a book-specific terminology file:
+    # the correction workflow must work without someone having read the book.
+    p = Path(vocabulary_path) if vocabulary_path is not None else None
+    if p is not None and p.is_file(): add(p.read_text(encoding="utf-8").splitlines())
     return protected
 
 
