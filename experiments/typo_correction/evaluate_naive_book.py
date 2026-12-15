@@ -80,30 +80,57 @@ def _load_checkpoint(path: Path, metadata: dict[str, Any]) -> dict[str, Any]:
     return state
 
 
+class InvalidQwenSentenceResponse(ValueError):
+    def __init__(self, message: str, diagnostic: dict[str, Any]):
+        super().__init__(message)
+        self.diagnostic = diagnostic
+
+
 def _parse_corrected_text(content: str) -> str | None:
-    match = re.search(r"\{.*\}", content or "", re.S)
-    if not match:
+    """Parse structured JSON, tolerating harmless text before the first object."""
+    if not isinstance(content, str) or not content.strip():
         return None
-    try:
-        value = json.loads(match.group(0)).get("corrected_text")
-    except (json.JSONDecodeError, AttributeError):
-        return None
-    return value if isinstance(value, str) else None
+    decoder = json.JSONDecoder()
+    candidates = [content.strip()]
+    first_object = content.find("{")
+    if first_object >= 0:
+        try:
+            value, _ = decoder.raw_decode(content[first_object:])
+            candidates.append(json.dumps(value, ensure_ascii=False))
+        except json.JSONDecodeError:
+            pass
+    for candidate in candidates:
+        try:
+            value = json.loads(candidate)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(value, dict) and isinstance(value.get("corrected_text"), str):
+            return value["corrected_text"]
+    return None
 
 
 class QwenSentenceCorrector:
+    OUTPUT_SCHEMA = {
+        "type": "object",
+        "properties": {"corrected_text": {"type": "string"}},
+        "required": ["corrected_text"],
+        "additionalProperties": False,
+    }
+
     def __init__(self, model="qwen3:8b", host="http://127.0.0.1:11434",
-                 timeout=120, num_predict=1024):
+                 timeout=120, num_predict=2048, retries=1):
         self.model = model
         self.url = host.rstrip("/") + "/api/chat"
         self.timeout = timeout
         self.num_predict = num_predict
+        self.retries = retries
+        self.last_diagnostic = None
 
-    def __call__(self, sentence: str, sentence_start: int) -> str:
+    def _request(self, sentence: str, sentence_start: int, budget: int):
         payload = {
             "model": self.model,
             "stream": False,
-            "format": "json",
+            "format": self.OUTPUT_SCHEMA,
             "think": False,
             "messages": [
                 {"role": "system", "content": SYSTEM_PROMPT},
@@ -111,7 +138,7 @@ class QwenSentenceCorrector:
                     {"text_to_proofread": sentence}, ensure_ascii=False
                 )},
             ],
-            "options": {"temperature": 0, "num_predict": self.num_predict},
+            "options": {"temperature": 0, "num_predict": budget},
         }
         request = urllib.request.Request(
             self.url, data=json.dumps(payload).encode("utf-8"),
@@ -121,11 +148,44 @@ class QwenSentenceCorrector:
             with urllib.request.urlopen(request, timeout=self.timeout) as response:
                 data = json.loads(response.read())
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
-            raise RuntimeError(f"Ollama failed for sentence at source offset {sentence_start}: {exc}") from exc
-        corrected = _parse_corrected_text(data.get("message", {}).get("content", ""))
-        if corrected is None:
-            raise ValueError(f"Qwen returned no valid corrected_text for sentence at {sentence_start}")
-        return corrected
+            raise RuntimeError(
+                f"Ollama request failed for sentence at source offset {sentence_start}: {exc}"
+            ) from exc
+        message = data.get("message") or {}
+        content = message.get("content", "")
+        corrected = _parse_corrected_text(content)
+        diagnostic = {
+            "source_offset": sentence_start,
+            "model": self.model,
+            "done": data.get("done"),
+            "done_reason": data.get("done_reason"),
+            "prompt_eval_count": data.get("prompt_eval_count"),
+            "eval_count": data.get("eval_count"),
+            "content_characters": len(content) if isinstance(content, str) else None,
+            "thinking_characters": len(message.get("thinking", "") or ""),
+            "raw_content": content,
+            "num_predict": budget,
+        }
+        return corrected, diagnostic
+
+    def __call__(self, sentence: str, sentence_start: int) -> str:
+        diagnostic = None
+        for attempt in range(self.retries + 1):
+            budget = self.num_predict * (2 ** attempt)
+            corrected, diagnostic = self._request(sentence, sentence_start, budget)
+            if corrected is not None:
+                self.last_diagnostic = {
+                    **diagnostic, "attempts": attempt + 1, "valid": True,
+                }
+                return corrected
+        self.last_diagnostic = {
+            **(diagnostic or {}), "attempts": self.retries + 1, "valid": False,
+        }
+        raise InvalidQwenSentenceResponse(
+            f"Qwen returned no valid corrected_text after {self.retries + 1} attempt(s) "
+            f"for sentence at {sentence_start}",
+            self.last_diagnostic,
+        )
 
 
 def _sentence_units(source_text: str, spans, spacy_model: str):
