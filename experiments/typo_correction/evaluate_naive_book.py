@@ -355,9 +355,11 @@ def evaluate(args):
         "reference_sha256": _sha256(reference_path),
         "method": "whole-sentence constrained proofread" if args.ranker == "qwen"
                   else "unfiltered dictionary candidate selection; MLM cannot generate prose",
-        "runner_version": "naive-book-v1",
+        "runner_version": "naive-book-v2",
         "timeout": args.timeout if args.ranker == "qwen" else None,
         "num_predict": args.num_predict if args.ranker == "qwen" else None,
+        "retries": args.retries if args.ranker == "qwen" else None,
+        "response_format": "JSON schema corrected_text" if args.ranker == "qwen" else None,
         "spacy_model": args.spacy_model if args.ranker == "qwen" else None,
     }
     checkpoint = args.checkpoint or (
@@ -370,12 +372,14 @@ def evaluate(args):
         predictions = list(state.get("predictions", []))
         structural = list(state.get("structural_changes", []))
         formatting = list(state.get("formatting_variances", []))
+        invalid_responses = list(state.get("invalid_responses", []))
     else:
         completed, predictions, structural, formatting = set(), [], [], []
+        invalid_responses = []
 
     if args.ranker == "qwen":
         corrector = QwenSentenceCorrector(
-            args.model, args.host, args.timeout, args.num_predict
+            args.model, args.host, args.timeout, args.num_predict, args.retries
         )
     else:
         corrector = DistilRobertaRanker(args.model, args.device, args.min_margin)
@@ -388,7 +392,17 @@ def evaluate(args):
             if unit_id in completed:
                 continue
             if args.ranker == "qwen":
-                corrected = corrector(unit["text"], int(unit["offset"]))
+                try:
+                    corrected = corrector(unit["text"], int(unit["offset"]))
+                except InvalidQwenSentenceResponse as exc:
+                    # A malformed/empty model answer must not abort a book-wide run.
+                    # Keep the source sentence untouched and save the raw response.
+                    invalid_responses.append({
+                        "offset": int(unit["offset"]),
+                        "sentence": unit["text"],
+                        **exc.diagnostic,
+                    })
+                    corrected = unit["text"]
                 new_predictions, changed_structure, formatting_changed = _aligned_sentence_predictions(
                     unit["text"], corrected, int(unit["offset"]), spans
                 )
@@ -425,6 +439,7 @@ def evaluate(args):
                     "metadata": metadata, "completed_units": sorted(completed, key=int),
                     "predictions": predictions, "structural_changes": structural,
                     "formatting_variances": formatting,
+                    "invalid_responses": invalid_responses,
                 })
             if args.max_items is not None and run_count >= args.max_items:
                 break
@@ -476,6 +491,7 @@ def evaluate(args):
         "units_total": len(units), "units_completed": len(completed),
         "predictions": len(predictions), "structural_sentences_rejected": len(structural),
         "formatting_variances": len(formatting),
+        "invalid_model_responses": len(invalid_responses),
         "raw_reference_one_word_substitutions": len(raw_gold),
         "raw_reference_metrics": raw_metrics,
         "raw_reference_by_source_word_length": raw_by_length,
@@ -504,6 +520,7 @@ def evaluate(args):
         "predictions": predictions,
         "structural_changes": structural,
         "formatting_variances": formatting,
+        "invalid_responses": invalid_responses,
         "completed_units": sorted(completed, key=int),
     }
     (output_dir / f"{prefix}_metrics.json").write_text(
@@ -512,6 +529,7 @@ def evaluate(args):
     _write_csv(output_dir / f"{prefix}_predictions.csv", predictions)
     _write_csv(output_dir / f"{prefix}_structural_changes.csv", structural)
     _write_csv(output_dir / f"{prefix}_formatting_variances.csv", formatting)
+    _write_csv(output_dir / f"{prefix}_invalid_responses.csv", invalid_responses)
     _write_csv(output_dir / f"{prefix}_false_positives.csv", raw_details["false_positives"])
     _write_csv(output_dir / f"{prefix}_false_negatives.csv", raw_details["false_negatives"])
     return summary
@@ -544,8 +562,8 @@ def main() -> int:
     parser.add_argument("--start-index", type=int, default=0)
     parser.add_argument("--max-items", type=int, default=None)
     args = parser.parse_args()
-    if args.checkpoint_every < 1 or args.start_index < 0:
-        parser.error("--checkpoint-every must be >= 1 and --start-index must be >= 0")
+    if args.checkpoint_every < 1 or args.start_index < 0 or args.retries < 0:
+        parser.error("--checkpoint-every must be >= 1, --start-index >= 0, and --retries >= 0")
     if args.max_items is not None and args.max_items < 1:
         parser.error("--max-items must be >= 1")
     if args.model is None:
