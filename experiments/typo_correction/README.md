@@ -26,11 +26,11 @@ Run from the repository root:
       --source Working_files/Book/Chapter_Book.txt \
       --reference Working_files/Book/book.csv
 
-This runs production Stage A and writes precision, recall and F1, short/long word metrics, and auditable false-positive/false-negative and alignment CSVs. The current paired book run found 1,919 one-word substitutions; 1,105 are eligible under Stage A's dictionary, candidate, length, case and vocabulary rules. Three token-count-changing regions are reported separately.
+This runs production Stage A and writes precision, recall and F1, short/long word metrics, and auditable false-positive/false-negative and alignment CSVs. The paired book alignment found 1,919 one-word substitutions and three token-count-changing regions. Eligible gold corrections are recalculated from the current union dictionary, candidate, length, case and explicitly supplied vocabulary rules; the old 1,105 count came from the previous single-English dictionary.
 
 ## Stage B: full-book candidate ranking
 
-Stage B sends every covered lowercase dictionary-unknown token with one-edit candidates to a contextual ranker. It deliberately does **not** apply Stage A's POS filter, so rankers can decide tokens Stage A left ambiguous or context-free. Candidate ranking is measured against the same 1,105 eligible gold corrections as Stage A.
+Stage B sends every covered lowercase dictionary-unknown token with one-edit candidates to a contextual ranker. It deliberately does **not** apply Stage A's POS filter, so rankers can decide tokens Stage A left ambiguous or context-free. Candidate ranking is measured against the same newly calculated eligible gold set as Stage A; the number is recalculated under the US/British dictionary union.
 
 Qwen3 8B:
 
@@ -95,7 +95,7 @@ Use `--max-items 100` for a small trial. Resume with `--resume` and the same inp
 
 ## Important interpretation notes
 
-- Compare Stage B candidate-ranker metrics with Stage A on the same 1,105 eligible gold items.
+- Compare Stage B candidate-ranker metrics with Stage A on the same eligible gold items recalculated under the current dictionary union.
 - Compare naive Qwen primarily on all 1,919 raw one-word substitutions, while also inspecting its 1,105-item comparable subset.
 - The 20-case synthetic result (including Qwen's 16/16 correct) is encouraging but too small to predict book performance. The December 15, 2026 book results below were obtained with the old single-English-dictionary Stage B v1 runner; they are historical baselines, not expected metrics for the new dictionary-union/context-aware runner.
 - The three reference token-count changes are intentionally excluded from one-word precision/recall. They are listed in the alignment diagnostics.
