@@ -100,3 +100,48 @@ Use `--max-items 100` for a small trial. Resume with `--resume` and the same inp
 - The 20-case synthetic result (including Qwen's 16/16 correct) is encouraging but too small to predict book performance.
 - The three reference token-count changes are intentionally excluded from one-word precision/recall. They are listed in the alignment diagnostics.
 - The reference CSV and source text are user data and must not be committed.
+
+
+## Observed book results (15 December 2026)
+
+### Full candidate-ranking Qwen3 8B run
+
+The project owner completed all **2,017 candidate-bearing positions**. On the **1,105 Stage A-eligible gold corrections**:
+
+| Metric | Stage A | Qwen3 8B candidate Stage B |
+|---|---:|---:|
+| Gold corrections | 1,105 | 1,105 |
+| Predictions | 456 | 1,232 |
+| True positives | 158 | 827 |
+| False positives | 298 | 405 |
+| False negatives | 947 | 278 |
+| Precision | 34.65% | 67.13% |
+| Recall | 14.30% | 74.84% |
+| F1 | 20.24% | **70.77%** |
+
+Stage B is a substantial improvement, but 405 false corrections remain too many for unattended use. Its short-word F1 is 70.95% (476 gold; 395 predictions), and long-word F1 is 70.67% (629 gold; 837 predictions).
+
+### Naive Qwen3 8B pilot
+
+The hardened sentence-level evaluator completed a **50-sentence pilot**:
+
+| Metric | Result |
+|---|---:|
+| Source words covered | 629 |
+| Raw-reference gold corrections in sample | 17 |
+| Predictions | 16 |
+| True positives | 15 |
+| False positives | 1 |
+| False negatives | 2 |
+| Precision | 93.75% |
+| Recall | 88.24% |
+| F1 | **90.91%** |
+| Invalid model responses | 1 |
+| Structural edits rejected | 0 |
+| Formatting variances | 2 |
+
+On the 10 Stage A-eligible gold edits within the same sample, it got 9 right, made 7 additional candidate-eligible corrections not in that subset, and missed 1. The raw-reference result credits exact corrections among words excluded from Stage A's candidate/length/case/dictionary filters.
+
+This is a very small, first-50-sentences sample (17 reference edits); it is **not a representative full-book estimate** and should not be compared directly with the 70.77% full-book candidate Stage B score. The full naive Qwen run remains outstanding. One malformed response was logged and skipped without aborting; inspect `naive_qwen_qwen3_8b_invalid_responses.csv`.
+
+DistilRoBERTa has only been run on the first 100 candidate-bearing tokens (F1 56.72% on 60 eligible edits); a full-book Distil run remains outstanding.
