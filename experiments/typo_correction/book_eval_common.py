@@ -16,11 +16,11 @@ def load_book_reference(source_path: Path, reference_csv: Path):
     repo_root = Path(__file__).resolve().parents[2]
     if str(repo_root) not in sys.path:
         sys.path.insert(0, str(repo_root))
-    from book_text_preprocessing import _load_vocabulary, _spellchecker, DEFAULT_VOCABULARY_PATH
+    from book_text_preprocessing import _load_vocabulary, _spellchecker
 
     source_text = source_path.read_text(encoding="utf-8")
     spellchecker = _spellchecker()
-    protected = _load_vocabulary(vocabulary_path=DEFAULT_VOCABULARY_PATH)
+    protected = _load_vocabulary()
     all_edits, complex_edits, spans = build_reference_edits(
         source_text, reference_csv, spellchecker, protected
     )
