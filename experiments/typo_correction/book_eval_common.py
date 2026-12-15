@@ -89,37 +89,49 @@ def write_metric_artifacts(output_dir: Path, prefix: str,
 
 def build_candidate_targets(source_text: str, spans: list[tuple[int, int]],
                             spellchecker, protected: set[str]) -> list[dict[str, Any]]:
-    """All covered lowercase non-word tokens for which Stage A can generate candidates.
+    """Enumerate all covered candidate-bearing tokens and gather repeated-use context.
 
-    This deliberately does not apply Stage A's contextual POS filter: Stage B gets
-    every candidate set, including ambiguous and context-free positions Stage A
-    declined to change.
+    This deliberately omits Stage A's contextual POS filter. Fragments on either
+    side of an internal straight/curly apostrophe are excluded before dictionary
+    lookup, so pieces of contractions such as "isn't" are never sent to a ranker.
     """
-    from book_text_preprocessing import _bounds, _candidates
+    from book_text_preprocessing import _bounds, _candidates, _is_apostrophe_fragment
 
     targets = []
+    occurrence_contexts: dict[str, list[str]] = {}
     for match in WORD.finditer(source_text):
         offset = match.start()
         word = match.group()
         if not inside_spans(offset, spans):
             continue
+        if _is_apostrophe_fragment(source_text, match.start(), match.end()):
+            continue
         if word != word.lower() or word.casefold() in protected:
             continue
+        sentence_start, sentence_end = _bounds(source_text, match.start(), match.end())
+        sentence = source_text[sentence_start:sentence_end]
+        occurrence_contexts.setdefault(word, []).append(sentence)
         candidates = _candidates(word, spellchecker)
         if not candidates:
             continue
-        sentence_start, sentence_end = _bounds(source_text, match.start(), match.end())
         targets.append({
             "id": str(offset),
             "offset": offset,
             "original": word,
-            "sentence": source_text[sentence_start:sentence_end],
+            "sentence": sentence,
             "target_start": offset - sentence_start,
             "candidates": candidates,
             "length": len(word),
         })
-    return targets
 
+    for target in targets:
+        all_contexts = occurrence_contexts.get(target["original"], [])
+        other_contexts = list(dict.fromkeys(
+            context for context in all_contexts if context != target["sentence"]
+        ))
+        target["source_occurrence_count"] = len(all_contexts)
+        target["other_occurrences"] = other_contexts[:3]
+    return targets
 
 def make_book_summary(source_path: Path, reference_csv: Path,
                       source_text: str, all_edits: list[dict[str, Any]],
