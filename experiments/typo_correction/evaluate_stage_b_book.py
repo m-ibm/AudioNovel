@@ -78,6 +78,11 @@ def evaluate(args) -> dict[str, Any]:
             f"first offsets: {missing_gold[:10]}"
         )
 
+    repo_root = HERE.parents[1]
+    dictionary_paths = (
+        repo_root / "dictionaries" / "en_US.txt",
+        repo_root / "dictionaries" / "en_GB-large.txt",
+    )
     metadata = {
         "ranker": args.ranker,
         "model": args.model,
@@ -86,8 +91,11 @@ def evaluate(args) -> dict[str, Any]:
         "ollama_host": args.host if args.ranker == "qwen" else None,
         "source_sha256": _sha256(source_path),
         "reference_sha256": _sha256(reference_path),
-        "candidate_policy": "Stage A dictionary candidates, without POS filtering",
-        "runner_version": "stage-b-book-v1",
+        "dictionary_sha256": {path.name: _sha256(path) for path in dictionary_paths},
+        "candidate_policy": "SCOWL en_US union en_GB-large; apostrophe fragments excluded; no POS filtering",
+        "candidate_order": args.candidate_order if args.ranker == "qwen" else None,
+        "keep_first": args.keep_first if args.ranker == "qwen" else None,
+        "runner_version": "stage-b-book-v2-dictionary-context-decisions",
         "timeout": args.timeout if args.ranker == "qwen" else None,
     }
     checkpoint = args.checkpoint or (
@@ -98,15 +106,21 @@ def evaluate(args) -> dict[str, Any]:
         state = _load_checkpoint(checkpoint, metadata)
         completed = {int(x) for x in state.get("completed_offsets", [])}
         predictions = list(state.get("predictions", []))
+        decisions = list(state.get("decisions", []))
     else:
         completed = set()
         predictions = []
+        decisions = []
 
     if args.ranker == "qwen":
-        ranker = QwenOllamaRanker(args.model, args.host, args.timeout)
+        ranker = QwenOllamaRanker(
+            args.model, args.host, args.timeout,
+            candidate_order=args.candidate_order, keep_first=args.keep_first,
+        )
     else:
         ranker = DistilRobertaRanker(args.model, args.device, args.min_margin)
 
+    gold_by_offset = {int(item["offset"]): item for item in gold}
     pending = targets[max(0, args.start_index):]
     run_count = 0
     try:
@@ -120,15 +134,47 @@ def evaluate(args) -> dict[str, Any]:
                 "observed": target["original"],
                 "target_start": target["target_start"],
                 "candidates": target["candidates"],
+                "source_occurrence_count": target.get("source_occurrence_count", 1),
+                "other_occurrences": target.get("other_occurrences", []),
             }
             choice = ranker(case)
+            prompt_candidates = sorted(
+                set(target["candidates"]),
+                reverse=(args.ranker == "qwen" and args.candidate_order == "reverse"),
+            )
+            if args.ranker == "qwen" and args.keep_first:
+                allowed_choices = [KEEP] + prompt_candidates
+            else:
+                allowed_choices = prompt_candidates + [KEEP]
+            expected = gold_by_offset.get(offset, {})
+            expected_target = expected.get("target", "")
+            target_position = (
+                prompt_candidates.index(expected_target) + 1
+                if expected_target in prompt_candidates else None
+            )
+            decisions.append({
+                "offset": offset,
+                "original": target["original"],
+                "expected": expected_target,
+                "choice": choice,
+                "is_correction": choice != KEEP and choice != target["original"],
+                "correct_target_candidate_position": target_position,
+                "selected_allowed_choice_position": allowed_choices.index(choice) + 1
+                    if choice in allowed_choices else None,
+                "keep_position": allowed_choices.index(KEEP) + 1,
+                "candidate_count": len(prompt_candidates),
+                "candidates_in_prompt_order": prompt_candidates,
+                "context": target["sentence"],
+                "source_occurrence_count": target.get("source_occurrence_count", 1),
+                "other_occurrences": target.get("other_occurrences", []),
+            })
             if choice != KEEP and choice != target["original"]:
                 predictions.append({
                     "offset": offset,
                     "original": target["original"],
                     "replacement": choice,
                     "context": target["sentence"],
-                    "candidates": target["candidates"],
+                    "candidates": prompt_candidates,
                     "target_start": target["target_start"],
                 })
             completed.add(offset)
@@ -138,6 +184,7 @@ def evaluate(args) -> dict[str, Any]:
                     "metadata": metadata,
                     "completed_offsets": sorted(completed),
                     "predictions": predictions,
+                    "decisions": decisions,
                 })
             if args.max_items is not None and run_count >= args.max_items:
                 break
@@ -146,6 +193,7 @@ def evaluate(args) -> dict[str, Any]:
             "metadata": metadata,
             "completed_offsets": sorted(completed),
             "predictions": predictions,
+            "decisions": decisions,
         })
 
     summary, details = make_book_summary(
@@ -169,12 +217,13 @@ def evaluate(args) -> dict[str, Any]:
         "summary": summary,
         **details,
         "predictions": predictions,
+        "decisions": decisions,
         "completed_offsets": sorted(completed),
     }
     (output_dir / f"{prefix}_metrics.json").write_text(
         json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
-    write_metric_artifacts(output_dir, prefix, summary, details, predictions)
+    write_metric_artifacts(output_dir, prefix, summary, details, predictions, decisions)
     return summary
 
 
@@ -198,6 +247,11 @@ def main() -> int:
                         help="Skip this many candidate-bearing source tokens.")
     parser.add_argument("--max-items", type=int, default=None,
                         help="Maximum new tokens to evaluate in this invocation.")
+    parser.add_argument("--candidate-order", choices=("alphabetical", "reverse"),
+                        default="alphabetical",
+                        help="Order of candidate options shown to Qwen; supports order-sensitivity experiments.")
+    parser.add_argument("--keep-first", action="store_true",
+                        help="Put KEEP first (default is last) for order-sensitivity experiments.")
     args = parser.parse_args()
     if args.checkpoint_every < 1:
         parser.error("--checkpoint-every must be >= 1")
