@@ -35,28 +35,45 @@ def parse_choice(content, allowed):
 
 
 class QwenOllamaRanker:
-    def __init__(self, model="qwen3:1.7b", host="http://127.0.0.1:11434", timeout=90):
+    def __init__(self, model="qwen3:1.7b", host="http://127.0.0.1:11434", timeout=90,
+                 candidate_order="alphabetical", keep_first=False):
+        if candidate_order not in {"alphabetical", "reverse"}:
+            raise ValueError("candidate_order must be alphabetical or reverse")
         self.model = model
         self.url = host.rstrip("/") + "/api/chat"
         self.timeout = timeout
+        self.candidate_order = candidate_order
+        self.keep_first = keep_first
 
     def __call__(self, case):
         observed = case.get("observed", case.get("original"))
         start = resolve_target_start(case["sentence"], observed, case.get("target_start"))
         end = start + len(observed)
         marked = case["sentence"][:start] + "⟦" + observed + "⟧" + case["sentence"][end:]
-        allowed = [KEEP] + list(case["candidates"])
+        candidates = list(case["candidates"])
+        if self.candidate_order == "alphabetical":
+            candidates = sorted(set(candidates))
+        else:
+            candidates = sorted(set(candidates), reverse=True)
+        allowed = ([KEEP] + candidates) if self.keep_first else (candidates + [KEEP])
         payload = {
             "model": self.model, "stream": False, "format": "json", "think": False,
             "messages": [
                 {
                     "role": "system",
                     "content": (
-                        "You are a conservative OCR proofreader. Decide only whether the "
-                        "marked token is an obvious non-word typo. Choose exactly one item "
-                        "from allowed_choices, or KEEP. Do not rewrite any text. Use the "
-                        "sentence context, but never invent a name or a replacement. Return a JSON object "
-                        "with one key named choice whose value is exactly one allowed choice."
+                        "You are a careful, context-sensitive OCR proofreader. A word being "
+                        "absent from a dictionary is not proof that it is a typo: books can contain "
+                        "deliberate coinages, local vocabulary, names, dialect, and unusual but valid "
+                        "constructions. Examine the marked token in its sentence and compare it with "
+                        "the complete candidate list. The additional examples show other uses of the "
+                        "same source spelling; use them to judge consistency and intended meaning. "
+                        "Choose a replacement only when it clearly makes the sentence more correct "
+                        "in spelling, grammar, and meaning. Choose KEEP only when none of the "
+                        "candidates is a better contextual fit. The order of allowed_choices conveys "
+                        "no preference or confidence. Do not rewrite any text or invent a replacement. "
+                        "Return one JSON object with a single key named choice whose value is exactly "
+                        "one allowed choice."
                     ),
                 },
                 {
@@ -65,6 +82,8 @@ class QwenOllamaRanker:
                         "sentence_with_exact_target_marked": marked,
                         "observed_word": observed,
                         "target_start_character": start,
+                        "other_occurrences_of_same_source_word": case.get("other_occurrences", []),
+                        "source_occurrence_count": case.get("source_occurrence_count"),
                         "allowed_choices": allowed,
                     }, ensure_ascii=False),
                 },
@@ -90,9 +109,11 @@ def main():
     ap.add_argument("--model", default="qwen3:1.7b")
     ap.add_argument("--host", default="http://127.0.0.1:11434")
     ap.add_argument("--timeout", type=int, default=90)
+    ap.add_argument("--candidate-order", choices=("alphabetical", "reverse"), default="alphabetical")
+    ap.add_argument("--keep-first", action="store_true", help="Put KEEP before candidate words (for order-sensitivity experiments).")
     args = ap.parse_args()
     cases = load_cases(args.input)
-    runner = QwenOllamaRanker(args.model, args.host, args.timeout)
+    runner = QwenOllamaRanker(args.model, args.host, args.timeout, args.candidate_order, args.keep_first)
     report = evaluate(cases, runner, "ollama:" + args.model)
     report["method"] = "Constrained local-model choice from supplied candidates plus KEEP; no sentence rewriting."
     report["scope_note"] = "Synthetic hand-labelled cases; model/version/configuration-specific."
