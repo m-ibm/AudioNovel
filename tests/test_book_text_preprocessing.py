@@ -74,7 +74,7 @@ class BookTextPreprocessingTests(unittest.TestCase):
     def test_apostrophe_fragments_are_detected_but_possessives_are_not(self):
         import re
         for value in ("couldn't", "isn’t", "shouldn’t"):
-            matches = list(re.finditer(r"[A-Za-z]+|[^\\w\\s]", value))
+            matches = list(re.finditer(r"[A-Za-z]+", value))
             fragments = [m for m in matches if m.group().isalpha()]
             self.assertTrue(_is_apostrophe_fragment(value, fragments[0].start(), fragments[0].end()))
             self.assertTrue(_is_apostrophe_fragment(value, fragments[1].start(), fragments[1].end()))
