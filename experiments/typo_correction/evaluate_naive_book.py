@@ -448,6 +448,7 @@ def evaluate(args):
             "metadata": metadata, "completed_units": sorted(completed, key=int),
             "predictions": predictions, "structural_changes": structural,
             "formatting_variances": formatting,
+            "invalid_responses": invalid_responses,
         })
 
     evaluated_offsets = set()
