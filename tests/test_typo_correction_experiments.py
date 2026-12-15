@@ -8,7 +8,7 @@ sys.path.insert(0, str(EXPERIMENTS))
 from benchmark import KEEP, evaluate, load_cases
 from distilroberta_ranker import resolve_target_start as distil_target_start
 from qwen_ollama_ranker import parse_choice, resolve_target_start as qwen_target_start
-from evaluate_naive_book import _aligned_sentence_predictions, _apply_predictions
+from evaluate_naive_book import _aligned_sentence_predictions, _apply_predictions, _parse_corrected_text, QwenSentenceCorrector
 from book_eval_common import build_candidate_targets
 
 
@@ -120,6 +120,29 @@ class ExperimentTests(unittest.TestCase):
         self.assertEqual([item["candidates"] for item in targets], [["tell"], ["tell"]])
         self.assertEqual(targets[0]["target_start"], 0)
         self.assertEqual(targets[1]["target_start"], 8)
+
+
+
+    def test_naive_qwen_parser_accepts_structured_json(self):
+        self.assertEqual(
+            _parse_corrected_text('{"corrected_text":"The corrected sentence."}'),
+            "The corrected sentence."
+        )
+        self.assertEqual(
+            _parse_corrected_text('prefix {"corrected_text":"kept"} suffix'),
+            "kept"
+        )
+
+    def test_naive_qwen_parser_rejects_empty_or_wrong_schema(self):
+        self.assertIsNone(_parse_corrected_text(""))
+        self.assertIsNone(_parse_corrected_text("not json"))
+        self.assertIsNone(_parse_corrected_text('{"text":"wrong key"}'))
+
+    def test_naive_qwen_structured_output_schema_is_strict(self):
+        schema = QwenSentenceCorrector.OUTPUT_SCHEMA
+        self.assertEqual(schema["required"], ["corrected_text"])
+        self.assertFalse(schema["additionalProperties"])
+        self.assertEqual(schema["properties"]["corrected_text"]["type"], "string")
 
 
 
