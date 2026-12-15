@@ -34,6 +34,15 @@ def parse_choice(content, allowed):
     return choice if choice in allowed else KEEP
 
 
+
+def build_allowed_choices(candidates, candidate_order="alphabetical", keep_first=False):
+    """Build an explicit prompt option order; KEEP is last unless testing otherwise."""
+    if candidate_order not in {"alphabetical", "reverse"}:
+        raise ValueError("candidate_order must be alphabetical or reverse")
+    words = sorted(set(candidates), reverse=(candidate_order == "reverse"))
+    return ([KEEP] + words) if keep_first else (words + [KEEP])
+
+
 class QwenOllamaRanker:
     def __init__(self, model="qwen3:1.7b", host="http://127.0.0.1:11434", timeout=90,
                  candidate_order="alphabetical", keep_first=False):
@@ -50,12 +59,9 @@ class QwenOllamaRanker:
         start = resolve_target_start(case["sentence"], observed, case.get("target_start"))
         end = start + len(observed)
         marked = case["sentence"][:start] + "⟦" + observed + "⟧" + case["sentence"][end:]
-        candidates = list(case["candidates"])
-        if self.candidate_order == "alphabetical":
-            candidates = sorted(set(candidates))
-        else:
-            candidates = sorted(set(candidates), reverse=True)
-        allowed = ([KEEP] + candidates) if self.keep_first else (candidates + [KEEP])
+        allowed = build_allowed_choices(
+            case["candidates"], self.candidate_order, self.keep_first
+        )
         payload = {
             "model": self.model, "stream": False, "format": "json", "think": False,
             "messages": [
