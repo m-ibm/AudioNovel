@@ -78,12 +78,15 @@ def metrics_for_scope(gold: list[dict[str, Any]],
 def write_metric_artifacts(output_dir: Path, prefix: str,
                            summary: dict[str, Any],
                            details: dict[str, Any],
-                           predictions: list[dict[str, Any]]) -> None:
+                           predictions: list[dict[str, Any]],
+                           decisions: list[dict[str, Any]] | None = None) -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
     _write_csv(output_dir / f"{prefix}_predictions.csv", predictions)
     _write_csv(output_dir / f"{prefix}_true_positives.csv", details["true_positives"])
     _write_csv(output_dir / f"{prefix}_false_positives.csv", details["false_positives"])
     _write_csv(output_dir / f"{prefix}_false_negatives.csv", details["false_negatives"])
+    if decisions is not None:
+        _write_csv(output_dir / f"{prefix}_decisions.csv", decisions)
 
 
 
