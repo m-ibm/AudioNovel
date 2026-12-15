@@ -9,7 +9,7 @@ DEFAULT_SPACY_MODEL = "en_core_web_sm"
 MIN_CORRECTABLE_WORD_LENGTH = 3
 _OPEN_QUOTES = '“‘"\''
 _CLOSE_QUOTES = '”’"\''
-_APOSTROPHES = frozenset(("\'", "’", "‘"))
+_APOSTROPHES = frozenset(("'", "’", "‘"))
 _OPEN = re.compile(r'(?<=\S)—(?=[' + re.escape(_OPEN_QUOTES) + r'])')
 _CLOSE_TEXT = re.compile(r'(?<=[' + re.escape(_CLOSE_QUOTES) + r'])—(?=\S)')
 _CLOSE_SPACE = re.compile(r'(?<=[' + re.escape(_CLOSE_QUOTES) + r'])—(?=\s)')
