@@ -7,7 +7,7 @@ sys.path.insert(0, str(EXPERIMENTS))
 
 from benchmark import KEEP, evaluate, load_cases
 from distilroberta_ranker import resolve_target_start as distil_target_start
-from qwen_ollama_ranker import parse_choice, resolve_target_start as qwen_target_start
+from qwen_ollama_ranker import parse_choice, resolve_target_start as qwen_target_start, build_allowed_choices
 from evaluate_naive_book import _aligned_sentence_predictions, _apply_predictions, _parse_corrected_text, QwenSentenceCorrector
 from book_eval_common import build_candidate_targets
 
@@ -122,6 +122,56 @@ class ExperimentTests(unittest.TestCase):
         self.assertEqual(targets[1]["target_start"], 8)
 
 
+
+    def test_qwen_option_order_puts_keep_last_unless_explicitly_testing_keep_first(self):
+        self.assertEqual(
+            build_allowed_choices(["tell", "ten", "tell"]),
+            ["tell", "ten", KEEP]
+        )
+        self.assertEqual(
+            build_allowed_choices(["tell", "ten"], candidate_order="reverse"),
+            ["ten", "tell", KEEP]
+        )
+        self.assertEqual(
+            build_allowed_choices(["tell", "ten"], keep_first=True),
+            [KEEP, "tell", "ten"]
+        )
+
+    def test_book_candidate_enumerator_skips_contraction_fragments(self):
+        class FakeSpellChecker:
+            def __init__(self):
+                self.lookups = []
+
+            def known(self, words):
+                self.lookups.extend(words)
+                return set()
+
+            def candidates(self, word):
+                self.lookups.append(word)
+                return {"couldn": {"could", "couldn't"}, "tel": {"tell"}}.get(word, set())
+
+        spell = FakeSpellChecker()
+        source = "I couldn't go. I tel him."
+        targets = build_candidate_targets(source, [(0, len(source))], spell, set())
+        self.assertEqual([item["original"] for item in targets], ["tel"])
+        self.assertNotIn("couldn", spell.lookups)
+
+    def test_candidate_enumerator_supplies_other_occurrence_context(self):
+        class FakeSpellChecker:
+            def known(self, words):
+                return set()
+
+            def candidates(self, word):
+                return {"tel": {"tell"}}.get(word, set())
+
+        source = "I tel him. Later I tel her."
+        targets = build_candidate_targets(
+            source, [(0, len(source))], FakeSpellChecker(), set()
+        )
+        self.assertEqual(len(targets), 2)
+        self.assertEqual(targets[0]["source_occurrence_count"], 2)
+        self.assertIn("tel", targets[0]["other_occurrences"][0])
+        self.assertIn("tel", targets[1]["other_occurrences"][0])
 
     def test_naive_qwen_parser_accepts_structured_json(self):
         self.assertEqual(
