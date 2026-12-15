@@ -10,6 +10,8 @@ from book_text_preprocessing import (
     preprocess_book_text,
     prepare_chapter_book_file,
     correct_obvious_typos,
+    DictionaryUnionSpellChecker,
+    _is_apostrophe_fragment,
 )
 
 
@@ -69,6 +71,54 @@ class FakeNLP:
 
 
 class BookTextPreprocessingTests(unittest.TestCase):
+    def test_apostrophe_fragments_are_detected_but_possessives_are_not(self):
+        import re
+        for value in ("couldn't", "isn’t", "shouldn’t"):
+            matches = list(re.finditer(r"[A-Za-z]+|[^\\w\\s]", value))
+            fragments = [m for m in matches if m.group().isalpha()]
+            self.assertTrue(_is_apostrophe_fragment(value, fragments[0].start(), fragments[0].end()))
+            self.assertTrue(_is_apostrophe_fragment(value, fragments[1].start(), fragments[1].end()))
+        possessive = "dogs' collars"
+        dog = re.search(r"dogs", possessive)
+        self.assertFalse(_is_apostrophe_fragment(possessive, dog.start(), dog.end()))
+
+    def test_contraction_fragments_never_reach_spellchecker(self):
+        class TrackingSpellChecker(FakeSpellChecker):
+            def __init__(self):
+                super().__init__(candidates={"couldn": {"could", "couldn"}})
+                self.lookups = []
+
+            def known(self, words):
+                self.lookups.extend(words)
+                return set()
+
+            def candidates(self, word):
+                self.lookups.append(word)
+                return super().candidates(word)
+
+        spell = TrackingSpellChecker()
+        corrected, changes = correct_obvious_typos(
+            "I couldn't go.", spellchecker=spell, pos_tagger=FakeNLP()
+        )
+        self.assertEqual(corrected, "I couldn't go.")
+        self.assertEqual(changes, [])
+        self.assertNotIn("couldn", spell.lookups)
+        self.assertNotIn("t", spell.lookups)
+
+    def test_union_spellchecker_combines_known_words_and_deduplicates_candidates(self):
+        us = FakeSpellChecker(
+            candidates={"speling": {"spelling", "spieling"}},
+            known={"color"},
+        )
+        gb = FakeSpellChecker(
+            candidates={"speling": {"spelling", "spilling"}},
+            known={"colour"},
+        )
+        combined = DictionaryUnionSpellChecker([us, gb])
+        self.assertEqual(combined.known(["color", "colour", "colur"]), {"color", "colour"})
+        self.assertEqual(combined.candidates("speling"),
+                         {"spelling", "spieling", "spilling"})
+
     def test_opening_quote_dash_is_separated(self):
         self.assertEqual(normalize_em_dash_quote_spacing("shrug—“they continued"),
                          "shrug — “they continued")
