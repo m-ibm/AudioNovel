@@ -58,13 +58,57 @@ def _load_vocabulary(vocabulary=None, vocabulary_path=None):
     return protected
 
 
+class DictionaryUnionSpellChecker:
+    """One spelling interface backed by both US and British SCOWL word lists."""
+
+    def __init__(self, checkers):
+        if not checkers:
+            raise ValueError("At least one spelling dictionary is required.")
+        self.checkers = tuple(checkers)
+
+    def known(self, words):
+        result = set()
+        for checker in self.checkers:
+            result.update(checker.known(words))
+        return result
+
+    def candidates(self, word):
+        result = set()
+        for checker in self.checkers:
+            result.update(checker.candidates(word) or set())
+        return result
+
+
 def _spellchecker(injected=None):
-    if injected is not None: return injected
-    try: from spellchecker import SpellChecker
+    if injected is not None:
+        return injected
+    try:
+        from spellchecker import SpellChecker
     except ImportError as exc:
         raise RuntimeError("Typo correction requires pyspellchecker==0.8.4.") from exc
-    return SpellChecker(language="en", distance=1)
 
+    dictionary_dir = Path(__file__).resolve().parent / "dictionaries"
+    dictionary_paths = (dictionary_dir / "en_US.txt", dictionary_dir / "en_GB-large.txt")
+    missing = [str(path) for path in dictionary_paths if not path.is_file()]
+    if missing:
+        raise RuntimeError("The US and British SCOWL dictionaries are required. Missing: " + ", ".join(missing))
+
+    checkers = []
+    for path in dictionary_paths:
+        checker = SpellChecker(language=None, distance=1)
+        checker.word_frequency.load_text_file(str(path))
+        checkers.append(checker)
+    return DictionaryUnionSpellChecker(checkers)
+
+
+def _is_apostrophe_fragment(text, start, end):
+    """Identify tokenizer fragments on either side of an internal apostrophe."""
+    if start >= 2 and text[start - 1] in _APOSTROPHES and text[start - 2].isalpha():
+        return True
+    if (end + 1 < len(text) and text[end] in _APOSTROPHES
+            and end > 0 and text[end - 1].isalpha() and text[end + 1].isalpha()):
+        return True
+    return False
 
 def _pos_tagger(injected=None, model=DEFAULT_SPACY_MODEL):
     if injected is not None: return injected
@@ -134,10 +178,14 @@ def _correct_stage_a(text, vocabulary=None, vocabulary_path=None, spellchecker=N
     entries, stats = [], {"tokens_scanned": 0, "unknown_tokens_considered": 0,
         "short_unknown_tokens_considered": 0, "candidate_words_generated": 0,
         "tokens_with_context_pos": 0, "tokens_with_one_pos_candidate": 0,
-        "ambiguous_after_pos_filter": 0, "no_context_pos": 0}
+        "ambiguous_after_pos_filter": 0, "no_context_pos": 0,
+        "apostrophe_fragments_skipped": 0}
     for m in _WORD.finditer(text):
         stats["tokens_scanned"] += 1
         word = m.group()
+        if _is_apostrophe_fragment(text, m.start(), m.end()):
+            stats["apostrophe_fragments_skipped"] += 1
+            continue
         if word != word.lower() or word.casefold() in protected: continue
         candidates = _candidates(word, spell)
         if not candidates: continue
