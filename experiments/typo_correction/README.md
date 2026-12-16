@@ -57,6 +57,49 @@ A checkpoint is written every 25 requests. To trial a small run first, add `--ma
 
 Qwen makes one local Ollama request per candidate-bearing token, so a full run may take some time. DistilRoBERTa scores each dictionary candidate against KEEP using masked-token pseudo-log-likelihood; its context window is centered around the marked target so words late in long sentences are not lost to right truncation.
 
+## Stage B: lexical POS-filtered comparison
+
+The standard Stage B runner remains unchanged by default. To run a separate POS-filtered comparison, first install the NLTK WordNet corpus once (the NLTK package is already in the project's Mac requirements):
+
+    python -m nltk.downloader wordnet
+
+Then run both variants against the same current source and reference:
+
+    python experiments/typo_correction/evaluate_stage_b_book.py \\
+      --ranker qwen --model qwen3:8b \\
+      --source Working_files/Book/Chapter_Book.txt \\
+      --reference Working_files/Book/book.csv
+
+    python experiments/typo_correction/evaluate_stage_b_book.py \\
+      --ranker qwen --model qwen3:8b --pos-filter \\
+      --source Working_files/Book/Chapter_Book.txt \\
+      --reference Working_files/Book/book.csv
+
+The POS variant uses WordNet to obtain each candidate word's lexical POS options (for example, `tell` can be noun or verb; `spoiled` can be adjective or verb). spaCy tags each **original sentence once** to infer the expected POS from its context. Candidate words are not substituted into the sentence and re-tagged. A candidate is removed only when both its lexical POS and the sentence's expected POS are known and disjoint; candidates with unknown lexical POS or unclear contextual POS are retained. WordNet location terms retain both NOUN and PROPN possibilities because that semantic class includes common nouns as well as place names.
+
+A position whose candidates are all removed remains in the evaluation and is recorded as an implicit KEEP. It is not removed from the gold denominator, so a filtered-out correct answer counts as a miss. The JSON and decisions CSV record the expected POS, each candidate's lexical POS options, and all candidates removed by the filter.
+
+The POS variant writes files with the `stage_b_pos_qwen_...` prefix and its own checkpoint; the unfiltered baseline keeps the original `stage_b_qwen_...` prefix. Do not resume a pre-v4 checkpoint. For a fair comparison, start both variants without `--resume` and use the same updated source/reference/dictionaries. The POS filter changes the runner's candidate policy, not the base candidate generator.
+
+## Stage B: short-word experiments (Methods A and B)
+
+Short corrections are evaluated separately because the ordinary Stage B candidate generator intentionally excludes tokens shorter than three characters. The new runner tests two independent Qwen paths on all covered occurrences of the short source forms found in the current reference errors, including clean occurrences as KEEP controls:
+
+    python experiments/typo_correction/evaluate_stage_b_short_book.py \\
+      --method both --model qwen3:8b \\
+      --source Working_files/Book/Chapter_Book.txt \\
+      --reference Working_files/Book/book.csv \\
+      --max-items 100
+
+- **Method A — completion:** marks the observed partial word and asks Qwen to complete it using the fewest plausible character changes.
+- **Method B — blank fill:** replaces the target with a blank and asks Qwen to supply the single word that best fits sentence meaning and grammar.
+
+Both paths must return exactly one word. The evaluator rejects malformed outputs, multiword answers, words absent from the SCOWL dictionary union, and outputs more than two character edits away from the source by default. It preserves every character outside the marked position and records the proposed word, edit distance and any rejection reason. Each method has its own checkpoint and output prefix. `--max-items 100` runs a pilot of up to 100 new positions **per method**; remove it for a full run and use `--resume` after interruption.
+
+A separate predefined contraction-fragment path handles the observed OCR loss `’l` → `’ll` (also straight-apostrophe variants). It is restricted to a known list of contraction stems seen in the reference cases. Each proposed repair is expanded in the full sentence and accepted only if spaCy identifies the suffix as the AUX lemma `will` and the preceding token as a plausible grammatical subject. These repairs are included in both methods' combined short-word metrics and are logged separately in `stage_b_short_contraction_fragment_pos.csv`.
+
+The short-word experiment writes separate metrics/decision/TP/FP/FN CSVs and a corrected text copy for each method. It does not overwrite the input source. Partial-run metrics score only completed model positions plus the contraction positions examined; unprocessed gold is reported separately rather than counted as misses. The target source forms are driven by the current reference's short-error audit, not a manually curated book-vocabulary list.
+
 ## Naive sentence-level baselines
 
 These are intentionally less constrained than candidate ranking. They ask whether a general sentence-level proofreader can find errors without being given a one-edit candidate list.
