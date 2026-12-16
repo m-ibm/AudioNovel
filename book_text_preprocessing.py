@@ -8,9 +8,23 @@ from pathlib import Path
 
 DEFAULT_VOCABULARY_PATH = None  # No book-specific vocabulary is loaded automatically.
 DEFAULT_SPACY_MODEL = "en_core_web_sm"
-DEFAULT_CORRECTION_STRATEGY = os.environ.get(
-    "VOXNOVEL_CORRECTION_STRATEGY", "auto"
-).strip().lower()
+def _environment_flag(name, default=False):
+    """Read a conventional boolean environment variable without guessing."""
+    value = os.environ.get(name)
+    if value is None:
+        return bool(default)
+    normalized = value.strip().casefold()
+    if normalized in {"1", "true", "yes", "on"}:
+        return True
+    if normalized in {"0", "false", "no", "off", ""}:
+        return False
+    raise ValueError(
+        f"{name} must be one of 1/0, true/false, yes/no, or on/off; "
+        f"got {value!r}"
+    )
+
+
+DEFAULT_ERROR_CHECKING = False
 DEFAULT_QWEN_MODEL = "qwen3:8b"
 DEFAULT_QWEN_HOST = "http://127.0.0.1:11434"
 MIN_CORRECTABLE_WORD_LENGTH = 3
@@ -282,41 +296,49 @@ def _run_selected_correction_strategy(
     pos_tagger=None, spacy_model=DEFAULT_SPACY_MODEL,
     correction_strategy=None, qwen_model=DEFAULT_QWEN_MODEL,
     qwen_host=DEFAULT_QWEN_HOST, qwen_timeout=120, qwen_ranker=None,
+    error_checking=None,
 ):
-    """Select the production correction backend.
+    """Run optional Qwen error checking; never fall back to weak Stage A.
 
-    Auto uses measured unfiltered Qwen3 Stage B when the exact model exists in
-    local Ollama. Otherwise it falls back to the existing deterministic Stage A.
-    The environment variable VOXNOVEL_CORRECTION_STRATEGY can set stage_a or
-    qwen_unfiltered to override automatic selection.
+    Error checking is opt-in through VOXNOVEL_ERROR_CHECKING=1. Passing an
+    explicit correction_strategy is also an intentional programmatic override.
+    If Qwen is requested but unavailable, the text is returned unchanged and
+    the user is told how to install/start Ollama.
     """
-    requested = (correction_strategy or DEFAULT_CORRECTION_STRATEGY or "auto").lower()
-    if requested not in {"auto", "stage_a", "qwen_unfiltered"}:
-        raise ValueError(
-            "correction_strategy must be 'auto', 'stage_a', or 'qwen_unfiltered'"
-        )
-
-    fallback_reason = None
-    selected = requested
+    enabled = (
+        _environment_flag("VOXNOVEL_ERROR_CHECKING", DEFAULT_ERROR_CHECKING)
+        if error_checking is None else bool(error_checking)
+    )
+    requested = correction_strategy
+    if requested is None:
+        requested = "qwen_unfiltered" if enabled else "disabled"
+    requested = str(requested).strip().lower()
     if requested == "auto":
-        from local_qwen_correction import ollama_model_available
-        available, reason = ollama_model_available(
-            qwen_model, qwen_host, timeout=2.0
-        )
-        if available:
-            selected = "qwen_unfiltered"
-        else:
-            selected = "stage_a"
-            fallback_reason = reason
-            print(
-                "WARNING: local Qwen production correction is unavailable; "
-                f"falling back to the existing Stage A corrector ({reason}). "
-                "Start Ollama with qwen3:8b, or set "
-                "VOXNOVEL_CORRECTION_STRATEGY=stage_a to choose this explicitly.",
-                file=sys.stderr,
-            )
+        # Backwards-compatible spelling, but "auto" now means Qwen only:
+        # there is deliberately no Stage A fallback.
+        requested = "qwen_unfiltered" if enabled else "disabled"
 
-    if selected == "stage_a":
+    if requested not in {"disabled", "stage_a", "qwen_unfiltered"}:
+        raise ValueError(
+            "correction_strategy must be 'disabled', 'stage_a', or "
+            "'qwen_unfiltered'"
+        )
+
+    if requested == "disabled":
+        return text, [], {
+            "strategy": "disabled",
+            "requested_strategy": "disabled",
+            "fallback_reason": None,
+            "stats": {
+                "enabled": False,
+                "reason": "Error checking is disabled. Set "
+                          "VOXNOVEL_ERROR_CHECKING=1 to enable it.",
+            },
+            "decisions": [],
+            "errors": [],
+        }
+
+    if requested == "stage_a":
         corrected, changes, stats = _correct_stage_a(
             text, vocabulary, vocabulary_path, spellchecker,
             pos_tagger, spacy_model,
@@ -324,7 +346,7 @@ def _run_selected_correction_strategy(
         return corrected, changes, {
             "strategy": "stage_a",
             "requested_strategy": requested,
-            "fallback_reason": fallback_reason,
+            "fallback_reason": None,
             "stats": stats,
             "decisions": [],
             "errors": [],
@@ -339,11 +361,28 @@ def _run_selected_correction_strategy(
             qwen_model, qwen_host, timeout=2.0
         )
         if not available:
-            raise RuntimeError(
-                "The Qwen production corrector was selected but is unavailable: "
-                f"{reason}. Start Ollama and run "
-                f"'ollama pull {qwen_model}', or select correction_strategy='stage_a'."
+            warning = (
+                "WARNING: book error checking is enabled, but the local Qwen "
+                f"model {qwen_model!r} is unavailable ({reason}). No typo "
+                "correction will be attempted; the text is being left unchanged. "
+                "There is no Stage A fallback. Install Ollama from "
+                "https://ollama.com/download, start Ollama, then run "
+                f"'ollama pull {qwen_model}'."
             )
+            print(warning, file=sys.stderr)
+            return text, [], {
+                "strategy": "qwen_unavailable",
+                "requested_strategy": requested,
+                "fallback_reason": reason,
+                "stats": {
+                    "enabled": True,
+                    "model": qwen_model,
+                    "qwen_available": False,
+                    "reason": reason,
+                },
+                "decisions": [],
+                "errors": [],
+            }
         ranker = QwenOllamaRanker(qwen_model, qwen_host, qwen_timeout)
     else:
         from local_qwen_correction import correct_with_local_qwen
@@ -361,7 +400,7 @@ def _run_selected_correction_strategy(
     return corrected, changes, {
         "strategy": "qwen_unfiltered",
         "requested_strategy": requested,
-        "fallback_reason": fallback_reason,
+        "fallback_reason": None,
         "stats": stats,
         "decisions": details.get("decisions", []),
         "errors": details.get("errors", []),
@@ -373,23 +412,27 @@ def preprocess_book_text(
     pos_tagger=None, spacy_model=DEFAULT_SPACY_MODEL,
     correction_strategy=None, qwen_model=DEFAULT_QWEN_MODEL,
     qwen_host=DEFAULT_QWEN_HOST, qwen_timeout=120, qwen_ranker=None,
+    error_checking=None,
 ):
     normalized = normalize_em_dash_quote_spacing(text)
     corrected, changes, selected = _run_selected_correction_strategy(
         normalized, vocabulary, vocabulary_path, spellchecker,
         pos_tagger, spacy_model, correction_strategy,
-        qwen_model, qwen_host, qwen_timeout, qwen_ranker,
+        qwen_model, qwen_host, qwen_timeout, qwen_ranker, error_checking,
     )
     dash_count = sum(
         1 for pattern in (_OPEN, _CLOSE_TEXT, _CLOSE_SPACE)
         for _ in pattern.finditer(text)
     )
     report = {
-        "schema_version": 3,
+        "schema_version": 4,
         "correction_strategy": selected["strategy"],
         "requested_correction_strategy": selected["requested_strategy"],
         "correction_fallback_reason": selected["fallback_reason"],
-        "qwen_model": qwen_model if selected["strategy"] == "qwen_unfiltered" else None,
+        "error_checking_enabled": selected["strategy"] not in {"disabled"},
+        "qwen_model": qwen_model if selected["strategy"] in {
+            "qwen_unfiltered", "qwen_unavailable"
+        } else None,
         "dash_quote_spacing_changes": dash_count,
         "typo_corrections": changes,
         "typo_correction_stats": selected["stats"],
@@ -401,11 +444,11 @@ def preprocess_book_text(
                 "Dictionary-known source words are not candidate-ranked."
             ),
             "short_word_errors": (
-                "The short-word Method A experiment performed well on five "
-                "reference-derived forms, but these do not define a safe general "
-                "selector for every 1-2 character token in a new book. Automatic "
-                "production therefore leaves short tokens unchanged until a "
-                "validated selector is available."
+                "When Qwen error checking is enabled, standalone 1-2 character "
+                "tokens are sent through Method A only when neither the US nor "
+                "British dictionary recognizes the token. Dictionary-known short "
+                "words are skipped. Apostrophe and hyphen fragments remain on "
+                "their separate handling path."
             ),
             "contractions_and_hyphenated_fragments": (
                 "Apostrophe and hyphen fragments remain unchanged. The tested "
@@ -433,14 +476,14 @@ def preprocess_book_file(
     spellchecker=None, report_path=None, pos_tagger=None,
     spacy_model=DEFAULT_SPACY_MODEL, correction_strategy=None,
     qwen_model=DEFAULT_QWEN_MODEL, qwen_host=DEFAULT_QWEN_HOST,
-    qwen_timeout=120, qwen_ranker=None,
+    qwen_timeout=120, qwen_ranker=None, error_checking=None,
 ):
     source = Path(input_path)
     destination = Path(output_path) if output_path is not None else source
     processed, report = preprocess_book_text(
         source.read_text(encoding="utf-8"), vocabulary, vocabulary_path,
         spellchecker, pos_tagger, spacy_model, correction_strategy,
-        qwen_model, qwen_host, qwen_timeout, qwen_ranker,
+        qwen_model, qwen_host, qwen_timeout, qwen_ranker, error_checking,
     )
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text(processed, encoding="utf-8", newline="")
@@ -455,12 +498,13 @@ def prepare_chapter_book_text(
     pos_tagger=None, spacy_model=DEFAULT_SPACY_MODEL,
     correction_strategy=None, qwen_model=DEFAULT_QWEN_MODEL,
     qwen_host=DEFAULT_QWEN_HOST, qwen_timeout=120, qwen_ranker=None,
+    error_checking=None,
 ):
     destination = Path(output_path)
     processed, report = preprocess_book_text(
         text, vocabulary, vocabulary_path, spellchecker, pos_tagger,
         spacy_model, correction_strategy, qwen_model, qwen_host,
-        qwen_timeout, qwen_ranker,
+        qwen_timeout, qwen_ranker, error_checking,
     )
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text(processed, encoding="utf-8", newline="")
@@ -475,11 +519,12 @@ def prepare_chapter_book_file(
     pos_tagger=None, spacy_model=DEFAULT_SPACY_MODEL,
     correction_strategy=None, qwen_model=DEFAULT_QWEN_MODEL,
     qwen_host=DEFAULT_QWEN_HOST, qwen_timeout=120, qwen_ranker=None,
+    error_checking=None,
 ):
     source = Path(source_path)
     return prepare_chapter_book_text(
         source.read_text(encoding="utf-8"), output_path, vocabulary,
         vocabulary_path, spellchecker, pos_tagger, spacy_model,
         correction_strategy, qwen_model, qwen_host, qwen_timeout,
-        qwen_ranker,
+        qwen_ranker, error_checking,
     )
