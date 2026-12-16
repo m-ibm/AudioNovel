@@ -307,12 +307,13 @@ class ExperimentTests(unittest.TestCase):
             "oddcoinage": set(),
         }
         retained, options = filter_candidate_words(
-            ["literally", "literal", "tell", "spoiled", "oddcoinage"],
+            ["literally", "literal", "tell", "spoiled", "italy", "oddcoinage"],
             {"ADV", "VERB"},
             lambda word: lexical[word],
         )
         self.assertEqual(retained, ["literally", "tell", "spoiled", "oddcoinage"])
         self.assertEqual(options["tell"], ["NOUN", "VERB"])
+        self.assertEqual(options["italy"], ["PROPN"])
         proper_filtered, _ = filter_candidate_words(
             ["tally", "italy"], {"VERB"},
             lambda word: {"tally": {"NOUN", "VERB"},
