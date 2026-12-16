@@ -323,12 +323,21 @@ def evaluate_method(args, method: str, source_text: str, source_path: Path,
                     spellchecker) -> dict:
     output_dir = args.output_dir.resolve()
     prefix = f"stage_b_short_{method}_{_safe_name(args.model)}"
+    repo_root = HERE.parents[2]
+    dictionary_paths = (
+        repo_root / "dictionaries" / "en_US.txt",
+        repo_root / "dictionaries" / "en_GB-large.txt",
+    )
     metadata = {
         "method": method,
         "model": args.model,
         "host": args.host,
+        "spacy_model": args.spacy_model,
         "source_sha256": _sha256(source_path),
         "reference_sha256": _sha256(reference_path),
+        "dictionary_sha256": {
+            path.name: _sha256(path) for path in dictionary_paths
+        },
         "runner_version": "stage-b-short-v1-two-paths-contraction-pos",
         "max_edit_distance": args.max_edit_distance,
     }
