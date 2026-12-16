@@ -140,7 +140,7 @@ def evaluate(args) -> dict[str, Any]:
         ),
         "timeout": args.timeout if args.ranker == "qwen" else None,
     }
-    checkpoint_prefix = "stage_b_pos" if args.pos_filter else "stage_b"
+    checkpoint_prefix = "stage_b_pos_parser" if args.pos_filter else "stage_b"
     checkpoint = args.checkpoint or (
         output_dir / f"{checkpoint_prefix}_{args.ranker}_{_safe_name(args.model)}.checkpoint.json"
     )
@@ -326,7 +326,7 @@ def evaluate(args) -> dict[str, Any]:
     summary["ranker_error_offsets"] = len(ranker_errors)
     summary["ranker_errors"] = list(ranker_errors.values())
     output_dir.mkdir(parents=True, exist_ok=True)
-    prefix = f"{'stage_b_pos' if args.pos_filter else 'stage_b'}_{args.ranker}_{_safe_name(args.model)}"
+    prefix = f"{'stage_b_pos_parser' if args.pos_filter else 'stage_b'}_{args.ranker}_{_safe_name(args.model)}"
     report = {
         "summary": summary,
         **details,
