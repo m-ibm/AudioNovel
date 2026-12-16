@@ -9,8 +9,9 @@ from benchmark import KEEP, evaluate, load_cases
 from distilroberta_ranker import resolve_target_start as distil_target_start
 from qwen_ollama_ranker import parse_choice, resolve_target_start as qwen_target_start, build_allowed_choices
 from evaluate_naive_book import _aligned_sentence_predictions, _apply_predictions, _parse_corrected_text, QwenSentenceCorrector
-from book_eval_common import build_candidate_targets
+from book_eval_common import build_candidate_targets, make_book_summary
 from position_sensitivity_experiment import build_positioned_choices
+from evaluate_stage_b_book import _try_rank
 
 
 class ExperimentTests(unittest.TestCase):
@@ -137,6 +138,54 @@ class ExperimentTests(unittest.TestCase):
             build_allowed_choices(["tell", "ten"], keep_first=True),
             [KEEP, "tell", "ten"]
         )
+
+    def test_ranker_exception_is_warned_and_does_not_prevent_next_case(self):
+        import contextlib
+        import io
+
+        class FailOnce:
+            def __init__(self):
+                self.calls = 0
+
+            def __call__(self, case):
+                self.calls += 1
+                if case["id"] == "bad":
+                    raise TimeoutError("local model timed out")
+                return "tell"
+
+        ranker = FailOnce()
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            first_choice, first_error = _try_rank(ranker, {"id": "bad"})
+            second_choice, second_error = _try_rank(ranker, {"id": "good"})
+        self.assertIsNone(first_choice)
+        self.assertIn("TimeoutError", first_error)
+        self.assertEqual(second_choice, "tell")
+        self.assertIsNone(second_error)
+        self.assertEqual(ranker.calls, 2)
+        self.assertIn("WARNING:", stderr.getvalue())
+        self.assertIn("continuing with the next token", stderr.getvalue())
+
+    def test_candidate_enumeration_exclusions_are_reported_separately(self):
+        eligible = [{
+            "offset": 100, "source": "bric", "target": "brick",
+            "length": 4, "eligibility": "eligible",
+        }]
+        summary, details = make_book_summary(
+            Path("source.txt"), Path("book.csv"), "source",
+            [eligible[0]], [], [], [], [], set(), {},
+            enumeration_exclusions=[{
+                **eligible[0],
+                "exclusion_reason": "not_present_in_candidate_enumerator",
+                "context": "bric-a-brac",
+            }],
+        )
+        self.assertEqual(summary["eligible_gold_corrections"], 1)
+        self.assertEqual(summary["eligible_gold_passed_to_ranker"], 0)
+        self.assertEqual(summary["eligible_gold_excluded_by_candidate_enumeration"], 1)
+        self.assertEqual(summary["eligible_gold_not_yet_evaluated"], 0)
+        self.assertEqual(summary["metrics"]["gold"], 0)
+        self.assertEqual(details["false_negatives"], [])
 
     def test_position_sensitivity_orders_correct_candidate_and_keep_independently(self):
         candidates = ["alpha", "bravo", "charlie", "delta", "echo"]
