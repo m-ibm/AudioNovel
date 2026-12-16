@@ -312,7 +312,7 @@ class BookTextPreprocessingTests(unittest.TestCase):
 
 
     def test_production_qwen_strategy_uses_unfiltered_candidate_ranking(self):
-        spell = FakeSpellChecker(candidates={"folowed": {"followed"}}, known={"al"})
+        spell = FakeSpellChecker(candidates={"folowed": {"followed"}}, known={"al", "i"})
         class FakeRanker:
             def __call__(self, case):
                 self.case = case
