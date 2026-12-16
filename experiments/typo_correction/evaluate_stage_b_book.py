@@ -304,6 +304,10 @@ def evaluate(args) -> dict[str, Any]:
     summary["candidate_enumeration_exclusions"] = len(candidate_enumeration_exclusions)
     summary["pos_filter"] = pos_filter_report
     if args.pos_filter:
+        summary["notes"][0] = (
+            "The POS-filtered variant first intersects lexical candidate POS with contextual POS; "
+            "only positions retaining at least one candidate are sent to the ranker."
+        )
         no_candidate_offsets = {
             int(item["offset"]) for item in targets if not item["candidates"]
         }
