@@ -32,11 +32,17 @@ def wordnet_pos_options(word: str, wordnet=None) -> set[str]:
         pos = synset.pos()
         mapped = WORDNET_TO_SPACY.get(pos)
         if mapped == "NOUN" and synset.lexname() == "noun.location":
-            # WordNet's location class includes both common nouns (city, river)
-            # and names (Italy). Keep both possibilities so a common noun is not
-            # wrongly filtered when the context requires NOUN; a VERB-only
-            # context still excludes a country-name candidate.
-            options.update({"NOUN", "PROPN"})
+            # WordNet uses the noun POS for both common locations and place
+            # names. Preserve its lemma's capitalization to distinguish proper
+            # names (Italy -> PROPN) from ordinary nouns (city -> NOUN).
+            matching_lemmas = [
+                lemma.name() for lemma in synset.lemmas()
+                if lemma.name().casefold() == word.casefold()
+            ]
+            if any(name[:1].isupper() for name in matching_lemmas):
+                options.add("PROPN")
+            else:
+                options.add("NOUN")
         elif mapped:
             options.add(mapped)
     return options
