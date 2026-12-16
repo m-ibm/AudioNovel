@@ -176,6 +176,7 @@ def evaluate(args) -> dict[str, Any]:
     pending = targets[max(0, args.start_index):]
     run_count = 0
     attempt_count = 0
+    ranker_call_count = 0
     failed_this_invocation = 0
     try:
         for target in pending:
@@ -193,6 +194,7 @@ def evaluate(args) -> dict[str, Any]:
             }
             attempt_count += 1
             if target["candidates"]:
+                ranker_call_count += 1
                 choice, rank_error = _try_rank(ranker, case)
             else:
                 # All lexical candidates were rejected by the POS filter. This
@@ -294,7 +296,8 @@ def evaluate(args) -> dict[str, Any]:
             "ollama_host": args.host if args.ranker == "qwen" else None,
             "requested_start_index": args.start_index,
             "processed_this_invocation": run_count,
-            "ranker_attempts_this_invocation": attempt_count,
+            "evaluation_positions_attempted_this_invocation": attempt_count,
+            "ranker_requests_this_invocation": ranker_call_count,
             "ranker_errors_this_invocation": failed_this_invocation,
             "resumable": True,
             "checkpoint": str(checkpoint),
