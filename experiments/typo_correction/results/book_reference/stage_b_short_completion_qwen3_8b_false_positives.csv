@@ -1,0 +1,6 @@
+expected,prediction
+"{""csv_row"": 629, ""chapter"": 4, ""offset"": 67398, ""source"": ""al"", ""target"": ""all"", ""length"": 2, ""eligibility"": ""shorter_than_3_characters""}","{""offset"": 67398, ""original"": ""al"", ""replacement"": ""so"", ""context"": "" I tried to hook up my computer to look some stuff up, but the only connection I had was dial-up and it was al very frustrating so I stopped.""}"
+,"{""offset"": 143461, ""original"": ""he"", ""replacement"": ""they"", ""context"": ""\n \nHis wife and he murmured to each other occasionaly—my English or my hearing was not good enough to tel what they said.""}"
+"{""csv_row"": 2927, ""chapter"": 15, ""offset"": 314716, ""source"": ""al"", ""target"": ""all"", ""length"": 2, ""eligibility"": ""shorter_than_3_characters""}","{""offset"": 314716, ""original"": ""al"", ""replacement"": ""a"", ""context"": "" She knew my feelings, so she was trying to act as if it was al hypotheticals.""}"
+,"{""offset"": 404056, ""original"": ""he"", ""replacement"": ""him"", ""context"": "" If he contacts us, you might have to …” I hesitated.""}"
+,"{""offset"": 471863, ""original"": ""he"", ""replacement"": ""him"", ""context"": "" She stared at Buidze and he at her.""}"

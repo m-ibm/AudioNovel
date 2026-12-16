@@ -1,0 +1,12 @@
+{
+  "short_gold_corrections": 473,
+  "non_contraction_source_forms": [
+    "al",
+    "b",
+    "he"
+  ],
+  "normal_short_word_positions": 1515,
+  "predefined_contraction_fragment_positions": 131,
+  "accepted_contraction_pos_repairs": 0,
+  "gold_short_offsets_not_in_target_scope": []
+}

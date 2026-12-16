@@ -1,0 +1,2448 @@
+offset,original,replacement_raw,choice,expected,edit_distance,rejection_reason,context
+1374,al,first,KEEP,all,5,edit_distance_out_of_range,"
+ 
+The wind moves their hair, as it moved hers, and they don’t respond at al."
+2412,al,above,KEEP,all,4,edit_distance_out_of_range," We were out of the way and the garbage containers obscured us, but I could feel attention on us like insects, from al over the estate."
+4305,he,that,KEEP,,3,edit_distance_out_of_range,"
+ 
+She motioned over one of our coleagues and opened the bag he carried."
+4891,He,He,KEEP,,0,," He looked up and met my eye, but he was pale."
+4924,he,His,his,,2,," He looked up and met my eye, but he was pale."
+4945,he,they,they,,2,, Neither he nor any of his companions looked wel.
+5623,He,He,KEEP,,0,," He nodded, and his friends nodded after him."
+5771,He,He,KEEP,,0,, He looked down.
+6876,He,He,KEEP,,0,," He knew that according to some politics he should oppose my instruction, but he wanted to go with my subordinate."
+6916,he,he,KEEP,,0,," He knew that according to some politics he should oppose my instruction, but he wanted to go with my subordinate."
+6953,he,he,KEEP,,0,," He knew that according to some politics he should oppose my instruction, but he wanted to go with my subordinate."
+7054,al,al,KEEP,all,0,," Black tea and bread and paperwork, the boredom and striplights, al so much not like the peeling back of that wet-heavy, cumbersome mattress, in the yard, in the dark."
+7266,he,he,KEEP,,0,, When he bent to the body he wheezed.
+7286,he,bent,KEEP,,3,edit_distance_out_of_range, When he bent to the body he wheezed.
+7298,He,He,KEEP,,0,, He certified death.
+7318,He,He,KEEP,,0,, He made observations that Hamzinic wrote down.
+7419,He,He,KEEP,,0,, He pressed down on one of the woman’s limbs.
+7653,he,he,KEEP,,0,, I had heard it said many times he was good at his job but had seen no evidence that he was anything but competent.
+7706,he,he,KEEP,,0,, I had heard it said many times he was good at his job but had seen no evidence that he was anything but competent.
+7747,he,he,KEEP,,0,, he said to one of the scene techs.
+9642,he,he,KEEP,,0,,"
+ 
+“I’l get going this afternoon,” he said."
+9915,He,He,KEEP,,0,,"
+ 
+He sipped his coffee and looked at me nervously."
+9976,he,he,KEEP,,0,, he said.
+10050,He,He,KEEP,,0,," And …” He pointed at his face, her exaggerated makeup."
+10245,he,he,KEEP,,0,,"
+ 
+“Yeah but… If it was just the body wounds, you know, you’d, then you’re looking at, maybe she won’t do what he wants, whatever."
+10267,He,He,KEEP,,0,,"
+ 
+He lashes out."
+10293,He,He,KEEP,,0,, He touched his cheek again uneasily.
+10365,He,He,KEEP,,0,,"
+ 
+He shrugged."
+10386,He,He,KEEP,,0,," He cuts her, kils her, dumps her."
+10575,He,He,KEEP,,0,," He raised his eyes, Maybe."
+11081,he,he,KEEP,,0,," When he was out of earshot I said to Corwi, “A few years ago we’d not have had half as many guys on the murder of a working girl.”"
+11756,al,al,KEEP,all,0,," “It’s al, you know, earths and browns."
+14784,al,al,KEEP,all,0,," We al knew that in his street-beating days, Commissar Kerevan broke several cases folowing leads that made no logical sense; and that Chief Inspector Marcoberg was devoid of any such breaks, and that his decent record was the result, rather, of slog."
+16574,he,he,KEEP,,0,," Surely when he bothered me for facts he knew I would not give him, surely when he attempted to bribe junior officers, and sometimes succeeded, he did not have to say, as he tended to: “The public has a right to know!”"
+16599,he,he,KEEP,,0,," Surely when he bothered me for facts he knew I would not give him, surely when he attempted to bribe junior officers, and sometimes succeeded, he did not have to say, as he tended to: “The public has a right to know!”"
+16641,he,he,KEEP,,0,," Surely when he bothered me for facts he knew I would not give him, surely when he attempted to bribe junior officers, and sometimes succeeded, he did not have to say, as he tended to: “The public has a right to know!”"
+16705,he,he,KEEP,,0,," Surely when he bothered me for facts he knew I would not give him, surely when he attempted to bribe junior officers, and sometimes succeeded, he did not have to say, as he tended to: “The public has a right to know!”"
+16732,he,he,KEEP,,0,," Surely when he bothered me for facts he knew I would not give him, surely when he attempted to bribe junior officers, and sometimes succeeded, he did not have to say, as he tended to: “The public has a right to know!”"
+16827,he,he,KEEP,,0,,"
+ 
+I did not even understand him the first time he said it."
+16916,he,he,KEEP,,0,, In Besź the word “right” is polysemic enough to evade the peremptory meaning he intended.
+17107,he,he,KEEP,,0,," Perhaps he would not be content until I snarled and caled him a vulture, a ghoul."
+17964,al,all,all,all,1,,"
+ 
+With a hard start, I realised that she was not on GunterStrász at al, and that I should not have seen her."
+20288,al,al,KEEP,all,0,," While their leaders roared as relentlessly at each other as they ever had in the Cityhouse, many of the new breed of al parties were working together to put Besźel first."
+21886,he,him,him,,2,," Styelim was an old man who had surprised an addict breaking and entering, been hit once, fataly, with the spanner he himself had been wielding."
+22515,he,he,KEEP,,0,,"
+ 
+“What did he do?”"
+22628,he,he,KEEP,,0,,"
+ 
+“Barichi’s mate Sergev was lippy, so Naustin asked him the bareknuckle question across the mouth, said he was the prime suspect.”"
+22761,b,b,KEEP,bad,0,," We had stolen gudcop and b adcop from English, verbed them."
+23462,al,all,all,all,1,," She doesn’t think much of it because people do come up there al times of day and night to do business, to dump stuff, what have you."
+24362,al,all,all,all,1,," Says sometimes you get old stereos, shoes, books, al kinds of shit chucked out.”"
+24689,he,he,KEEP,,0,," His soft-spoken theatricality, his mannered gentleness, was unsubtle, but he had always let me do my thing."
+24735,he,he,KEEP,,0,, I sat while he tapped at his keyboard and swore.
+24876,he,he,KEEP,,0,, he said.
+25042,he,he,KEEP,,0,,"
+ 
+“Could be,” he said, cupped his ear, “and yet."
+25446,he,he,KEEP,,0,," Even with the others, he granted me the leeway to folow Fulana Detail."
+26743,he,he,KEEP,,0,, “I got there after he was done.”
+29022,Al,All,All,All,1,,"
+ 
+Al Corwi had been able to do was ask what they could tel her about events in Pocost Vilage."
+34046,He,He,KEEP,,0,," He was only slightly older, I suspected, than the dead woman."
+34108,He,He,KEEP,,0,," He stood respectfuly close by, his hands folded."
+34174,he,he,KEEP,,0,, By chance or not he stood next to a pinboard to which was attached among the postcards and memos a smal gaudy shahada.
+37246,He,He,KEEP,,0,, He swung his arm in slow-motion mimicry.
+37564,He,He,KEEP,,0,," He tugged the corner of the sheet away, expertly uncovered the side of her head."
+37705,He,He,KEEP,,0,, He motioned me closer to her skinheaded scalp.
+37902,he,he,KEEP,,0,,"
+ 
+“I don’t know,” he said."
+38384,He,He,KEEP,,0,, He waited.
+38424,he,He,KEEP,,0,," “We’ve washed her down now,” he said eventualy."
+38493,al,like,KEEP,all,4,edit_distance_out_of_range," “But she was covered in dirt, dust, grass stains, al the stuff you’d expect from where she was lying."
+38569,Al,Al,KEEP,All,0,,"
+ 
+“Al over."
+38997,He,He,KEEP,,0,,"
+ 
+He sadly shook his head: No nothing."
+41678,al,alleged,KEEP,all,5,edit_distance_out_of_range, Maybe they were al over the borough.
+41989,al,all,all,all,1,," I walked by the brick arches: at the top, where the lines were, they were elsewhere, but not al of them were foreign at their bases."
+42242,al,get,KEEP,all,3,edit_distance_out_of_range," I unsaw them, but it took time to pick past them al."
+44128,al,al,KEEP,all,0,, “What is al this?”
+44762,al,the,KEEP,all,3,edit_distance_out_of_range," One of the messages that would have been read to al Besź patrols the previous morning would have requested they investigate and report any grey vehicles, and refer to ECS."
+46011,al,all,all,all,1,, That junk in there’s got rust al over her.
+46344,al,al,KEEP,all,0,,"
+ 
+“Why were they driving around with al this shit?”"
+46553,He,He,KEEP,,0,," He was the van’s third owner, officialy at least."
+46603,He,He,KEEP,,0,," He had a record, had done time for two assault charges, for theft, the last time four years previously."
+46732,he,he,KEEP,,0,,"
+ 
+And—“Look,” said Corwi—he had been done for Sex Buying, had approached a policewoman undercover in a prostitution blackspot."
+46862,He,He,KEEP,,0,," He had been off radar since, but was, according to hurried intel, a tradesman seling bits and pieces in the city’s many markets, as wel as three days a week from a shop in Mashlin, in western Besźel."
+47837,al,the,KEEP,all,3,edit_distance_out_of_range," The body was a legal assistant in a smal practice in Gyedar borough, who had not been seen for days; or she was, an anonymous voice insisted, “a tart caled Rosyn ‘The Pout,’
+ 
+and that’s al you get from me.”"
+48026,he,he,KEEP,,0,, See how he reacted.
+48041,he,he,KEEP,,0,," If he said no, we could subpoena it and keep him under watch."
+48156,he,he,KEEP,,0,," If he doesn’t play along put him in seqyestre, bring him in.”"
+49421,He,He,KEEP,,0,,"
+ 
+He knew who I was before Corwi or the other uniforms were visible in his doorway."
+49503,He,He,KEEP,,0,," He was enough of a pro, or had been, that he knew he was not being arrested, despite our manner, and that therefore he could have refused to come and I would have had to obey Gadlem."
+49545,he,he,KEEP,,0,," He was enough of a pro, or had been, that he knew he was not being arrested, despite our manner, and that therefore he could have refused to come and I would have had to obey Gadlem."
+49553,he,he,KEEP,,0,," He was enough of a pro, or had been, that he knew he was not being arrested, despite our manner, and that therefore he could have refused to come and I would have had to obey Gadlem."
+49619,he,he,KEEP,,0,," He was enough of a pro, or had been, that he knew he was not being arrested, despite our manner, and that therefore he could have refused to come and I would have had to obey Gadlem."
+49706,he,he,KEEP,,0,," After a moment when he first saw us—during which he stiffened as if considering running, though where?"
+49735,he,he,KEEP,,0,," After a moment when he first saw us—during which he stiffened as if considering running, though where?"
+49789,he,he,KEEP,,0,,"—he came with us down the wobbling iron staircase on the building’s wal, the only entrance."
+49962,He,He,KEEP,,0,, He never saw them.
+50083,He,He,KEEP,,0,, He watched me from across the table in our interview room.
+50381,He,He,KEEP,,0,,"
+ 
+He looked up hard and stared at me."
+50488,he,he,KEEP,,0,, he said eventualy.
+50518,He,He,KEEP,,0,, He said a ha and sat a little back.
+51928,He,He,KEEP,,0,, He stared at the picture.
+51965,He,He,KEEP,,0,," He went pale, he did."
+51979,he,so,so,,2,," He went pale, he did."
+52048,He,He,KEEP,,0,," He puled out a dented PDA, then looked up without turning it on."
+52195,He,He,KEEP,,0,, He gave a nervous noise.
+52743,he,he,KEEP,,0,,"
+ 
+“Yeah, I broke my fucking bookie’s nose because I was behind and he was threatening me."
+53055,al,tell,KEEP,all,3,edit_distance_out_of_range,"
+ 
+There’s a woman in my group … They’l al tel you.”"
+53070,He,He,KEEP,,0,,"
+ 
+He was wrong about that."
+53264,He,He,KEEP,,0,,"
+ 
+He was right not to do so."
+53359,al,al,KEEP,all,0,, The seven who would come forward al verified Khurusch’s story.
+53410,he,he,KEEP,,0,,"
+ 
+None was the woman he claimed to have gone home with, but several of them agreed that she existed."
+53692,he,he,KEEP,,0,," The mectecs got excited when we found Khurusch’s DNA on Fulana, but it was a tiny number of his arm hairs on her skin: given how often he hauled things in and out of the vehicle, it proved nothing."
+53772,he,he,KEEP,,0,,"
+ 
+“So why didn’t he tel anyone it was missing?”"
+53806,He,He,KEEP,,0,,"
+ 
+“He did,” Yaszek told me."
+53832,He,He,KEEP,,0,, “He just didn’t tel us.
+53971,He,He,KEEP,,0,,"
+ 
+“He just never got it together to tel us?"
+54022,he,he,KEEP,,0,, What does he even do without it?”
+54061,he,he,KEEP,,0,,"
+ 
+“Kitsov says he just piddles stuff up and down across the river."
+54450,he,he,KEEP,,0,,"
+ 
+Of course, and to his rage—despite having not reported it stolen, he was now suddenly eager to have it returned—we wouldn’t give him his van back."
+54816,al,al,KEEP,all,0,,"
+ 
+What’s al this for?”"
+54830,He,He,KEEP,,0,," He was huffing and grumping, looked into the back of the van."
+55572,al,al,KEEP,all,0,,"
+ 
+“There’s rubbish al over that estate,” she said."
+55621,al,al,KEEP,all,0,, “There’s rubbish al over Besźel; he could’ve picked it up anywhere.
+55637,he,he,KEEP,,0,, “There’s rubbish al over Besźel; he could’ve picked it up anywhere.
+55673,He,He,KEEP,,0,," ‘He’ … They, maybe."
+55817,Al,All,All,All,1,," Al the rubbish had done was rol into the dead woman and rust her as if she, too, were old iron."
+57251,al,al,KEEP,all,0,,"
+ 
+Khurusch was al over the van, of course, but with the exception of those few hairs Fulana was clean of him."
+57352,al,if,if,all,2,," As if al those recovering gamblers would lie, anyway."
+57451,he,he,KEEP,,0,, We tried to take the names of any contacts to whom he had ever lent the van.
+57477,He,He,KEEP,,0,, He mentioned a few but insisted it had been stolen by a stranger.
+57981,he,he,KEEP,,0,,"
+ 
+It was staticking, and the man sounded as if he was a recording on an antique machine."
+58073,he,he,KEEP,,0,," I could not tel if the lag was on the line, or if he was taking a long time to respond to me each time I said anything."
+58143,He,He,KEEP,,0,," He spoke a good but odd Besź, punctuated with archaisms."
+58324,He,He,KEEP,,0,, He was caling from abroad.
+58995,He,He,KEEP,,0,,"
+ 
+He was caling from Ul Qoma."
+59258,He,He,KEEP,,0,," It is—” He broke off, and I heard him mutter something with his hand over the phone, for a moment."
+59634,He,He,KEEP,,0,, He interrupted in his old-fashioned Ilitan-inflected Besź.
+59750,he,he,KEEP,,0,, I wrote that he said that.
+60019,he,he,KEEP,,0,," My line was not equipped, and it would take hours to go backwards, through BesźTel, even if I could get hold of them while he was speaking to me."
+60154,he,he,KEEP,,0,,"
+ 
+“I’m sorry to …” I only said this after he was silent many seconds."
+60496,al,this,KEEP,all,4,edit_distance_out_of_range, And she deserves … So—this is al I know.
+60840,al,all,all,all,1,,"
+ 
+“That’s al I can tel you."
+60911,He,He,KEEP,,0,, He was angry.
+61082,Al,Al,KEEP,All,0,, Al the underground.
+61219,al,al,KEEP,all,0,,"
+ 
+That’s al.”"
+61563,He,He,KEEP,,0,,"
+ 
+He put the phone down."
+61629,he,if,if,,2,, I held my receiver to my ear a while as if he might return.
+61741,he,he,KEEP,,0,," When I looked down at my notepad, I had written on it, beside the details he had given me, shit/shit/shit."
+63791,He,He,KEEP,,0,, He should never have told me.
+63821,He,He,KEEP,,0,, He made me accessory.
+64079,he,he,KEEP,,0,," (Perhaps because I was drunk it did not occur to me then that it had not been necessary for him to tel me how he had come by the information, and that he had to have had reasons for doing so.)"
+64120,he,he,KEEP,,0,," (Perhaps because I was drunk it did not occur to me then that it had not been necessary for him to tel me how he had come by the information, and that he had to have had reasons for doing so.)"
+64748,al,all,all,all,1,," Perhaps, God help us, she had not been properly here in Besźel at al, though Pocost was a total area."
+66299,al,laid,KEEP,all,3,edit_distance_out_of_range," The papers—both sides of the argument stil as if it were that, an argument—were al over the table."
+67398,al,so,so,all,2,," I tried to hook up my computer to look some stuff up, but the only connection I had was dial-up and it was al very frustrating so I stopped."
+67979,al,lay,lay,all,2,," We’ve got the picture out to al the precincts, so if she’s a street girl off her patch maybe we’l get lucky."
+68300,he,he,KEEP,,0,," I was talking to a guy I know in Dissident Unit, and he was saying how secretive the people he’s watching are."
+68363,al,all,all,all,1,, It’s al Nazis and reds and unifs and so on.
+70032,he,he,KEEP,,0,,"
+ 
+same language
+ 
+recognise authority—not
+ 
+both sides of the city
+ 
+It made sense of why he would cal me, why the crime of it, of what he’d seen, or that he’d seen it, would not detain him as it would most."
+70157,he,he,KEEP,,0,," Mostly he had done it because he was afraid, of whatever Marya-Fulana’s death implied for him."
+70180,he,he,KEEP,,0,," Mostly he had done it because he was afraid, of whatever Marya-Fulana’s death implied for him."
+70250,he,he,KEEP,,0,," What he had told me was that his coconspirators in Besźel might very possibly have seen Marya, that she would not have respected borders."
+71720,al,Cyrilic,KEEP,all,6,edit_distance_out_of_range,"
+ 
+Besź is in Besź: thirty-four letters, left to right, al sounds rendered clear and phonetic, consonants, vowels and demivowels decorated with diacritics—it looks, one often hears, like Cyrilic (though that is a comparison likely to annoy a citizen of Besźel, true or not)."
+72293,he,he,KEEP,,0,," At some point everyone has heard Sterne, from his travelogue: “In the Land of Alphabets Arabic caught Dame Sanskrit’s eye (drunk he was despite Muhamed’s injunctions, else her age would have dissuaded)."
+72479,He,He,KEEP,,0,," He has something of both his parents in his form, but the voice of those who raised him—the birds.”"
+73214,al,al,KEEP,all,0,," Despite careful cultural differentiation, in the shape of their grammars and the relations of their phonemes (if not the base sounds themselves), the languages are closely related
+ 
+—they share a common ancestor, after al."
+75460,he,he,KEEP,,0,," Anyway I’m going around trying to get a sense of the politics and whatnot, and one of the guys at one of the
+ 
+—I guess you’d say lodges maybe—he starts to give me something."
+76779,al,pull,KEEP,all,3,edit_distance_out_of_range,"
+ 
+These extremists were vocaly criticised by others keen to retain freedom of movement and assembly, whatever their secret thoughts and whatever threads connected them al out of view."
+79991,He,He,KEEP,,0,," He wore several rings in his ears, a leather jacket with obscure and unmerited membership insignia of various military and other organisations on it, anomalously smart though dirty trousers."
+80182,He,He,KEEP,,0,," He eyed me unhappily, smoking."
+80215,He,He,KEEP,,0,,"
+ 
+He was not arrested."
+80598,He,He,KEEP,,0,, He sounded resentful.
+80630,he,he,KEEP,,0,, I am sure he was.
+81139,He,He,KEEP,,0,, He looked uneasy again.
+81316,he,he,KEEP,,0,, Nodded him in and he went.
+81364,Al,Al,KEEP,All,0,,"
+ 
+“Al this Breach shit.”"
+82065,He,He,KEEP,,0,, He saw where I was looking.
+82105,He,He,KEEP,,0,,"
+ 
+He started to tel me a web address until I shook my head."
+82307,He,He,KEEP,,0,," He did not offer them, but Corwi and I sat anyway."
+82780,He,He,KEEP,,0,, He played with some of the things on his desktop.
+82942,he,he,KEEP,,0,, But he continued.
+83034,al,also,also,all,2,,"
+ 
+“It’s just… If this has something to do with what she was into, then you’re al going to think it has something to do with us and maybe it even might have something to do with us and I’m giving no one any excuses to come down on us."
+84015,He,He,KEEP,,0,, He muttered it.
+84298,he,he,KEEP,,0,,"
+ 
+“Yeah,” he said."
+84920,he,tell,KEEP,,3,edit_distance_out_of_range, I could not tel if he understood.
+85703,he,he,KEEP,,0,,"
+ 
+Drodin watched her, no more sour than he had been since we arrived."
+86404,Al,Al,KEEP,All,0,," Al I know is every day she’d come by at odd times and look at books, or talk to me about our history, the history of the cities, about what was going on, about our campaigns, that kind of thing.”"
+87432,He,He,KEEP,,0,,"
+ 
+He even laughed at himself."
+88143,he,he,KEEP,,0,," “No I ain’t exaggerating,”
+ 
+he said."
+88220,He,He,KEEP,,0,,"
+ 
+He picked up the photograph and studied it."
+88330,He,He,KEEP,,0,," He got up, walked in a circle around his desk—ridiculous, too smal a room to pace, but he tried."
+88417,he,he,KEEP,,0,," He got up, walked in a circle around his desk—ridiculous, too smal a room to pace, but he tried."
+88453,He,He,KEEP,,0,,"
+ 
+“See the problem was …” He went to his smal window and looked out, turned back to us."
+88515,He,He,KEEP,,0,," He was silhouetted against the skyline, of Besźel or Ul Qoma or both I could not tel."
+88619,al,al,KEEP,all,0,,"
+ 
+“She was asking al this stuff about some of the kookiest underground bolocks."
+89005,He,He,KEEP,,0,, He mocked himself with how he said that.
+89032,he,he,KEEP,,0,, He mocked himself with how he said that.
+89046,He,He,KEEP,,0,, He nodded.
+89088,al,all,all,all,1,, I’m curious about al the people who come here.
+89749,He,He,KEEP,,0,, He was not looking at us but at his provocative map of the cities.
+90099,He,He,KEEP,,0,, He looked at us then.
+90283,He,He,KEEP,,0,,"
+ 
+He was looking at me carefuly, so I did nothing but narrow my eyes."
+90518,he,he,KEEP,,0,," It might undermine her to go into it here, but as I hesitated he was explaining."
+90572,he,he,KEEP,,0,, That was what he said.
+91197,Al,Al,KEEP,All,0,," Al we know is nomads on the steppes, then those black-box centuries of urban instigation—certain events, and there have been films and stories and games based on speculation (al making the censor at least a little twitchy) about that dual birth—then history comes back and there are Besźel and Ul Qoma."
+91372,al,All,all,all,1,," Al we know is nomads on the steppes, then those black-box centuries of urban instigation—certain events, and there have been films and stories and games based on speculation (al making the censor at least a little twitchy) about that dual birth—then history comes back and there are Besźel and Ul Qoma."
+92599,He,He,KEEP,,0,, He shrugged.
+92612,He,He,KEEP,,0,, He would not look at me.
+92680,he,he,KEEP,,0,, I tried again to make him out and say what he was implying.
+92697,He,He,KEEP,,0,, He would only shrug.
+93027,al,the,KEEP,all,3,edit_distance_out_of_range,"
+ 
+We know our history, we keep al kinds of…” He trailed off."
+93041,He,He,KEEP,,0,,"
+ 
+We know our history, we keep al kinds of…” He trailed off."
+93853,He,He,KEEP,,0,, He shrugged his shoulders vaguely.
+94025,He,He,KEEP,,0,, He put up his hands.
+94090,He,He,KEEP,,0,, He jerked his hand in the direction of the street.
+94370,al,all,all,all,1,,"
+ 
+We were al silent a moment then."
+94398,al,all,all,all,1,, We al felt watched.
+94553,He,He,KEEP,,0,," Do you …” He shook his head, and when he looked back at me it was with anger and perhaps hate."
+94581,he,he,KEEP,,0,," Do you …” He shook his head, and when he looked back at me it was with anger and perhaps hate."
+95807,He,He,KEEP,,0,, He looked up out of the window at the two cities.
+96199,He,He,KEEP,,0,, He shrugged.
+96386,al,al,KEEP,all,0,,"
+ 
+“That’s not al, though, is it?”"
+96427,He,He,KEEP,,0,, He stared at me.
+96580,al,al,KEEP,all,0,," When she was going on and on about al the stuff she was into, it started to give you the creeps."
+96663,He,He,KEEP,,0,, He looked out of the window again.
+96698,He,He,KEEP,,0,, He shook his head.
+96741,he,he,KEEP,,0,,"
+ 
+“I’m sorry she died,” he said."
+99657,he,he,KEEP,,0,, Probably he despised me.
+101120,He,He,KEEP,,0,, He seemed pretty sure.
+106043,al,all,all,all,1,," This is al my constable’s doing, Constable Corwi, al this information, ladies and gentlemen."
+106085,al,all,all,all,1,," This is al my constable’s doing, Constable Corwi, al this information, ladies and gentlemen."
+106128,Al,Al,KEEP,All,0,, Al the information’s in the papers I sent.”
+106186,al,able,able,all,2,, They were not al reading them.
+106282,al,any,any,all,2,,"
+ 
+I did not recognise al of the twenty-one Besź representatives."
+107937,Al,All,All,All,1,," Al of us—twenty-one lawmakers from each state, their assistants, and I—were meeting at a juncture, an interstice, one sort-of border built above another."
+112212,he,he,KEEP,,0,,"
+ 
+The second case was a man who had kiled his wife and when we closed in on him, in stupid terror he breached—stepped into a shop in Besźel, changed his clothes, and emerged into Ul Qoma."
+112302,He,He,KEEP,,0,," He was by chance not apprehended in that instance, but we quickly realised what had happened."
+112507,he,he,KEEP,,0,," In his frantic liminality neither we nor our Ul Qoman coleagues would touch him, though we and they knew where he went, hiding in Ul Qoman lodgings."
+112565,he,he,KEEP,,0,, Breach took him and he was gone too.
+113092,al,al,KEEP,all,0,, It’s al in your folders.”
+115302,al,do,do,all,2,, I’m sure you al remember.”
+116229,al,all,all,all,1,," Loads of people came over from al over the place, academics from Europe, North America, from Ul Qoma and everything.”"
+116646,al,all,all,all,1,," The prime minister had started the proceedings, Nyisemu had formaly opened the exhibition at the museum, and it had been required attendance for al serious politicians."
+117601,al,al,KEEP,all,0,," It’s al in the folder, Congressman.”"
+118624,He,He,KEEP,,0,," “As I say, she wouldn’t have got back into Besźel after her little performance …”
+ 
+He made an almost regretful face and interrupted me."
+118799,al,do,do,all,2,," “We al know it’s the case,” Syedr said, “whether it is polite to acknowledge it or not."
+119259,al,al,KEEP,all,0,,"
+ 
+“We don’t al cosy up to enemies,” Syedr said."
+120418,al,all,all,all,1,, The cause was the most common of al such—a traffic accident.
+121077,al,all,all,all,1,," When an Ul Qoman stumbles into a Besź, each in their own city; if an Ul Qoman’s dog runs up and sniffs a Besź passerby; a window broken in Ul Qoma that leaves glass in the path of Besź pedestrians—in al cases the Besź (or Ul Qomans, in the converse circumstances) avoid the foreign difficulty as best they can without acknowledging it."
+121920,He,He,KEEP,,0,," He ground diagonaly across the tarmac—I do not know what the street is in Ul Qoma, it was KünigStrász in Besźel—and thudded into the wal of a Besź boutique and the pedestrian window-shopping there."
+122912,al,all,all,all,1,," In that moment when my mother and I and al of us there could not but see the Ul Qoman wreck, al that careful unseeing I had recently learned was thrown."
+122965,al,all,all,all,1,," In that moment when my mother and I and al of us there could not but see the Ul Qoman wreck, al that careful unseeing I had recently learned was thrown."
+125134,He,He,KEEP,,0,, He galoped his fingers on the table.
+125437,He,He,KEEP,,0,, He waited until eventualy his requirement was clear and I made a noise that could be thought apology.
+125550,he,he,KEEP,,0,," “However,” he continued."
+125831,He,He,KEEP,,0,, He cut the air with his hands as Syedr began to complain.
+126103,al,al,KEEP,all,0,,"
+ 
+“I think that’l be al, Inspector,” he said, over the major’s raised voice."
+126119,he,he,KEEP,,0,,"
+ 
+“I think that’l be al, Inspector,” he said, over the major’s raised voice."
+127084,he,he,KEEP,,0,,"
+ 
+Syedr’s intervention was unconvincing—he gave the impression that he had decided to make his stand on the next petition that crossed the desk, and had the misfortune for it to be mine, a case with which it was hard to argue—and his motivations questionable."
+127112,he,he,KEEP,,0,,"
+ 
+Syedr’s intervention was unconvincing—he gave the impression that he had decided to make his stand on the next petition that crossed the desk, and had the misfortune for it to be mine, a case with which it was hard to argue—and his motivations questionable."
+127970,al,all,all,all,1,," In circumstances other than the various acute and unarguable breaches—of crime, accident or disaster (chemical spil, gas explosion, a mentaly il attacker attacking across the municipal boundary)—the committee vetted al potential invocations
+ 
+—which were, after al, al circumstances in which Besźel and Ul Qoma would denude themselves of any powers."
+128016,al,all,all,all,1,," In circumstances other than the various acute and unarguable breaches—of crime, accident or disaster (chemical spil, gas explosion, a mentaly il attacker attacking across the municipal boundary)—the committee vetted al potential invocations
+ 
+—which were, after al, al circumstances in which Besźel and Ul Qoma would denude themselves of any powers."
+128020,al,all,all,all,1,," In circumstances other than the various acute and unarguable breaches—of crime, accident or disaster (chemical spil, gas explosion, a mentaly il attacker attacking across the municipal boundary)—the committee vetted al potential invocations
+ 
+—which were, after al, al circumstances in which Besźel and Ul Qoma would denude themselves of any powers."
+128768,Al,Al,KEEP,All,0,," Al the streets around Copula Hal were crosshatched, and we made our way unseeing through a group of Ul Qoman friends to where Corwi had parked."
+128963,He,He,KEEP,,0,,"
+ 
+“He was trying to make out as if he wouldn’t let the case go to Breach."
+128995,he,he,KEEP,,0,,"
+ 
+“He was trying to make out as if he wouldn’t let the case go to Breach."
+129690,He,He,KEEP,,0,," He was posturing, I think.”"
+129880,al,al,KEEP,all,0,, They’l vote on al the motions put in front of them today.
+131603,he,he,KEEP,,0,,"
+ 
+But pass through Copula Hal and she or he might leave Besźel, and at the end of the hal come back to exactly (corporealy) where they had just been, but in another country, a tourist, a marveling visitor, to a street that shared the latitude-longitude of their own address, a street they had never visited before, whose architecture they had always unseen, to the Ul Qoman house sitting next to and a whole city away from their own building, unvisible there now they had come through, al the way across the Breach, back home."
+132048,al,al,KEEP,all,0,,"
+ 
+But pass through Copula Hal and she or he might leave Besźel, and at the end of the hal come back to exactly (corporealy) where they had just been, but in another country, a tourist, a marveling visitor, to a street that shared the latitude-longitude of their own address, a street they had never visited before, whose architecture they had always unseen, to the Ul Qoman house sitting next to and a whole city away from their own building, unvisible there now they had come through, al the way across the Breach, back home."
+133550,al,one,KEEP,all,3,edit_distance_out_of_range," Technicaly Ul Qoma would have been harder for them to get to because of the blockade, but al they needed to do was nip into Canada and they could fly direct."
+139971,he,he,KEEP,,0,,"
+ 
+“Yes yes,” he said to me, as if they had been my words."
+140335,He,He,KEEP,,0,, He stared out at the buildup of streets and vehicles around us.
+140477,he,he,KEEP,,0,," Some of the overpasses we were approaching were in Ul Qoma, but I was certain he wouldn’t forebear staring at them."
+140515,He,He,KEEP,,0,, He would not care even if he knew not to.
+140541,he,he,KEEP,,0,, He would not care even if he knew not to.
+142370,al,all,all,all,1,,"
+ 
+We, and the authorities of Ul Qoma, expected strict overt decorum, interacting with, and indeed obviously noticing, our crosshatched neighbouring city-state not at al."
+142498,al,al,KEEP,all,0,," We al suspect that, while we are long-expert in unseeing it, tourists to the Old Besźel ghetto are surreptitiously noticing Ul Qoma’s glass-fronted Yal Iran Bridge, which in literal topology abuts it."
+143264,al,allow,KEEP,all,3,edit_distance_out_of_range," We al, Breach included, give the benefit of the doubt to visitors when possible."
+143461,he,he,KEEP,,0,,"
+ 
+His wife and he murmured to each other occasionaly—my English or my hearing was not good enough to tel what they said."
+143702,he,he,KEEP,,0,, Perhaps he knew himself and how he would seem to those visiting the dead.
+143726,he,he,KEEP,,0,, Perhaps he knew himself and how he would seem to those visiting the dead.
+144033,he,he,KEEP,,0,," Hamzinic waited with silent respect while they prepared, and when her mother nodded he showed Mahalia’s face."
+144202,He,He,KEEP,,0,, He cried.
+144614,he,He,KEEP,,0,, I was used to hearing that little stress on the verb from foreigners: he felt strange using it.
+145252,He,He,KEEP,,0,, He spoke occasionaly to Corwi in excelent Besź.
+145679,al,al,KEEP,all,0,, A day or two I think is al.”
+146351,He,He,KEEP,,0,, He hesitated.
+146365,He,He,KEEP,,0,, He wanted me to go.
+146491,he,he,KEEP,,0,," Any explanation carried out in my presence would have to be moderately polite: alone with other Americans he could stress to them how ridiculous and difficult these cities were, how sorry he and his coleagues were for the added complications of a crime occurring in Besźel, and so on."
+146573,he,he,KEEP,,0,," Any explanation carried out in my presence would have to be moderately polite: alone with other Americans he could stress to them how ridiculous and difficult these cities were, how sorry he and his coleagues were for the added complications of a crime occurring in Besźel, and so on."
+146670,He,He,KEEP,,0,, He could insinuate.
+148104,al,also,also,all,2,," This must al have been explained previously, but you know."
+148692,al,all,all,all,1,," You know, it’s… it’s al, this is al the stuff Mahalia was into,” Mr."
+148704,al,all,all,all,1,," You know, it’s… it’s al, this is al the stuff Mahalia was into,” Mr."
+148809,he,he,KEEP,,0,," Besźel
+ 
+” —Bezzel, he said it—“and Ul Qoma."
+149147,al,the,KEEP,all,3,edit_distance_out_of_range,"
+ 
+“This is al this stuff Mahalia was into,” Mrs."
+149880,al,do,do,all,2,," She had to get special permission to go there, but because she’s, was, a student, that’s where she stayed to do al her work.”"
+150186,he,He,KEEP,,0,," When he showed no comprehension, she said, “A secret."
+150273,He,He,KEEP,,0,," He shook his head and looked, uninterestedly, Oh."
+150656,al,al,KEEP,all,0,," “She’d been studying it al for years, since she first read some book about the cities."
+151200,al,other,KEEP,all,5,edit_distance_out_of_range, “Mahalia seemed to argue with her al the time.
+153769,al,do,do,all,2,,"
+ 
+“I think we al need to take a minute,” Thacker said."
+153812,He,He,KEEP,,0,,"
+ 
+He placated the Gearys as if they had been wronged, and I apologised as if I had wronged them."
+154268,He,He,KEEP,,0,,"
+ 
+“He wil be found,” Corwi said to them as we took leave."
+154511,al,al,KEEP,all,0,," As pleasant as our lot, by al accounts, but a lot more secretive and thank fuck not our headache.”"
+155218,He,He,KEEP,,0,," He doesn’t know …”
+ 
+“We know she certainly managed to get the unificationists here mad, ages ago."
+156328,Al,All,All,All,1,, Al of whom are at each other’s throats as wel.
+157397,al,carefully,KEEP,all,7,edit_distance_out_of_range," I made and read notes that would be ilegible to everyone else, and to me in an hour’s time, though I kept and filed them al carefuly—my usual methodology."
+158907,al,hard,KEEP,all,3,edit_distance_out_of_range, I know this must be a very bad time for al of you and your coleagues.”
+158954,al,all,all,all,1,,"
+ 
+“I, we, we’re al in shock here, Inspector."
+160146,al,there,KEEP,all,5,edit_distance_out_of_range," I’m curious, is al."
+161360,al,the,KEEP,all,3,edit_distance_out_of_range,"
+ 
+“I’m sure you’re aware of al the controversy around early artefacts in this region, Inspector."
+161796,al,al,KEEP,all,0,, You understand we know next to nothing about the culture that produced al this?”
+161832,al,al,KEEP,all,0,," That’s why al the interest, yes?”"
+163376,al,the,KEEP,all,3,edit_distance_out_of_range,"
+ 
+I admired her guts, but she was on a hiding to nothing with al that stuff."
+165161,He,He,KEEP,,0,,"
+ 
+“He wrote a book, years ago."
+165545,he,He,KEEP,,0,," In some ways it was a briliant piece of work—he did some fantastic archival investigations, and saw some analogies and connections that are …
+ 
+wel, stil pretty remarkable."
+165735,he,he,KEEP,,0,,"
+ 
+“Because he believed in it!"
+165754,He,He,KEEP,,0,," He colated al these references, found new ones, put them together into a kind of ur-myth, then reinterpreted it as a secret and a cover-up."
+165765,al,colated,KEEP,all,6,edit_distance_out_of_range," He colated al these references, found new ones, put them together into a kind of ur-myth, then reinterpreted it as a secret and a cover-up."
+165894,He,He,KEEP,,0,," He … Okay I need to be a little bit careful here, Inspector, because honestly I never realy, not really, thought he did believe it—I always thought it was kind of a game—but the book said he believed it."
+166007,he,he,KEEP,,0,," He … Okay I need to be a little bit careful here, Inspector, because honestly I never realy, not really, thought he did believe it—I always thought it was kind of a game—but the book said he believed it."
+166082,he,he,KEEP,,0,," He … Okay I need to be a little bit careful here, Inspector, because honestly I never realy, not really, thought he did believe it—I always thought it was kind of a game—but the book said he believed it."
+166098,He,He,KEEP,,0,," He came to Ul Qoma, from where he went to Besźel, managed I do not know how to go between the two of them—legaly I assure you—several times, and he claimed to have found traces of Orciny itself."
+166129,he,he,KEEP,,0,," He came to Ul Qoma, from where he went to Besźel, managed I do not know how to go between the two of them—legaly I assure you—several times, and he claimed to have found traces of Orciny itself."
+166243,he,he,KEEP,,0,," He came to Ul Qoma, from where he went to Besźel, managed I do not know how to go between the two of them—legaly I assure you—several times, and he claimed to have found traces of Orciny itself."
+166297,he,he,KEEP,,0,, And he went further-said that Orciny wasn’t just somewhere that had existed in the gaps between Qoma and Besźel since their foundings or coming together or splitting (I can’t remember where he stood on the Cleavage issue): he said it was stil here.”
+166483,he,he,KEEP,,0,, And he went further-said that Orciny wasn’t just somewhere that had existed in the gaps between Qoma and Besźel since their foundings or coming together or splitting (I can’t remember where he stood on the Cleavage issue): he said it was stil here.”
+166516,he,he,KEEP,,0,, And he went further-said that Orciny wasn’t just somewhere that had existed in the gaps between Qoma and Besźel since their foundings or coming together or splitting (I can’t remember where he stood on the Cleavage issue): he said it was stil here.”
+166926,he,he,KEEP,,0,, David said he was going to go into it and disappear.”
+167515,al,it,it,all,2,,"
+ 
+Said she’d left al that behind."
+168229,al,of,of,all,2,," I’ve heard al the rumours, of course.”"
+168386,al,all,all,all,1,, This material culture makes no sense at al.
+168805,al,all,all,all,1,," And that’s not even counting al the stories, which is al they are but which hasn’t stopped unlikely researchers pining for a chance to have a look."
+168830,al,all,all,all,1,," And that’s not even counting al the stories, which is al they are but which hasn’t stopped unlikely researchers pining for a chance to have a look."
+169061,He,He,KEEP,,0,, He teaches?”
+169316,He,He,KEEP,,0,, He repudiated al this years ago.
+169330,al,al,KEEP,all,0,, He repudiated al this years ago.
+169721,He,He,KEEP,,0,," He lives here, in Ul Qoma.”"
+171901,He,He,KEEP,,0,, He was in Ul Qoma now.
+171926,He,He,KEEP,,0,,"
+ 
+He had, she told me, few students, and not much of a teaching load, but I stil could not get hold of him on the number she gave me."
+173562,he,he,KEEP,,0,," Geary … he went AWOL, sir."
+173581,He,He,KEEP,,0,, He fucking … he breached.”
+173594,he,fucking,KEEP,,7,edit_distance_out_of_range, He fucking … he breached.”
+173621,He,He,KEEP,,0,,"
+ 
+“He got out of the room, sir.”"
+173761,he,he,KEEP,,0,,"
+ 
+“I don’t know how the fuck he got past us, sir, I just don’t know."
+173807,he,he,KEEP,,0,,"
+ 
+But he wasn’t gone long.”"
+173873,He,He,KEEP,,0,,"
+ 
+He swore again."
+174071,He,He,KEEP,,0,, He has to go.
+174747,al,also,also,all,2,," We al learn to tactfuly avoid our neighbour’s emergency vehicles, as wel as our own.)"
+175628,He,He,KEEP,,0,, He was muttering to Mrs.
+175797,he,he,KEEP,,0,, I saw how very motionless he was and revised my opinion.
+176151,he,he,KEEP,,0,," Ceczoria rose and came closer to me, lowered his voice though he was talking now in Besź."
+176945,he,he,KEEP,,0,, What did he do?”
+177102,He,He,KEEP,,0,, He was whispering.
+178011,he,he,KEEP,,0,," Do you understand that this deportation is nothing to do with us, but that we have absolutely no power to do anything about it, and that he is, listen to me, he is incredibly lucky that’s al he’s got?”"
+178032,he,he,KEEP,,0,," Do you understand that this deportation is nothing to do with us, but that we have absolutely no power to do anything about it, and that he is, listen to me, he is incredibly lucky that’s al he’s got?”"
+178062,al,that,KEEP,all,3,edit_distance_out_of_range," Do you understand that this deportation is nothing to do with us, but that we have absolutely no power to do anything about it, and that he is, listen to me, he is incredibly lucky that’s al he’s got?”"
+178244,he,he,KEEP,,0,, Did he misunderstand our… advice?
+178320,he,he,KEEP,,0,,"
+ 
+Where was he going?”"
+178535,He,He,KEEP,,0,,"
+ 
+“He was in the air force,” she said."
+179141,he,he,KEEP,,0,,"
+ 
+“We haven’t figured out exactly who did what, and we don’t know why, but where was he going, you say?"
+179160,He,He,KEEP,,0,, He was going to find out.
+179214,he,he,KEEP,,0,," I told him it wouldn’t work—he didn’t speak the language, he didn’t read it
+ 
+—but he had addresses we got from the internet and a phrase book and, what, was I going to tel him not to go?"
+179244,he,he,KEEP,,0,," I told him it wouldn’t work—he didn’t speak the language, he didn’t read it
+ 
+—but he had addresses we got from the internet and a phrase book and, what, was I going to tel him not to go?"
+179269,he,he,KEEP,,0,," I told him it wouldn’t work—he didn’t speak the language, he didn’t read it
+ 
+—but he had addresses we got from the internet and a phrase book and, what, was I going to tel him not to go?"
+179818,al,al,KEEP,all,0,," They al hated her, because of what she was doing."
+179901,Al,All,All,All,1,,"
+ 
+“Al of them.”"
+180011,He,He,KEEP,,0,,"
+ 
+He had climbed out of a ground-floor bathroom window, to avoid my watching officers."
+180197,he,he,KEEP,,0,," A few steps across the road, what could have merely been a breaking of the rules we had set him, but he had blundered out of a crosshatching and into an alter area, a yard that existed only in Ul Qoma; and Breach, who must have watched him al the time, had come for him."
+180336,al,al,KEEP,all,0,," A few steps across the road, what could have merely been a breaking of the rules we had set him, but he had blundered out of a crosshatching and into an alter area, a yard that existed only in Ul Qoma; and Breach, who must have watched him al the time, had come for him."
+180837,He,He,KEEP,,0,, He needs to be looking.
+181659,he,he,KEEP,,0,,"
+ 
+Geary cushioned her husband’s head as he loled in the stretcher in which we carried him."
+181877,He,He,KEEP,,0,, He raised his brows but nodded.
+182047,He,He,KEEP,,0,," He shouldn’t have done what he did, but I understand why.”"
+182075,he,he,KEEP,,0,," He shouldn’t have done what he did, but I understand why.”"
+182162,he,he,KEEP,,0,,"
+ 
+“You know … if he’d known Besźel better, he could probably have avoided faling into Ul Qoma, and Breach couldn’t have stopped him.”"
+182399,al,all,all,all,1,," “Of course when we know what’s happening, if we get any leads at al, any information, I’l tel you.”"
+183069,al,al,KEEP,all,0,,"
+ 
+“What’s this al about, sir?”"
+184975,Al,Al,KEEP,All,0,, Al but one were men.
+184996,Al,Al,KEEP,All,0,, Al eyed us.
+185299,He,He,KEEP,,0,, He leaned on a basebal bat—not a Besź sport but just plausible enough that he could not be done for Possessing Weapon with Intent.
+185374,he,he,KEEP,,0,, He leaned on a basebal bat—not a Besź sport but just plausible enough that he could not be done for Possessing Weapon with Intent.
+185537,Al,Al,KEEP,All,0,," Al there were of course were Besź, so they could and did stare at us and the TC
+ 
+crew, though most then looked away."
+186742,He,He,KEEP,,0,, He shook his head.
+186875,he,he,KEEP,,0,," “We’re done here,”
+ 
+he said."
+187142,He,He,KEEP,,0,," He shrugged, que sera."
+187316,He,He,KEEP,,0,, He muttered again to his friend.
+187516,al,the,KEEP,all,3,edit_distance_out_of_range,"
+ 
+“No one’s condoning attacks, but Miss Geary” —the man with the phone said the name with exaggerated American accent, and stood between us and al the others—“had form and a reputation among patriots."
+187674,He,He,KEEP,,0,, He shrugged.
+188454,he,he,KEEP,,0,," I tried to reach Shenvoi, but he was away from his secure phone."
+188512,he,he,KEEP,,0,, It occurred to me that he might (I was not one of the few who knew his assignment) even be in the building before me.
+188769,He,He,KEEP,,0,," He was in his early fifties, I would say, portly, with a sharp, lined face."
+188845,He,He,KEEP,,0,, He wore a decent dark suit without a tie.
+188950,he,he,KEEP,,0,," “Inspector,” he said again."
+189289,he,he,KEEP,,0,, I took Gosz in ostentatiously: he was clearly high-rent.
+189575,He,He,KEEP,,0,,"
+ 
+He raised an eyebrow."
+190088,al,waste,KEEP,all,4,edit_distance_out_of_range,"
+ 
+“Inspector, are you realy going to waste al our time?"
+190531,al,al,KEEP,all,0,," Either Geary was stupid, wasting her time with old wives’ tales that manage to combine being meaningless with being insults, or she was not stupid, and al this work about the secret powerlessness of Besźel was designed to make a very different point."
+190687,al,al,KEEP,all,0,," Ul Qoma seems to have been more congenial for her, after al, didn’t it?”"
+190877,He,He,KEEP,,0,," He motioned the TC-ers, who backed into their fortified house and half closed the door, waiting and watching."
+191224,B,B,KEEP,,0,," If you’re going to insist on this, let me dutifuly recite the folowing: continue this approach and I’l complain to your superiors about harassment of the, let’s recal, entirely legal TC of B.”"
+191266,he,that,KEEP,,3,edit_distance_out_of_range, There was more he wanted to say.
+192146,He,He,KEEP,,0,, He looked at her coldly.
+192193,al,al,KEEP,all,0,,"
+ 
+“How would you know al that, Mr."
+192451,he,he,KEEP,,0,,"
+ 
+“And …”
+ 
+“Just go,” he said."
+192675,He,He,KEEP,,0,, He laughed.
+193724,He,He,KEEP,,0,, He waved a copy of the TC newspaper.
+193776,al,al,KEEP,all,0,,"
+ 
+“Wel this is al very exciting,” I said."
+193811,al,al,KEEP,all,0,, “You’re al so informed.
+194400,al,al,KEEP,all,0,,"
+ 
+“What was al that stuff…?"
+194424,he,he,KEEP,,0,, How did he know who you are?
+194449,al,al,KEEP,all,0,," And al that business about threatening you …”
+ 
+“I don’t know."
+194533,he,he,KEEP,,0,, Maybe he could make life hard if I pushed this.
+194725,he,they,they,,2,," Everyone knows the TC are the street soldiers of the NatBloc, so he must know Syedr."
+194976,he,he,KEEP,,0,,"
+ 
+“You said yourself he is pretty dumb.”"
+195025,he,he,KEEP,,0,,"
+ 
+“Okay, yeah, but why would he?”"
+195061,al,al,KEEP,all,0,," They al are—that’s how the politics work, you know?"
+195344,he,he,KEEP,,0,," Maybe he’s got something to keep to himself, maybe he hasn’t."
+196339,He,He,KEEP,,0,, “He in already?”
+196614,he,he,KEEP,,0,, If he had emailed it to me or left it as a voicemail I could have claimed to not see it for a few hours.
+197076,he,He,KEEP,,0,," “Heard about the Gearys,” he said."
+197658,He,He,KEEP,,0,,"
+ 
+He nodded, sighed, and offered me his two closed fists."
+197741,he,he,KEEP,,0,, he said.
+197801,He,He,KEEP,,0,," He shook his left hand and opened it dramaticaly, spoke as if he had released a sentence."
+197863,he,if,if,,2,," He shook his left hand and opened it dramaticaly, spoke as if he had released a sentence."
+197988,He,He,KEEP,,0,, He opened his right hand and slammed it on his desk with genuine anger.
+198305,He,He,KEEP,,0,, He unfolded a letter and waggled it at me.
+199100,He,He,KEEP,,0,, He shook his head and looked disgusted at the paper he held in fingertips like tongs.
+199152,he,the,the,,1,, He shook his head and looked disgusted at the paper he held in fingertips like tongs.
+199372,al,cop,KEEP,all,3,edit_distance_out_of_range," I’m a Besźel cop, is al."
+199970,He,He,KEEP,,0,,"
+ 
+He tapped one of the pieces of mail or junk on his desk, threw it to me."
+200060,He,He,KEEP,,0,, He pointed me to the TV/VCR in the corner of his office.
+200707,He,He,KEEP,,0,, He sped through minutes of tape.
+200874,he,He,KEEP,,0,," Here we are,” he said."
+201294,he,he,KEEP,,0,," “Mark the stains,” he said."
+201303,He,He,KEEP,,0,," He was fast-forwarding, making little cars dance again."
+201420,He,He,KEEP,,0,," He pressed play and one, two, three other vehicles, then the white van—it must be the same one
+ 
+—reappeared, moving in the opposite direction, back the way itcame."
+202250,he,there,KEEP,,3,edit_distance_out_of_range,"
+ 
+“There he goes,” murmured Gadlem."
+202299,He,He,KEEP,,0,," He has something, ladies and gentlemen.”"
+205763,al,al,KEEP,all,0,," Perhaps Breach considers the details of those crimes once a breach is committed, al the transgressions in Ul Qoma or Besźel or both, but if so it is only once and because those crimes are functions of breach, the only violation Breach punishes, the existential disrespect of Ul Qoma’s and Besźel’s boundaries."
+206215,Al,Al,KEEP,All,0,," Al passage had appeared scrupulously legal, effected through official channels, paperwork in place."
+206710,he,he,KEEP,,0,,"
+ 
+“It is bulshit, he tels me,” Gadlem said to the world."
+206750,He,He,KEEP,,0,, “He tels me we’ve been screwed.”
+206949,he,he,KEEP,,0,,"
+ 
+“We’ve been screwed he tels me, and I note he tels me so as if I am disagreeing with him."
+206972,he,he,KEEP,,0,,"
+ 
+“We’ve been screwed he tels me, and I note he tels me so as if I am disagreeing with him."
+207417,He,He,KEEP,,0,, He steepled his fingers.
+207583,He,He,KEEP,,0,, For different reasons perhaps but—” He waved that away.
+207987,al,all,all,all,1,,"
+ 
+“Yes, and there’s bugger al, but you think they keep records of everyone they wave through?"
+208054,Al,All,All,All,1,, Al they needed was to see some vaguely plausible pass.
+208137,He,He,KEEP,,0,, He waved his hand at the television.
+208176,He,He,KEEP,,0,,"
+ 
+He was right."
+208234,he,he,KEEP,,0,,"
+ 
+“As that footage shows,” he said, “the van did not breach, and, therefore, what appeal would we be making?"
+209807,He,He,KEEP,,0,,"
+ 
+“He tels me."
+210094,He,He,KEEP,,0,, He looked at me sardonicaly: What’s the choice?
+210178,He,He,KEEP,,0,,"
+ 
+He made a rude noise."
+210979,He,He,KEEP,,0,," He pointed the remote control at me, as if he could stop me or rewind me."
+211022,he,it,it,,2,," He pointed the remote control at me, as if he could stop me or rewind me."
+211558,he,he,KEEP,,0,," What, was he teling me to leave them alone?"
+211628,he,he,KEEP,,0,, I thought part of the deal was that he was never quite open about being connected to TCs.
+212570,al,that,KEEP,all,3,edit_distance_out_of_range, I get rumours is al I get.
+213006,he,he,KEEP,,0,,"
+ 
+“And answer your damn messages,” he said."
+216659,al,al,KEEP,all,0,," “If authority’s stiffing you, unauthorised is al you’ve got.”"
+216914,He,He,KEEP,,0,," He opened the door wider to see her, too, sighed and opened to us."
+217005,He,He,KEEP,,0,," He clasped, unclasped his hands."
+217277,he,he,KEEP,,0,, he said.
+217641,He,He,KEEP,,0,,"
+ 
+He looked at Corwi several seconds."
+218150,he,He,KEEP,,0,,"
+ 
+“Look,” he said, “I’ve told you, I wasn’t there, I don’t have a street map, I have GPS on my phone."
+218596,he,he,KEEP,,0,,"
+ 
+“Oh God,” he said."
+218640,he,he,KEEP,,0,, His mouth worked several times and he sat down hard.
+220618,he,he,KEEP,,0,, Khurusch knew he was facing at the very least a large fine and the revocation of any travel rights to Ul Qoma forever.
+221312,he,he,KEEP,,0,," “Please,” he said."
+221474,al,all,all,all,1,," Since the van got taken I’ve not been able to do fucking anything, no business at al."
+221552,He,He,KEEP,,0,, He looked at her with a ragged expression.
+221611,he,he,KEEP,,0,,"
+ 
+“On my life,” he said."
+222159,he,he,KEEP,,0,,"
+ 
+“First offence,” he said."
+222795,he,he,KEEP,,0,,"
+ 
+“In case,” he said hopelessly, “I ever needed help picking stuff up."
+223575,al,cases,KEEP,all,4,edit_distance_out_of_range," What I want is a list of al the vans reported stolen in Besźel that night, and I want to know what happened in each case.”"
+223726,al,lot,KEEP,all,3,edit_distance_out_of_range," It’l be a lot for al vehicles, but factor out everything but vans round about this size, and it’s only for one night."
+223881,al,the,KEEP,all,3,edit_distance_out_of_range," Including al paperwork associated, okay?"
+224403,He,He,KEEP,,0,," He whined and demanded his lawyer, which I told him he would have soon."
+224455,he,he,KEEP,,0,," He whined and demanded his lawyer, which I told him he would have soon."
+224481,he,he,KEEP,,0,," Twice he tried getting angry, but mostly he just repeated that he did not know, and that he had not reported the thefts, of van and papers, because he had been afraid of the trouble he would bring on himself."
+224516,he,he,KEEP,,0,," Twice he tried getting angry, but mostly he just repeated that he did not know, and that he had not reported the thefts, of van and papers, because he had been afraid of the trouble he would bring on himself."
+224538,he,he,KEEP,,0,," Twice he tried getting angry, but mostly he just repeated that he did not know, and that he had not reported the thefts, of van and papers, because he had been afraid of the trouble he would bring on himself."
+224564,he,he,KEEP,,0,," Twice he tried getting angry, but mostly he just repeated that he did not know, and that he had not reported the thefts, of van and papers, because he had been afraid of the trouble he would bring on himself."
+224623,he,he,KEEP,,0,," Twice he tried getting angry, but mostly he just repeated that he did not know, and that he had not reported the thefts, of van and papers, because he had been afraid of the trouble he would bring on himself."
+224657,he,he,KEEP,,0,," Twice he tried getting angry, but mostly he just repeated that he did not know, and that he had not reported the thefts, of van and papers, because he had been afraid of the trouble he would bring on himself."
+225187,he,he,KEEP,,0,,"
+ 
+“He’s hardly a criminal genius, is he?”"
+225214,he,he,KEEP,,0,,"
+ 
+“I’m not suggesting he planned anything, boss."
+225257,he,he,KEEP,,0,, Maybe even that he knew about anything.
+225311,he,he,KEEP,,0,, But you don’t think he knew who took his van?
+226442,Al,Al,KEEP,All,0,,"
+ 
+“Al but three, including the charmer in the cels, reported by the end of the folowing day.”"
+226780,al,al,KEEP,all,0,,"
+ 
+“There are going to be way more for vans than for vehicles as a whole, because of al the import-export stuff.”"
+227382,Al,All,All,All,1,, “Al three of them.
+227408,Al,Al,KEEP,All,0,, Al three for inappropriate storage.
+228380,al,none,KEEP,all,4,edit_distance_out_of_range,"
+ 
+“Of the three vans that get stolen that night that have visas, al have records for failing to take their paperwork out of their glove compartments.”"
+228807,he,he,KEEP,,0,," Feder, he and his staff have learnt their lesson, and he takes his paperwork with him now."
+228854,he,he,KEEP,,0,," Feder, he and his staff have learnt their lesson, and he takes his paperwork with him now."
+231255,al,al,KEEP,all,0,," Fuck them al, it would be just great to sic Breach on them."
+233277,He,He,KEEP,,0,, He was young.
+233646,He,He,KEEP,,0,,"
+ 
+He went carefuly over everything written."
+235618,He,He,KEEP,,0,," He was a bit younger than me, thickset and muscular and moving with fast authority."
+235702,He,He,KEEP,,0,, He wore official militsya grey with an insignia of rank.
+235839,he,he,KEEP,,0,, The border guards had stopped in surprise as he held out his hand.
+235876,he,That,KEEP,,3,edit_distance_out_of_range,"
+ 
+“That’l do,” he shouted."
+235888,He,He,KEEP,,0,, He waved them away.
+235941,He,He,KEEP,,0,, He was speaking Ilitan.
+236006,He,He,KEEP,,0,, He ignored the constable.
+237205,al,vehicles,KEEP,all,7,edit_distance_out_of_range,"
+ 
+At ground level, though, where the wide road jutted into the first set of gates and wire, where the Besź Border Patrol waved arrivals to a stop in their separated lines—pedestrians, handcarts, and animal-drawn trailers, squat Besź cars, vans, sub-lines for various kinds of passes, al moving at different speeds, the gates rising and lowering out of any phase—the situation was simpler."
+240673,al,al,KEEP,all,0,," Mostly, as with our own equivalents, the course was concerned to help a Besź citizen through the potentialy traumatic fact of actualy being in Ul Qoma, unseeing al their familiar environs, where we lived the rest of our life, and seeing the buildings beside us that we had spent decades making sure not to notice."
+241065,al,al,KEEP,all,0,," “We’ve got so much more sophisticated ways of dealing with stuff now; we work with neuroscientists, al sorts of stuff.”"
+241661,al,al,KEEP,all,0,,"
+ 
+How could one not think of the stories we al grew up on, that surely the Ul Qomans grew up on too?"
+243134,He,He,KEEP,,0,," He jabbed his finger at buildings as we passed, told his driver, to whom he had not introduced me, to go various routes."
+243207,he,he,KEEP,,0,," He jabbed his finger at buildings as we passed, told his driver, to whom he had not introduced me, to go various routes."
+243266,he,he,KEEP,,0,, he said to me.
+243407,al,al,KEEP,all,0,," Unseeing, of course, but I could not fail to be aware of al the familiar places I passed grosstopicaly, the streets at home I regularly walked, now a whole city away, particular cafés I frequented that we passed, but in another country."
+244947,al,al,KEEP,all,0,," Like al Besźel dwelers, I had become used to shopping in the foreign shadows of foreign success."
+245897,He,He,KEEP,,0,, He laughed.
+246134,he,He,KEEP,,0,,"
+ 
+I’l fil you in about what we’ve been up to but”—he held up his hands in mock surrender—“truth is there’s not that much to tel."
+246357,al,al,KEEP,all,0,," “Anyway, I only got assigned al this in the last couple of days, so don’t expect too much."
+247316,he,he,KEEP,,0,," Listen, just to get this out of the way, avoid confusions, I know your commissar told you this”—he relished the foreign word—“but while you’re here this is an Ul Qoman investigation, and you don’t have police powers."
+247740,he,he,KEEP,,0,,"—anyway, he wanted to make sure we were cool before we talked."
+247938,al,all,all,all,1,,"
+ 
+“You’ve got your permit and stamp and al that.”"
+248192,al,all,all,all,1,," I mean shit, no one’s going to stop you, but we al know it’s harder to cross over without a guide; you could breach without meaning to, and then what?”"
+249236,al,all,all,all,1,," Obviously we’ve been up to the dig, talked to Iz Nancy, al Geary’s supervisors, al her classmates and that."
+249260,al,spoke,KEEP,all,5,edit_distance_out_of_range," Obviously we’ve been up to the dig, talked to Iz Nancy, al Geary’s supervisors, al her classmates and that."
+249717,al,al,KEEP,all,0,, She was colapsing al over the place.
+249910,He,He,KEEP,,0,, Once you’ve tried Ul Qoman …” He reached over and opened my door.
+250063,he,he,KEEP,,0,,"
+ 
+“No, that’s what I’m saying, the kid who caled wouldn’t give us his name, but he was caling about Rodriguez."
+250112,he,he,KEEP,,0,," It seems like—and he was saying he’s not sure, could be nothing, et cetera et cetera."
+250585,al,all,all,all,1,," Whatever’s happened, whether anything’s happened to her at al, no one can find her."
+250742,he,he,KEEP,,0,,"
+ 
+“Alright, Inspector,” he said."
+251567,al,all,all,all,1,," She probably used proxies and a cleaner-upper online too, because there was bugger-al of interest in her cache.”"
+251663,al,all,all,all,1,,"
+ 
+“None at al."
+251694,al,al,KEEP,all,0,, I had the techies write it al out phoneticaly for me.”
+251906,al,get,KEEP,all,3,edit_distance_out_of_range,"
+ 
+“So you didn’t figure her al out?”"
+253762,he,he,KEEP,,0,," Though I am sure most of the local militsya must have been informed that I was coming, I left a wake of unabashed curiosity as I folowed Dhatt past his own office—he was ranked enough to get a little room—to his boss’s."
+253989,al,al,KEEP,all,0,," Colonel Muasi had greeted me boredly with something about what a good sign of the changing relationships between our countries, herald of future cooperation, any help at al I needed, and had made me surrender my weapon."
+255816,he,he,KEEP,,0,,"
+ 
+“Tyador,” he had said."
+256877,al,al,KEEP,all,0,," I’m couriering over a bunch of stuff, copies of our notes, and that info you wanted, about Bol Ye’an and the university campuses and al that."
+257099,He,He,KEEP,,0,, He laughed.
+257405,al,al,KEEP,all,0,,"
+ 
+There were more feature films than on Besź TV, it seemed, and more and louder game shows, al a channel-hop or two from newsreaders listing the successes of President Ul Mak and the New Reform packages: visits to China and Turkey, trade missions to Europe, praise from some in the IMF, whatever Washington’s sulk."
+257737,al,all,all,all,1,," I took a map and made sure al of my papers, my policzai ID, my passport and my visa were in my inside pocket."
+257911,Al,Al,KEEP,All,0,," Al around me in knots and coils, effacing the weak lights of my far-off home."
+262646,He,He,KEEP,,0,, He had a partner a pace behind.
+263324,al,al,KEEP,all,0,, They stared al confused at me.
+264076,he,he,KEEP,,0,,"
+ 
+When Dhatt came to pick me up the next morning, he said nothing beyond pleasantries when he came into the dining hal to find me trying
+ 
+“Traditional Ul Qoman Tea,” which was flavoured with sweet cream and some unpleasant spice."
+264117,he,he,KEEP,,0,,"
+ 
+When Dhatt came to pick me up the next morning, he said nothing beyond pleasantries when he came into the dining hal to find me trying
+ 
+“Traditional Ul Qoman Tea,” which was flavoured with sweet cream and some unpleasant spice."
+264257,He,He,KEEP,,0,, He asked how the room was.
+264328,he,he,KEEP,,0,," Only when I had finaly got into his car and he lurched away from the kerb faster and more violently than even his officer the previous day had done did he say to me finaly, “I wish you hadn’t done that last night.”"
+264436,he,he,KEEP,,0,," Only when I had finaly got into his car and he lurched away from the kerb faster and more violently than even his officer the previous day had done did he say to me finaly, “I wish you hadn’t done that last night.”"
+264789,He,He,KEEP,,0,," He knows we’re coming again, but the rest of them I thought we’d take by chance.”"
+265205,He,He,KEEP,,0,," He was a wiry man about fifteen years my senior, who spoke Ilitan with a strong Quebecois accent."
+265312,al,al,KEEP,all,0,,"
+ 
+“We’re al devastated,” he told us."
+265328,he,he,KEEP,,0,,"
+ 
+“We’re al devastated,” he told us."
+265797,He,He,KEEP,,0,, He indicated the direction of the main dig.
+265884,He,He,KEEP,,0,, He looked at me and signaled confusion.
+266500,al,what,KEEP,all,3,edit_distance_out_of_range, I can tel you about her al the things you already know.
+266606,He,He,KEEP,,0,,"
+ 
+He had his secretary print a list of staff and students."
+267041,al,all,all,all,1,," Most of them, you know, it was late in the night, no one can vouch, so alibi-wise at least they’re al fucked."
+267052,He,He,KEEP,,0,, He was on a conference cal to a coleague in an uncongenial time zone roundabout the time she was kiled.
+267369,He,He,KEEP,,0,," He glanced at Dhatt, but seeing the Ul Qoman insignia looked back at me."
+267592,He,He,KEEP,,0,,"
+ 
+He was visibly taken aback."
+267620,He,He,KEEP,,0,, He shook his head.
+267708,He,He,KEEP,,0,, He dropped my hand.
+268214,He,He,KEEP,,0,, He gave me a card and when Dhatt raised an eyebrow he gave Dhatt one too.
+268265,he,he,KEEP,,0,, He gave me a card and when Dhatt raised an eyebrow he gave Dhatt one too.
+268486,al,this,KEEP,all,4,edit_distance_out_of_range," I wouldn’t normaly be in today at al, but my supervisee didn’t turn up yesterday and I thought I might find her here.”"
+268646,He,He,KEEP,,0,, He smiled.
+268759,He,He,KEEP,,0,,"
+ 
+He was horrified when we told him that she was unreachable."
+268819,He,He,KEEP,,0,, He stammered for something to say.
+269787,he,he,KEEP,,0,, Did Rochambeaux say he didn’t know her?
+269945,He,He,KEEP,,0,, He was there.
+271167,al,the,KEEP,all,3,edit_distance_out_of_range, I’ve already made a statement about al this.
+271327,al,all,all,all,1,," “We’re not even sure anything’s happened to her at al,” Dhatt said."
+272134,he,he,KEEP,,0,," “I’d like to speak to them,” he said."
+274054,al,all,all,all,1,," A hypothetical civilisation before Ul Qoma and Besźel that systematicaly dug up al artefacts in the region, from milennia ago to their own grandmother’s bric-a-brac, mixed them al up and buried them again or chucked them away.”"
+274151,al,al,KEEP,all,0,," A hypothetical civilisation before Ul Qoma and Besźel that systematicaly dug up al artefacts in the region, from milennia ago to their own grandmother’s bric-a-brac, mixed them al up and buried them again or chucked them away.”"
+275434,al,never,KEEP,all,5,edit_distance_out_of_range," They had al been interviewed before but came docile as lambs, and answered questions they must have been sick of."
+276576,he,he,KEEP,,0,," At some unspoken point Dhatt deemed Yolanda an official missing person, and his questions grew more precise, the notes he took longer."
+276789,al,al,KEEP,all,0,,"
+ 
+Dhatt asked al the students."
+276973,He,He,KEEP,,0,," But, you know, the idea that there’s some big secret …” He shook his head."
+276992,He,He,KEEP,,0,, He sighed.
+277262,al,other,KEEP,all,5,edit_distance_out_of_range," You maybe thought you did, but then you realise she was doing al kinds of secret stuff you didn’t know anything about."
+277644,al,al,KEEP,all,0,,—and she’d be making al those little notes in her books.”
+278394,He,He,KEEP,,0,, He looked mournfuly at us.
+278421,He,He,KEEP,,0,, He blinked desperately.
+278541,he,he,KEEP,,0,,"
+ 
+“No,” he said."
+278674,He,He,KEEP,,0,," He left, closing the door behind him."
+278768,he,he,KEEP,,0,,"
+ 
+“Doctor UlHuan,” he said."
+278923,he,he,KEEP,,0,," I might have answered with the usual kind, meaningless certainties, but he looked too stricken for them."
+278956,He,He,KEEP,,0,, He stared at me and bit his lip.
+278999,he,he,KEEP,,0,," “Please,” he said."
+279073,he,he,KEEP,,0,,"
+ 
+“I mean”—he shook his head—“I don’t know."
+279351,He,He,KEEP,,0,,"—and then both of them disappear…” He looked down and closed his eyes with his hand, as if he did not have the strength to blink."
+279407,he,he,KEEP,,0,,"—and then both of them disappear…” He looked down and closed his eyes with his hand, as if he did not have the strength to blink."
+279523,he,he,KEEP,,0,," I don’t know,” he said."
+279562,He,He,KEEP,,0,, He ran out of what to say.
+279627,He,He,KEEP,,0,," He was pointing me along the walkways between the offices, back out of Bol Ye’an."
+279709,He,He,KEEP,,0,," He looked at the masses of notes he had made, sorted through the business cards and phone numbers on scraps."
+279742,he,he,KEEP,,0,," He looked at the masses of notes he had made, sorted through the business cards and phone numbers on scraps."
+279946,He,He,KEEP,,0,, He glanced at me.
+280118,he,he,KEEP,,0,," “Seriously, Borlú,” he said as we neared the gate."
+280262,Al,Al,KEEP,All,0,,"
+ 
+“Al Anglo-Euro-American, then."
+281327,He,He,KEEP,,0,, He was younger than most of his coleagues.
+281390,He,He,KEEP,,0,, He jogged towards us.
+281439,he,he,KEEP,,0,,"
+ 
+“I just wanted to know,” he said."
+281716,al,al,KEEP,all,0,," I just… It’s sad, it’s terrible, and we al, me and the rest of us, the guards, we feel bad and we want to know if, whoever, if who did this …”
+ 
+“I’m Borlú,” I said."
+282224,He,He,KEEP,,0,, He looked alarmed for a moment.
+282476,he,he,KEEP,,0,,"
+ 
+I made him write his phone number in my notebook before he went back to his station."
+282815,he,he,KEEP,,0,,"
+ 
+“Did he?”"
+282886,he,he,KEEP,,0,,"
+ 
+“I’l check, but I don’t remember his name being red-flagged, so he probably did.”"
+283157,He,He,KEEP,,0,," He stil drummed his fingers on the edge of the table in a complicated rhythm I could not have mimicked, but he met my eyes, did not shift in his seat."
+283265,he,He,KEEP,,0,," He stil drummed his fingers on the edge of the table in a complicated rhythm I could not have mimicked, but he met my eyes, did not shift in his seat."
+283308,He,He,KEEP,,0,, He listened and made serious suggestions for how we might proceed.
+283375,He,He,KEEP,,0,, He twisted his head to read the notes I made.
+283421,He,He,KEEP,,0,, He took messages from his centre.
+283474,he,he,KEEP,,0,," While we sat there he did a gracious job, in truth, of obscuring the fact that he did not like me."
+283534,he,he,KEEP,,0,," While we sat there he did a gracious job, in truth, of obscuring the fact that he did not like me."
+283629,al,al,KEEP,all,0,,"
+ 
+“I think we need to get some protocol in place about questioning,”
+ 
+was al he said, when first we sat, “too many cooks,” to which I murmured some half apology."
+283632,he,he,KEEP,,0,,"
+ 
+“I think we need to get some protocol in place about questioning,”
+ 
+was al he said, when first we sat, “too many cooks,” to which I murmured some half apology."
+283768,he,He,KEEP,,0,,"
+ 
+The tea shop staff would not take Dhatt’s money: he did not offer it very hard."
+285034,He,He,KEEP,,0,,"
+ 
+He was right."
+285742,He,He,KEEP,,0,, He laughed and sipped.
+285912,He,He,KEEP,,0,, He laughed.
+286127,he,he,KEEP,,0,, he said.
+286764,he,he,KEEP,,0,, he said.
+287427,he,he,KEEP,,0,," Funny how that turned up …”
+ 
+I looked at him, but he did not seem to be mocking."
+288294,he,he,KEEP,,0,,"
+ 
+“Let’s retrace,” he said."
+289640,He,He,KEEP,,0,," He was intent, spoke quickly."
+289837,he,he,KEEP,,0,," If I was accessory to breach, he was now accessory to accessory."
+289872,He,He,KEEP,,0,, He did not seem nervous about it.
+290183,he,He,KEEP,,0,," His fingers drummed faster now, and he was not looking at me."
+290652,He,He,KEEP,,0,, He stood and jiggled his car keys.
+290761,He,He,KEEP,,0,," He was tearing up Ul Qoma streets, the car’s siren gasping."
+290821,He,He,KEEP,,0,," He turned, shouting abuse at scuttling Ul Qoman civilians, swerved wordlessly to avoid Besź
+ 
+pedestrians and cars, accelerating with the expressionless anxiety foreign emergencies occasion."
+291128,He,He,KEEP,,0,, He shouted into his cel phone.
+291233,He,He,KEEP,,0,, He slapped it shut.
+291627,al,al,KEEP,all,0,," Even though of course those fuckers, those fuckers more than any other fuckers
+ 
+—and we have our share of fuckers, Tyad—are al talking to each other."
+291823,He,He,KEEP,,0,, He glanced at me.
+291923,al,al,KEEP,all,0,,"
+ 
+“Nothing against the place and I hope I get to visit, and it’s great that we’re al getting on so wel these days, you know, better than it used to be—what was the fucking point of al that shit?"
+292022,al,all,all,all,1,,"
+ 
+“Nothing against the place and I hope I get to visit, and it’s great that we’re al getting on so wel these days, you know, better than it used to be—what was the fucking point of al that shit?"
+292125,He,He,KEEP,,0,, He laughed.
+292328,He,He,KEEP,,0,,"
+ 
+He made me laugh."
+293178,He,He,KEEP,,0,, He strode towards a tumbledown door.
+294570,he,he,KEEP,,0,," “This is the unif hangout,” he said to me."
+295158,He,He,KEEP,,0,,"
+ 
+He looked at me levely."
+295927,he,he,KEEP,,0,,"
+ 
+“Everyone here now,” he shouted, striding through the corridor, past the disheveled punkess."
+296315,he,he,KEEP,,0,,"
+ 
+“Right,” he said."
+296703,He,He,KEEP,,0,, He grinned and waved them begin.
+296754,he,he,KEEP,,0,," They did not, and he cuffed the man nearest him, to the cries of his companions, the man’s own shout of pain and a noise of surprise from me."
+297084,He,He,KEEP,,0,, He glanced at me; he had forgotten to check.
+297102,he,I,i,,2,, He glanced at me; he had forgotten to check.
+297161,He,He,KEEP,,0,,"
+ 
+He got ready for a backwards swipe across the same man’s face."
+297931,al,al,KEEP,all,0,," Dhatt made them al say it again, and their names."
+297974,he,he,KEEP,,0,, he said to me.
+298235,he,he,KEEP,,0,," One in particular—the younger, named, he told us, Dahar Jaris, not the man Dhatt menaced, but a boy in a battered denim jacket with NoMeansNo written on the back in English print that made me suspect it was the name of a band, not a slogan—had a voice that was familiar."
+299000,Al,All,All,All,1,,"
+ 
+“Al of us,” said the older man."
+299031,He,He,KEEP,,0,, He did not wipe the blood from his lip.
+299205,He,He,KEEP,,0,, He pointed at Jaris again.
+299519,He,He,KEEP,,0,,"
+ 
+He approached me close, looking quizzical."
+299569,he,he,KEEP,,0,, he whispered.
+299642,he,he,KEEP,,0,,"
+ 
+Eventualy he pursed his lips and turned back to the unificationists."
+299719,he,he,KEEP,,0,,"
+ 
+“Stay careful,” he said."
+299728,He,He,KEEP,,0,," He left and they stared after him, five faces frightened and bewildered, one of them bloody and dripping."
+299937,He,He,KEEP,,0,, He drove much more slowly than we had come on the return.
+300593,He,He,KEEP,,0,,"
+ 
+” He slowed behind a Besź tram; we rocked over the foreign rails in the crosshatched road."
+301158,he,he,KEEP,,0,, When he dropped me at the hotel he did not get out.
+301185,he,he,KEEP,,0,, When he dropped me at the hotel he did not get out.
+301227,he,he,KEEP,,0,," “I’ve got paperwork,” he said."
+302940,al,least,KEEP,all,4,edit_distance_out_of_range," Something over a decade ago it was renewed, at least al those stations in its inner zones."
+303651,he,He,KEEP,,0,," We had ascended to street level and he had his cel to his ear, was listening to a message."
+303716,he,he,KEEP,,0,,"
+ 
+“Yeah,” he said after a minute, shutting the phone."
+303895,He,He,KEEP,,0,," He had crammed it with art objects, remnants, antiquities from the two cities and, to my ignorant eye, their precursor."
+304026,he,he,KEEP,,0,," Above him, he told us, was a nurse and her son: below him a doctor, originaly from Bangladesh, who had lived in Ul Qoma even longer than he had."
+304152,he,he,KEEP,,0,," Above him, he told us, was a nurse and her son: below him a doctor, originaly from Bangladesh, who had lived in Ul Qoma even longer than he had."
+304236,he,He,KEEP,,0,,"
+ 
+“It’s not exactly a coincidence,” he said."
+304563,al,then,KEEP,all,4,edit_distance_out_of_range," When I moved here, when your government liaison officer told you an apartment had come up, you took it, and blow me if al the buildings we were housed in weren’t ful of foreigners."
+304784,He,He,KEEP,,0,," He poured me and Dhatt, unbidden, glasses of red wine."
+305123,al,gathered,KEEP,all,7,edit_distance_out_of_range, Much easier for a single person to keep an eye on several foreign visitors if they were al in one place.”
+305642,He,He,KEEP,,0,, He sipped his drink.
+307563,He,He,KEEP,,0,," He closed his hands, fingers interlocking like a trap."
+307979,He,He,KEEP,,0,, He was embarrassed at the tiny space.
+308391,He,He,KEEP,,0,,"
+ 
+“Oh …” He roled his eyes."
+308713,He,He,KEEP,,0,, He closed the door.
+308755,he,he,KEEP,,0,, he said.
+309731,al,did,KEEP,all,3,edit_distance_out_of_range, “Surely you al knew everyone.”
+310323,he,he,KEEP,,0,, I thought he might be her boyfriend or something.”
+310931,He,He,KEEP,,0,, He waved.
+311354,He,He,KEEP,,0,,"
+ 
+He stared at me as if I was mocking him."
+311435,he,he,KEEP,,0,,"
+ 
+“Because of her bullshit, Inspector,” he said at last."
+311452,He,He,KEEP,,0,," He stood and turned his back, seemed to want to walk around the room, but it was too smal."
+311606,He,He,KEEP,,0,, He turned back to us.
+313415,al,tells,KEEP,all,4,edit_distance_out_of_range,"
+ 
+Anyway, when she tels me al that, yes, I got shirty."
+314423,He,He,KEEP,,0,,"
+ 
+He sighed and sat down again."
+314647,al,al,KEEP,all,0,," Brought up dissensi, what might live there, al that."
+314716,al,a,a,all,1,," She knew my feelings, so she was trying to act as if it was al hypotheticals."
+314965,He,He,KEEP,,0,,"
+ 
+He shrugged."
+315907,He,He,KEEP,,0,, He was very abruptly alarmed.
+316592,he,He,KEEP,,0,,"
+ 
+“But that was just a burglary,” he said."
+318958,He,He,KEEP,,0,," He had an elegantly argued claim that the incomprehensible mechanisms euphemisticaly slanged as “clocks” were not mechanisms at al, but intricately chambered boxes designed solely to hold the gears they contained."
+319086,al,all,all,all,1,," He had an elegantly argued claim that the incomprehensible mechanisms euphemisticaly slanged as “clocks” were not mechanisms at al, but intricately chambered boxes designed solely to hold the gears they contained."
+319216,he,he,KEEP,,0,," His leaps to the therefore were lunatic, as he now admitted."
+319860,He,He,KEEP,,0,," He was not speaking in Old Ilitan this time, but quickly in his own everyday language."
+320193,he,he,KEEP,,0,," “Thanks for the other day,” he said."
+320705,He,He,KEEP,,0,, He must have interpreted my silence as awe.
+321278,He,He,KEEP,,0,, He said nothing.
+321436,he,that,KEEP,,3,edit_distance_out_of_range,"
+ 
+I was surprised he knew the term."
+321618,al,how,KEEP,all,3,edit_distance_out_of_range, Showed me al her notes about it.
+322338,al,first,KEEP,all,5,edit_distance_out_of_range, She didn’t talk about it much at al.
+323565,He,He,KEEP,,0,, He gathered himself.
+324153,he,he,KEEP,,0,,"
+ 
+By the last words he was whispering."
+324188,he,he,KEEP,,0,, When I realised he had rung off I tried to cal him back but his number was blocked.
+325749,he,he,KEEP,,0,, When he breached.
+327209,al,them,KEEP,all,4,edit_distance_out_of_range,"
+ 
+“Oh, my girl made them al mad.”"
+327261,al,both,KEEP,all,4,edit_distance_out_of_range, “She got people sore on al sides of it.
+327355,al,out,KEEP,all,3,edit_distance_out_of_range, Michael was going to check them al.
+327435,He,He,KEEP,,0,," He was going to check them al out, one at a time."
+327462,al,lay,lay,all,2,," He was going to check them al out, one at a time."
+327485,He,He,KEEP,,0,," He wanted to find them al, because
+ 
+… one of them did this.”"
+327508,al,them,KEEP,all,4,edit_distance_out_of_range," He wanted to find them al, because
+ 
+… one of them did this.”"
+327564,al,that,KEEP,all,3,edit_distance_out_of_range,"
+ 
+I promised her al the things she wanted me to, rubbing my forehead and staring at Ul Qoma’s silhouettes."
+328232,He,He,KEEP,,0,, He eyed me and opened the door onto the cupboard-sized room.
+328420,he,he,KEEP,,0,,"
+ 
+Neither of us said anything, so he shrugged."
+328439,he,he,KEEP,,0,," “Said he didn’t like how it felt; he went out to the militsya outside, asked them to take a look at it."
+328467,he,he,KEEP,,0,," “Said he didn’t like how it felt; he went out to the militsya outside, asked them to take a look at it."
+328952,He,He,KEEP,,0,," He spoke to Dhatt, not me, pointing with a little laser pen, red-dotting what he referred to."
+329030,he,he,KEEP,,0,," He spoke to Dhatt, not me, pointing with a little laser pen, red-dotting what he referred to."
+329098,al,pen,KEEP,all,3,edit_distance_out_of_range, Scribbling with the light al over the paper.
+329838,He,He,KEEP,,0,," He did not look at me but at Dhatt, who nodded him to answer."
+330222,He,He,KEEP,,0,, He rummaged gently.
+331862,al,al,KEEP,all,0,," You know, undermining the power of Ul Qoma, secret groups, porous boundaries, al that."
+331884,He,He,KEEP,,0,,"
+ 
+He watched me without expression."
+331927,he,He,KEEP,,0,," “Right,” he said eventualy."
+333456,He,He,KEEP,,0,,"
+ 
+He hesitated in the doorway."
+333833,he,he,KEEP,,0,, “Does he know?”
+333931,He,He,KEEP,,0,, He nodded at Nancy.
+334106,He,He,KEEP,,0,, He doesn’t even have an office.
+334239,he,he,KEEP,,0,," Quite a lot from foreigners, a few from prospective students, people who don’t know where he lives or who assume he’s based here.”"
+334310,he,he,KEEP,,0,,"
+ 
+“No, he comes in to check it every few days."
+334631,he,he,KEEP,,0,,"
+ 
+With the outer envelope and its foreign postmark discarded, he might even have thought something with only his name written on it an internal communication, something from one of his coleagues, and torn the strip."
+335193,al,all,all,all,1,," “But you know, we get warnings from Leave-the-Past-Alone types, people who say we’re betraying Ul Qoma, al that shit, UFO watchers and junkies."
+335268,He,He,KEEP,,0,, He shook his head.
+335470,he,he,KEEP,,0,,"
+ 
+“They never proved anything, but he got a lot of people angry when his book came out."
+335553,he,he,KEEP,,0,, People who thought he was disrespectful.”
+335816,he,he,KEEP,,0,, Dhatt and I stared at each other and he puled me aside.
+335852,he,he,KEEP,,0,,"
+ 
+“From Besźel,” he said."
+335901,He,He,KEEP,,0,, He threw up his hands: Any ideas?
+336012,He,He,KEEP,,0,,"
+ 
+He stared."
+336043,he,he,KEEP,,0,, he said.
+336298,he,he,KEEP,,0,, “Okay …” he said.
+336446,he,he,KEEP,,0,," Maybe they figure if he’s got wind that they’re after him he might have alarm bels, but not with a package from Besźel,” I said."
+336537,he,he,KEEP,,0,,"
+ 
+“I get the idea,” he said."
+336688,he,tell,KEEP,,3,edit_distance_out_of_range," Maybe we should visit—”
+ 
+“That’s what I keep trying to tel you,” he said."
+337073,al,place,KEEP,all,4,edit_distance_out_of_range, There’s not like a fucking gang with little membership cards and a house they al live in; they’re not unifs and they’re not The Monkees.”
+338157,he,he,KEEP,,0,,"
+ 
+Okay look, I’d have said that until today, but given what he just did, scratch that."
+338207,he,it,it,,2,, Not nearly as tough as he looks.
+338217,Al,Al,KEEP,All,0,," Al pecs and no teeth, that one."
+338410,he,hell,hell,,2,," How the hel would he—”
+ 
+“Absolutely it did,” Dhatt said."
+338491,al,all,all,all,1,," “No one here’s accusing anyone, least of al the hero of the hour."
+338646,He,He,KEEP,,0,, He met my eye and nodded.
+338801,He,He,KEEP,,0,, He made the Sign of Long Sleep with his hand.
+338898,He,He,KEEP,,0,," He hangs out with Jacobs, Smith, Rodriguez, Browning …”
+ 
+“Just that he asked us—”
+ 
+“He was very keen to know about any leads in the Geary case,”
+ 
+Dhatt said."
+338967,he,He,KEEP,,0,," He hangs out with Jacobs, Smith, Rodriguez, Browning …”
+ 
+“Just that he asked us—”
+ 
+“He was very keen to know about any leads in the Geary case,”
+ 
+Dhatt said."
+338984,He,He,KEEP,,0,," He hangs out with Jacobs, Smith, Rodriguez, Browning …”
+ 
+“Just that he asked us—”
+ 
+“He was very keen to know about any leads in the Geary case,”
+ 
+Dhatt said."
+339132,he,he,KEEP,,0,, Of course he wants to know about it.”
+339456,al,the,KEEP,all,3,edit_distance_out_of_range, At al.
+339820,He,He,KEEP,,0,, He glanced at Nancy.
+339841,He,He,KEEP,,0,, He looked around the room.
+339887,he,he,KEEP,,0,, After long seconds he laughed.
+340086,He,He,KEEP,,0,, He shook his head.
+340161,He,He,KEEP,,0,, He held up his hands in surrender.
+340306,al,every,KEEP,all,5,edit_distance_out_of_range, These little sods breach al the damn time.”
+340327,He,He,KEEP,,0,,"
+ 
+He met our stares."
+340361,He,He,KEEP,,0,, He was matter-of-fact.
+340533,al,the,KEEP,all,3,edit_distance_out_of_range," “You can’t avoid al breach, not in a place like this, and not with kids like these."
+341342,Al,All,All,All,1,," “Al we can get from them’s a bit of politeness, right?"
+341565,He,He,KEEP,,0,,"
+ 
+He sketched maps on the table with his fingertips."
+342103,Al,Al,KEEP,All,0,, Al here.”
+342507,al,all,all,all,1,, Even Breach can’t watch for breach al the time.
+342631,He,He,KEEP,,0,,"
+ 
+He looked at her not unkindly."
+342772,al,all,all,all,1,," “None of them mentioned Breach, SD Dhatt, because they’re al guilty as hel.”"
+343193,he,he,KEEP,,0,,"
+ 
+“Yeah, and he knew about the bomb."
+343443,he,he,KEEP,,0,,"
+ 
+Wel, whatever, he knows something and I want to talk to him.”"
+343552,He,He,KEEP,,0,,"
+ 
+He fel behind me a few steps and made a phone cal."
+344306,He,He,KEEP,,0,, He phoned me last night from a car or I think from the train and told me he was going.”
+344379,he,that,KEEP,,3,edit_distance_out_of_range, He phoned me last night from a car or I think from the train and told me he was going.”
+344396,He,He,KEEP,,0,,"
+ 
+He stared at me."
+344431,he,he,KEEP,,0,, “Why the fuck did he cal you?
+344531,he,he,KEEP,,0,,"
+ 
+“Why did he cal me?"
+344548,he,he,KEEP,,0,," Maybe he wasn’t bananas about your interrogation style, Dhatt."
+344927,he,he,KEEP,,0,," I didn’t see you rushing to spil whatever shit you found out from UlHuan at the dig, and he should have the choicest info—he is the bloody government mole, isn’t he?"
+344960,he,he,KEEP,,0,," I didn’t see you rushing to spil whatever shit you found out from UlHuan at the dig, and he should have the choicest info—he is the bloody government mole, isn’t he?"
+345000,he,he,KEEP,,0,," I didn’t see you rushing to spil whatever shit you found out from UlHuan at the dig, and he should have the choicest info—he is the bloody government mole, isn’t he?"
+345031,al,all,all,all,1,," Come on, it’s no big deal, al public works have them."
+345180,he,he,KEEP,,0,, After a long moment he turned and walked to the kerb.
+345332,he,he,KEEP,,0,," But he only caled me because he was en route, to tel me what he thinks happened."
+345357,he,he,KEEP,,0,," But he only caled me because he was en route, to tel me what he thinks happened."
+345389,he,he,KEEP,,0,," But he only caled me because he was en route, to tel me what he thinks happened."
+345535,he,he,KEEP,,0,,"
+ 
+“So what is it he thinks happened?”"
+345570,He,He,KEEP,,0,,"
+ 
+He turned in disgust and waved the word away."
+345664,he,he,KEEP,,0,, he said.
+346462,he,he,KEEP,,0,, When he caled last night he told me.
+346482,he,did,KEEP,,3,edit_distance_out_of_range, When he caled last night he told me.
+346533,he,he,KEEP,,0,,"
+ 
+Wait, wait, listen, Dhatt: why would he cal me in the first place if it was him who kiled her?”"
+346594,He,He,KEEP,,0,,"
+ 
+He stared at me."
+346626,he,he,KEEP,,0,, After a minute he turned and hailed a cab.
+346654,He,He,KEEP,,0,, He opened its door.
+347018,he,he,KEEP,,0,,"
+ 
+“I don’t know why,” he said to me."
+347119,he,he,KEEP,,0,,"
+ 
+“If he was in on it there’s no sense him drawing my attention to anything."
+347200,he,he,KEEP,,0,, And how’s he supposed to have got her to Besźel?”
+347372,al,al,KEEP,all,0,," “It was the Besź unifs who gave us our first lead on al this, guy caled Drodin."
+347763,He,He,KEEP,,0,," He was into her, I think.”"
+347829,He,He,KEEP,,0,," He looked at me, motioned me into the cab."
+347872,He,He,KEEP,,0,," He stayed standing outside for several seconds, giving orders into his phone too quiet and quick for me to folow."
+348024,He,He,KEEP,,0,, He spoke slowly as the cab drove.
+348417,he,he,KEEP,,0,,"
+ 
+Where he took me, a place very close to his office, was not as dark as a cop bar in Besźel would have been."
+348697,al,al,KEEP,all,0,," It cannot have al been local militsya, but I recognised many of the faces from Dhatt’s office."
+348999,Al,All,All,All,1,, “Al people who are known to have looked at this stuff.”
+349541,He,He,KEEP,,0,, He was overcoming something.
+349594,he,he,KEEP,,0,," “I want to solve this,” he said."
+349756,al,al,KEEP,all,0,," Ul Qoman, flavoured with al kinds of whatnot."
+350485,He,He,KEEP,,0,, He would not.
+350670,he,He,KEEP,,0,," I was right, he liked that, nodded."
+350743,he,he,KEEP,,0,," “Fucking crap,” he said, when I was done."
+350831,he,he,KEEP,,0,, That’s what he was running from?
+351374,He,He,KEEP,,0,, He said the last word carefuly.
+351769,He,He,KEEP,,0,, He waved his hands between them and me.
+351999,he,he,KEEP,,0,,"
+ 
+“Fuck’s sake,” he said."
+352008,He,He,KEEP,,0,, He sounded as amused as angry.
+352165,al,al,KEEP,all,0,, You’l bring up al manner of unfortunate international incidents.
+352327,he,He,KEEP,,0,," His dad was in the UQ Navy,” he said to me."
+352775,he,he,KEEP,,0,,"
+ 
+We went via his station’s garage and he picked up his car."
+352807,He,He,KEEP,,0,," “Hey
+ 
+…” He indicated me the steering wheel."
+353182,al,all,all,all,1,," “When I was first driving … it must be the same here, as wel as seeing al the cars on the road you’ve got to learn to unsee al the other cars, the ones abroad, but unsee them fast enough to get out of their way.”"
+353235,al,all,all,all,1,," “When I was first driving … it must be the same here, as wel as seeing al the cars on the road you’ve got to learn to unsee al the other cars, the ones abroad, but unsee them fast enough to get out of their way.”"
+353413,al,the,KEEP,all,3,edit_distance_out_of_range," “Anyway, when I was a kid first driving we had to get used to zooming past al these old bangers and stuff in Ul Qoma, donkey carts in some parts and what have you."
+353659,he,he,KEEP,,0,," “Things go up and down,” he said."
+353760,he,he,KEEP,,0,,"
+ 
+“Come on,” he said."
+354009,al,all,all,all,1,," Washington loves us, and al we’ve got to show for it is Coke.”"
+354113,Al,Al,KEEP,All,0,,"
+ 
+Al this is old Cold War bulshit."
+354242,He,He,KEEP,,0,, Oh Canada …” He sang the line.
+354369,He,He,KEEP,,0,,"
+ 
+He yanked the wheel, took us off the route I’d come to know."
+354441,he,he,KEEP,,0,, he said into his phone.
+354880,he,he,KEEP,,0,," It was quickly obvious that he lived within a mile, in grosstopic terms, of my own house."
+355602,he,he,KEEP,,0,,"
+ 
+“Bulshit, he thinks we’re al thugs and idiots and being invaded by secret armies from hidden cities.”"
+355618,al,al,KEEP,all,0,,"
+ 
+“Bulshit, he thinks we’re al thugs and idiots and being invaded by secret armies from hidden cities.”"
+355841,he,he,KEEP,,0,,"
+ 
+“There is no case,” he told her."
+356024,al,the,KEEP,all,3,edit_distance_out_of_range, And there’s a dead girl at the end of it al.”
+356462,al,what,KEEP,all,3,edit_distance_out_of_range,"
+ 
+“It’s al you eat, isn’t it?”"
+357164,al,al,KEEP,all,0,, And now with al this are you mixing with insiles and breachers?”
+358584,He,He,KEEP,,0,,"
+ 
+He stared."
+358611,he,he,KEEP,,0,, he said.
+358639,al,all,all,all,1,, “You’ve been funny al night.”
+358920,al,all,all,all,1,, “I’ve got al my papers.
+359272,he,he,KEEP,,0,, An old joke but he smiled and surrendered.
+359546,He,He,KEEP,,0,, He looked around.
+359653,he,he,KEEP,,0,,"
+ 
+“What bugs me,” he said, “isn’t that there’s no way to make sense of this shit."
+359818,He,He,KEEP,,0,, I don’t believe in …” He waved at malevolent hidden cities.
+359856,He,He,KEEP,,0,, He stared the length of his street.
+361146,al,al,KEEP,all,0,," Their lights were on, but they were al indoors."
+365931,he,he,KEEP,,0,," Though he was far away, alone like that and expected, I could tel that it was Aikam Tsueh."
+366158,He,He,KEEP,,0,," He made it easier than it should have been, never once looking behind him, taking in al but a couple of places the largest, most crowded and crosshatched roads, which I presumed were the most direct routes."
+366243,al,al,KEEP,all,0,," He made it easier than it should have been, never once looking behind him, taking in al but a couple of places the largest, most crowded and crosshatched roads, which I presumed were the most direct routes."
+366404,he,he,KEEP,,0,,"
+ 
+The most complicated point came when he took a bus."
+367944,He,He,KEEP,,0,,"
+ 
+He did not have time to register me, or to turn."
+368016,he,he,KEEP,,0,," I shoved him hard, and he barreled into the ajar door, slamming it open, pushing aside someone beyond him, faling and sprawling on the floor of the halway beyond."
+368985,He,He,KEEP,,0,, He was muscular and held his hands as if he had studied boxing but if he had he was not a good student.
+369026,he,he,KEEP,,0,, He was muscular and held his hands as if he had studied boxing but if he had he was not a good student.
+369055,he,he,KEEP,,0,, He was muscular and held his hands as if he had studied boxing but if he had he was not a good student.
+369062,he,he,KEEP,,0,, He was muscular and held his hands as if he had studied boxing but if he had he was not a good student.
+369212,He,He,KEEP,,0,," He half rose, even with me straddling him, so I pushed his face down again, ensuring that his nose bled."
+369476,he,he,KEEP,,0,," Strength to strength, eventualy he would overpower me unless I broke his arm."
+369783,he,he,KEEP,,0,,"
+ 
+“’Kam,” she said at last, and almost instantly he grew calm."
+369970,he,he,KEEP,,0,," If I let him up, is he going to behave?”"
+370214,He,He,KEEP,,0,,"
+ 
+He did nothing to clear away the blood that dripped from his nose."
+370283,He,He,KEEP,,0,,"
+ 
+He cradled his arm and, unable to put it comfortably around Yolanda, sort of loomed lovingly over and around her."
+370397,He,He,KEEP,,0,, He put himself between me and her.
+371783,he,he,KEEP,,0,,"
+ 
+Though he did not speak it, Aikam did not ask for translation."
+371839,He,He,KEEP,,0,, He stood by Yolanda’s chair and watched me.
+372110,he,he,KEEP,,0,, What did he ever care about Mahalia Geary?
+372179,he,do,do,,2,," Now you, though, he cares about."
+372267,al,al,KEEP,all,0,,"
+ 
+So there’s something odd when, like you told him to, he’s been asking al about her."
+372310,he,he,KEEP,,0,, Why would he do that?
+372930,He,He,KEEP,,0,,"
+ 
+“He can explain."
+372946,He,He,KEEP,,0,, He got a message to come back.
+372997,he,he,KEEP,,0,, For what it’s worth he was trying to look after you.”
+373034,He,He,KEEP,,0,,"
+ 
+“He does that.”"
+373343,he,he,KEEP,,0,," If he was paying attention, he would know his cal was rerouted to voicemail before the rings had al sounded out."
+373368,he,he,KEEP,,0,," If he was paying attention, he would know his cal was rerouted to voicemail before the rings had al sounded out."
+373437,al,even,KEEP,all,4,edit_distance_out_of_range," If he was paying attention, he would know his cal was rerouted to voicemail before the rings had al sounded out."
+374953,he,he,KEEP,,0,," Nor that Bowden’s was not—perhaps he was dead already—nor mine, nor that I could keep her safe."
+375339,He,He,KEEP,,0,," He and she had done what they could to make the place bearable, but it was an abandoned hovel in a slum, that she could not quit for terror of being spotted by the unseen forces she knew wanted her dead."
+377897,al,all,all,all,1,,"
+ 
+“Oh, we al knew the nats had their eyes on her, nats on both sides, but that wasn’t the issue."
+378395,al,all,all,all,1,," “After she first started writing about them, after she was reading al that stuff in Between, and writing it up, and researching, making al her mad little notes”—she made tiny scribbling motions—“she got a letter.”"
+378464,al,all,all,all,1,," “After she first started writing about them, after she was reading al that stuff in Between, and writing it up, and researching, making al her mad little notes”—she made tiny scribbling motions—“she got a letter.”"
+380344,al,whose,KEEP,all,5,edit_distance_out_of_range," When Ul Qoma digs it up, or even Besźel, there’s this whole thing about whose is it, where was it found, you know, al that?"
+380806,al,Orciny's,KEEP,all,,not_exactly_one_word, It’s al Orciny’s.
+380826,al,al,KEEP,all,0,," It was al theirs, and we were just… I think she was teling them where we were digging, what we were finding.”"
+381042,al,al,KEEP,all,0,," I thought al of you—”
+ 
+“You mean … like games?"
+381437,He,He,KEEP,,0,," He did not want to leave the room, but he could see she was not afraid of me anymore."
+381476,he,He,KEEP,,0,," He did not want to leave the room, but he could see she was not afraid of me anymore."
+382425,He,He,KEEP,,0,, He carried for me and for Yolanda warm cans of Qora-Oranja.
+382651,He,He,KEEP,,0,, “He doesn’t even believe in Orciny any more.”
+382718,he,he,KEEP,,0,,"
+ 
+“Oh, God, of course he knows they’re real."
+382751,he,he,KEEP,,0,, Of course he does.
+382795,he,he,KEEP,,0,,"
+ 
+He’s denied it for years because he needs work, but have you read his book?"
+382905,he,he,KEEP,,0,, Mahalia told me he was in trouble.
+382953,He,He,KEEP,,0,," He knew too much, and I do too."
+383152,He,He,KEEP,,0,, He was asking me how a criminal might get out of the city.”
+384183,he,he,KEEP,,0,, Aikam looked as if he might come for me again.
+385356,al,al,KEEP,all,0,," A secret for like more than a thousand years, in between Ul Qoma and Besźel, watching us al the time, whether we know it or not."
+385542,al,all,all,all,1,, I’m not sure Orciny and the Breach are enemies at al.”
+385711,al,all,all,all,1,," Or maybe when you invoke you’ve been handing power to Orciny for centuries, while you al sit there teling each other it’s a fairy tale."
+386393,He,He,KEEP,,0,, He looked intently and emptily a moment.
+387868,He,He,KEEP,,0,," He would provide little protection, but his continued interventions at Bol Ye’an would eventualy attract other people’s attention than my own."
+388416,he,they,they,,2,, The many air fresheners he had bought made a stink different than it would otherwise have been.
+388576,He,He,KEEP,,0,, He smiled and so I said the words again for him in an Austrian accent.
+388993,al,at,at,all,1,," I watched for a long time, looking into al the shadows I could see."
+389723,Al,Al,KEEP,All,0,, Al from Dhatt.
+389947,He,He,KEEP,,0,," He was angry but conspiratorial, his voice quieter as he turned and muttered into his phone, not louder."
+390001,he,he,KEEP,,0,," He was angry but conspiratorial, his voice quieter as he turned and muttered into his phone, not louder."
+390786,he,he,KEEP,,0,, I watched him from the corner as he must surely have known I would.
+391375,he,he,KEEP,,0,," I saw Dhatt look for me, but I stayed out of sight while it grew dark and watched to see if he made any cals (he did not) or hand signals (he did not)."
+391393,he,he,KEEP,,0,," I saw Dhatt look for me, but I stayed out of sight while it grew dark and watched to see if he made any cals (he did not) or hand signals (he did not)."
+391422,he,he,KEEP,,0,," I saw Dhatt look for me, but I stayed out of sight while it grew dark and watched to see if he made any cals (he did not) or hand signals (he did not)."
+391435,He,He,KEEP,,0,, He only set his face more and more as he drank teas and glowered in the shadows.
+391473,he,he,KEEP,,0,, He only set his face more and more as he drank teas and glowered in the shadows.
+391676,he,he,KEEP,,0,, he said.
+391997,he,he,KEEP,,0,,"
+ 
+When I would not tel him where she was he was enraged enough to start threatening an international incident."
+392100,he,he,KEEP,,0,," “This is not your fucking city,” he said, “you come here and use our resources, you fucking hold up our investigations,” and so on, but stil he kept his voice low and walked with me, so I let his anger ebb out a bit and began to tel him how Yolanda was afraid."
+392208,he,he,KEEP,,0,," “This is not your fucking city,” he said, “you come here and use our resources, you fucking hold up our investigations,” and so on, but stil he kept his voice low and walked with me, so I let his anger ebb out a bit and began to tel him how Yolanda was afraid."
+392515,al,all,all,all,1,," Shit, Dhatt, for al we know …” He stared at me, so I said, “Whatever this is”—I glanced around to indicate everything that was happening—“it goes somewhere bad.”"
+392529,He,He,KEEP,,0,," Shit, Dhatt, for al we know …” He stared at me, so I said, “Whatever this is”—I glanced around to indicate everything that was happening—“it goes somewhere bad.”"
+393168,He,He,KEEP,,0,, He said nothing.
+393397,al,al,KEEP,all,0,," I can hide her; I can talk to her in Besźel before I get her out, get some more sense of al this."
+393730,al,Also,also,all,2,," A, al this is way beyond Syedr and his boys, and B, Yolanda hasn’t pissed off anyone back home; she’s never been there."
+393776,B,B,KEEP,,0,," A, al this is way beyond Syedr and his boys, and B, Yolanda hasn’t pissed off anyone back home; she’s never been there."
+394224,He,He,KEEP,,0,, He was neither agreeing nor disagreeing with me.
+394288,he,he,KEEP,,0,," After a minute he spoke again, tersely."
+394447,he,he,KEEP,,0,, If any of his mates know where he is or that he was seeing her they’re not saying.”
+394461,he,he,KEEP,,0,, If any of his mates know where he is or that he was seeing her they’re not saying.”
+394527,He,He,KEEP,,0,,"
+ 
+He shrugged."
+394732,al,all,all,all,1,,"
+ 
+“This is al beyond them.”"
+394770,al,all,all,all,1,,"
+ 
+“Oh, they’re up to al kinds of shit, don’t you worry; we’ve got moles say they’re going to do this and that, they’re going to break the boundaries, planning al sorts of revolutions …”
+ 
+“That’s not what we’re talking about."
+394908,al,all,all,all,1,,"
+ 
+“Oh, they’re up to al kinds of shit, don’t you worry; we’ve got moles say they’re going to do this and that, they’re going to break the boundaries, planning al sorts of revolutions …”
+ 
+“That’s not what we’re talking about."
+394999,al,all,all,all,1,, And you hear that stuff al the time.”
+395015,He,He,KEEP,,0,,"
+ 
+He was silent while I listed for him again what had happened on our watch."
+395247,he,he,KEEP,,0,," When I told him that according to Yolanda, Mahalia had said that Bowden was in danger too, he halted."
+396574,He,He,KEEP,,0,, He looked sick.
+396590,He,He,KEEP,,0,," He turned and bundled himself into the corner of a doorway, punched his own palm furiously several times."
+396713,he,He,KEEP,,0,," he said, looking into the dark."
+398339,al,it,it,all,2,," Not overcome by anxiety but indulging it, behaving as if this al might be true."
+398423,he,he,KEEP,,0,,"
+ 
+“Fuck’s sake, can’t believe I’m doing this,” he kept saying."
+398439,He,He,KEEP,,0,, He looked behind us more than I did.
+399156,He,He,KEEP,,0,, He stared at me.
+399346,he,he,KEEP,,0,, he said again.
+399707,he,he,KEEP,,0,," It was ful of smoke and men who eyed Dhatt, knowing what he was, despite that he was in civilian clothes."
+399728,he,he,KEEP,,0,," It was ful of smoke and men who eyed Dhatt, knowing what he was, despite that he was in civilian clothes."
+399834,he,he,KEEP,,0,," It looked for a second as if they thought him there to bust the drag act, but he waved at them to get on with it."
+399970,he,he,KEEP,,0,," Lips thinned, the man passed it to him over the counter and he passed it to me."
+400027,he,he,KEEP,,0,,"
+ 
+“Holy Light, let’s do this, then,” he said."
+400549,al,screaming,KEEP,all,8,edit_distance_out_of_range," I can’t fucking hear a word, you’re al—”
+ 
+“I’m in a bar."
+401667,he,he,KEEP,,0,," I glanced apology at him, though he could not hear me over the criminal din."
+402079,He,He,KEEP,,0,," He wants to know, Who are you arresting?"
+402209,he,he,KEEP,,0,," I don’t know how he got my desk number, but he blatantly knows something.”"
+402236,he,he,KEEP,,0,," I don’t know how he got my desk number, but he blatantly knows something.”"
+402458,he,he,KEEP,,0,,"
+ 
+“What does he sound like?”"
+402643,He,He,KEEP,,0,," He must be avoiding our numbers here in case he’s traced … Canadian, Corwi."
+402736,he,you,KEEP,,3,edit_distance_out_of_range," Listen, when did he cal?"
+402832,he,he,KEEP,,0,," When he cals again, tel him this."
+403500,he,he,KEEP,,0,,"
+ 
+“Just tel him we know more and tel him he has to cal us.”"
+403642,He,He,KEEP,,0,,"
+ 
+“He doesn’t want to cal us on mine or yours, so just…” He recited it to me and I to Corwi."
+403696,He,He,KEEP,,0,,"
+ 
+“He doesn’t want to cal us on mine or yours, so just…” He recited it to me and I to Corwi."
+404056,he,he,KEEP,,0,," If he contacts us, you might have to …” I hesitated."
+404444,he,he,KEEP,,0,," “The more you’re a no-show, the more people wonder what the fuck’s going on and the more they’re going to notice you,” he said."
+404678,He,He,KEEP,,0,, He handed me Yalya’s cel phone.
+405476,He,He,KEEP,,0,,"
+ 
+He took it from me."
+405686,he,he,KEEP,,0,, The screen went dark and he handed it back.
+406384,He,He,KEEP,,0,,"
+ 
+He shook his head slowly."
+406877,he,he,KEEP,,0,,"
+ 
+Dhatt moved too much, and after the third or fourth time he had snapped at one of his coleagues for some imagined infraction I made him come with me for an early lunch."
+406989,He,He,KEEP,,0,," He glowered and would not speak, staring at everyone who passed us."
+407138,he,he,KEEP,,0,,"
+ 
+“I am going to be so fucking glad when you’re gone,” he said."
+407348,He,He,KEEP,,0,, He spoke in Besź to me.
+407646,He,He,KEEP,,0,,"
+ 
+He sort of laughed."
+407675,he,He,KEEP,,0,," “Right,” he said."
+408193,He,He,KEEP,,0,," Whatever’s going on, whoever’s after you …” He tried to say something, but I did not let him."
+408826,He,He,KEEP,,0,, He disconnected.
+409013,He,He,KEEP,,0,, He shuffled papers.
+409099,he,he,KEEP,,0,, he said.
+409114,he,he,KEEP,,0,, “Does he want out too?”
+409135,He,He,KEEP,,0,,"
+ 
+“He wants out too."
+409166,He,He,KEEP,,0,, He doesn’t trust us.”
+409346,He,He,KEEP,,0,,"
+ 
+“Holy Light, Borlú, you going to fucking …” He whispered furiously."
+409600,he,you,KEEP,,3,edit_distance_out_of_range, But bring a uniform in case he comes.”
+411287,he,he,KEEP,,0,,"
+ 
+I told Dhatt a place—I did not know the address, had to describe it in vague topography, which he recognised—a piece of parkland walking distance from where Yolanda hid, to meet me at the end of the folowing day."
+411471,al,al,KEEP,all,0,," Tel them about al the ridiculous paperwork hoops they make us jump through in Besźel, that keep me busy.”"
+411570,al,al,KEEP,all,0,,"
+ 
+“It’s al we ever fucking talk about, Tyad.”"
+411643,he,he,KEEP,,0,," Dhatt could not stay in one place, he was so anxious, so frenetic with lack of trust, in anything, so troubled."
+411720,He,He,KEEP,,0,, He did not know where to look.
+412021,he,he,KEEP,,0,, I was sure it was Bowden though he said nothing.
+412040,He,He,KEEP,,0,,"
+ 
+He caled again just before seven the next morning."
+412814,al,al,KEEP,all,0,," I carried my ilegal volume of Between the City and the City, and that was al."
+413051,he,he,KEEP,,0,,"
+ 
+“You like it here,” he said, in enthusiastic beginner’s Ilitan."
+413121,He,He,KEEP,,0,, He was Kurdish.
+413270,He,He,KEEP,,0,," “Not everyone’s welcoming to foreigners, I heard …”
+ 
+He made a pooh-poohing noise."
+413311,al,al,KEEP,all,0,," “Are fools al over everywhere, but is the best city.”"
+413739,He,He,KEEP,,0,,"
+ 
+He took me first past the Orchidarium and the Xhincis Kann Stadium, a tourist route he had obviously taken before, and when I encouraged him to indulge more personal preferences he started to show me the community gardens where alongside Ul Qoman natives those Kurds, Pakistanis, Somalis and Sierra Leoneans who got through the stringent conditions for entry played chess, the various communities regarding each other with courteous uncertainty."
+413823,he,he,KEEP,,0,,"
+ 
+He took me first past the Orchidarium and the Xhincis Kann Stadium, a tourist route he had obviously taken before, and when I encouraged him to indulge more personal preferences he started to show me the community gardens where alongside Ul Qoman natives those Kurds, Pakistanis, Somalis and Sierra Leoneans who got through the stringent conditions for entry played chess, the various communities regarding each other with courteous uncertainty."
+413917,he,he,KEEP,,0,,"
+ 
+He took me first past the Orchidarium and the Xhincis Kann Stadium, a tourist route he had obviously taken before, and when I encouraged him to indulge more personal preferences he started to show me the community gardens where alongside Ul Qoman natives those Kurds, Pakistanis, Somalis and Sierra Leoneans who got through the stringent conditions for entry played chess, the various communities regarding each other with courteous uncertainty."
+414211,he,he,KEEP,,0,," At a crossroads of canals he, careful not to say anything unequivocaly ilegal, pointed out to me where the barges of the two cities-pleasure craft in Ul Qoma, a few working transport boats unseen in Besźel
+ 
+—wove between each other."
+414432,he,he,KEEP,,0,, he said.
+414624,he,he,KEEP,,0,," I met his eye
+ 
+—for a moment I was not sure but then decided he must be in Ul Qoma, so it was not breach—until he looked away."
+414674,he,he,KEEP,,0,," I met his eye
+ 
+—for a moment I was not sure but then decided he must be in Ul Qoma, so it was not breach—until he looked away."
+414713,he,he,KEEP,,0,," I tried to watch where he went, but he was gone."
+414726,he,he,KEEP,,0,," I tried to watch where he went, but he was gone."
+414896,he,he,KEEP,,0,,"
+ 
+I watched the mirrors as he, delighted with this fare, drove."
+415859,He,He,KEEP,,0,," He looked as if he would not do as she asked, but she made him."
+415875,he,he,KEEP,,0,," He looked as if he would not do as she asked, but she made him."
+415964,He,He,KEEP,,0,,"
+ 
+He demanded to know again and again why he could not come."
+416004,he,he,KEEP,,0,,"
+ 
+He demanded to know again and again why he could not come."
+416211,he,he,KEEP,,0,," It took her several such promises until he stood at last miserable as a neglected thing, staring as we closed the door on him and walked fast through the shadowing light to the corner of the park, where Dhatt was waiting in an unmarked police car."
+416432,He,He,KEEP,,0,, He nodded to her from the driver’s seat.
+416492,He,He,KEEP,,0,, He nodded to me.
+416688,he,He,KEEP,,0,," There’s clothes in the back,” he said."
+416728,He,He,KEEP,,0,, He very wel might not be exaggerating.
+416797,he,he,KEEP,,0,,"
+ 
+Yolanda stared at him until he glanced into the mirror and snapped at her, “For fuck’s sake, what, you think I’m peeping?”"
+417014,he,he,KEEP,,0,," and she scootched down in the rear seat and began to wriggle out of her clothes, replacing them with the militsya uniform he had brought for her, that almost fit."
+417344,He,He,KEEP,,0,,"
+ 
+He did not meander, nor make the mistake of the guilty nervous and drive more slowly, more carefuly than the cars around us."
+417499,he,he,KEEP,,0,," We took the main streets, and he flicked on and off the headlights at other drivers’ infractions as Ul Qoman drivers do, little messages of road-rage code like aggressive Morse, flick flick, you cut me up, flick flick flick, make up your mind."
+417716,He,He,KEEP,,0,,"
+ 
+“He caled again,” I said to Dhatt quietly."
+417759,He,He,KEEP,,0,, “He might be there.
+417930,He,He,KEEP,,0,,"
+ 
+He swore and punched the steering wheel."
+418059,he,he,KEEP,,0,, I hope he doesn’t come.
+420830,he,he,KEEP,,0,," I was about to tel him it was too far off to know, but he said to me, “Hold on a second.”"
+420867,He,He,KEEP,,0,,"
+ 
+He was looking back the way we had come."
+421217,he,He,KEEP,,0,, There was nothing about his appearance which stood out: he was bundled against the cold in a drab Ul Qoman cloak.
+421279,he,he,KEEP,,0,," But he walked or shuffled towards us somewhat across the directionality of the line of his felow pedestrians, and I saw behind him disgruntled faces."
+421425,He,He,KEEP,,0,," He was pushing out of his turn, walking towards us."
+422158,He,He,KEEP,,0,," He could not fail to see that I was coming towards him, and he hesitated and reached into his jacket, and I fumbled at my side but remembered I had no gun in that city."
+422218,he,he,KEEP,,0,," He could not fail to see that I was coming towards him, and he hesitated and reached into his jacket, and I fumbled at my side but remembered I had no gun in that city."
+422412,He,He,KEEP,,0,, He was shouting my name.
+422454,He,He,KEEP,,0,,"
+ 
+He puled out something, a pistol dangling in his fingers as if he were alergic to it."
+422517,he,he,KEEP,,0,,"
+ 
+He puled out something, a pistol dangling in his fingers as if he were alergic to it."
+422787,He,He,KEEP,,0,, He was wrapping himself up in himself and belowing.
+423135,he,He,KEEP,,0,, he shouted.
+423957,he,he,KEEP,,0,," I heard Bowden’s panicked breath, put my hand on his wrist and squeezed until he dropped his weapon, kept him down out of the sightline of the sniper targeting him."
+424476,al,al,KEEP,all,0,," The guards were al over the place, raising weapons, looking everywhere, yeling idiot pointless orders at each other."
+424600,he,he,KEEP,,0,,"
+ 
+“I’m hit, I’m okay,” he replied."
+424827,he,he,KEEP,,0,," Rose slightly more and saw militsya approaching Dhatt and the corpse he guarded, and way off policzai running towards where the shots had come from."
+425002,al,all,all,all,1,, Corwi was looking in al directions—could she see me?
+425102,he,he,KEEP,,0,,"
+ 
+His way was blocked, but he swung his rifle like a club when he had to, and people were clearing from around him."
+425138,he,he,KEEP,,0,,"
+ 
+His way was blocked, but he swung his rifle like a club when he had to, and people were clearing from around him."
+425268,He,He,KEEP,,0,," He was moving into a part of the crowd who had not seen him shoot, and were surrounding him, and good as he was he would drop or hide his weapon."
+425373,he,well,KEEP,,3,edit_distance_out_of_range," He was moving into a part of the crowd who had not seen him shoot, and were surrounding him, and good as he was he would drop or hide his weapon."
+425380,he,he,KEEP,,0,," He was moving into a part of the crowd who had not seen him shoot, and were surrounding him, and good as he was he would drop or hide his weapon."
+425482,He,He,KEEP,,0,,"
+ 
+He had some way to go before he was out."
+425511,he,he,KEEP,,0,,"
+ 
+He had some way to go before he was out."
+425646,Al,Al,KEEP,All,0,, Al nondescript.
+425666,he,he,KEEP,,0,, Did he drop his weapon?
+425686,He,He,KEEP,,0,, He was into the crowd.
+425863,al,alone,KEEP,all,3,edit_distance_out_of_range," I stepped towards the checkpoint, but there was no way I could get through it, al that chaos, not ever and not now with both lines of guards in uproar flailing guns around; even if my Ul Qoman uniform got me through the Ul Qoman lines, the Besź would stop me, and the shooter was too far for me to catch."
+427446,he,killing,KEEP,,7,edit_distance_out_of_range," A heinous, complex, vicious kiling, but in the assiduous care the assassin had taken—to position himself just so at the point where he could stare openly along the last metres of Besźel over the physical border and into Ul Qoma, could aim precisely down this one conduit between the cities—that murder had been committed with if anything a surplus of care for the cities’
+ 
+boundaries, the membrane between Ul Qoma and Besźel."
+428385,al,hal,hal,all,1,," I looked instead al around, into Ul Qoma, and then in the direction of the hal, not changing my expression, giving away nothing that suggested that I might be looking anywhere other than at Ul Qoma."
+429216,He,He,KEEP,,0,," He caught my attention by the care with which he tried not to run too fast, not to be too large, to raise his head."
+429262,he,he,KEEP,,0,," He caught my attention by the care with which he tried not to run too fast, not to be too large, to raise his head."
+429823,he,he,KEEP,,0,," I saw him see me and reflexively unsee, because of my uniform, because I was in Ul Qoma, but even as he dropped his eyes he recognised something and walked even faster away."
+429843,he,he,KEEP,,0,," I saw him see me and reflexively unsee, because of my uniform, because I was in Ul Qoma, but even as he dropped his eyes he recognised something and walked even faster away."
+430630,he,he,KEEP,,0,, I had come within a few tens of metres when he turned.
+430720,he,he,KEEP,,0,," His eyes widened in astonishment at the sight of me, which, careful even then, he did not hold."
+430737,He,He,KEEP,,0,, He registered me.
+430755,He,He,KEEP,,0,," He looked back into Besźel and sped up, trotting diagonaly away toward ErmannStrász, a high street, behind a Kolyub-bound tram."
+430954,He,He,KEEP,,0,,"
+ 
+He glanced back again and went faster, jogging through the Besź
+ 
+crowds, looking quickly to either side into the cafés lit by coloured candles, into the bookshops of Besźel—in Ul Qoma these were quieter aleys."
+431165,He,He,KEEP,,0,, He should have entered a shop.
+431204,he,he,KEEP,,0,," Perhaps he did not because there were crosshatched crowds he would have to negotiate on both pavements, perhaps his body rebeled at dead ends, cul-de-sacs, while pursued."
+431254,he,he,KEEP,,0,," Perhaps he did not because there were crosshatched crowds he would have to negotiate on both pavements, perhaps his body rebeled at dead ends, cul-de-sacs, while pursued."
+431367,He,He,KEEP,,0,, He began to run.
+431455,He,He,KEEP,,0,, He was fast.
+431468,He,He,KEEP,,0,, He was faster than me now.
+431495,He,He,KEEP,,0,, He ran like a soldier.
+431745,he,he,KEEP,,0,, I knew where he was going.
+431958,he,he,KEEP,,0,," We ran, he in his city, me close behind him, ful of rage, in mine."
+432214,He,He,KEEP,,0,, He was by iron rails curled in traditional Besź style.
+432269,He,He,KEEP,,0,, He was too far.
+432285,He,He,KEEP,,0,," He was by a total street, a street in Besźel only."
+432336,He,He,KEEP,,0,, He paused to look up in my direction as I gasped for breath.
+432496,he,he,KEEP,,0,,"
+ 
+For that sliver of time, too short for him to be accused of any crime, but certainly deliberate, he looked right at me."
+432558,He,He,KEEP,,0,, He looked at me at the threshold to that abroad-only geography and made a tiny triumphant smile.
+432655,He,He,KEEP,,0,, He stepped toward space where no one in Ul Qoma could go.
+432802,he,he,KEEP,,0,, I saw his astonishment as he fel.
+432914,al,al,KEEP,all,0,,"
+ 
+Screaming from everywhere, at the shot, first, then his body and the blood, and almost instantly from al the people who had seen, at the terrible kind of transgression."
+433847,al,al,KEEP,all,0,,"
+ 
+“Breach,” and something touched me and I went under into black, out of waking and al awareness, to the sound of that word."
+434895,al,all,all,all,1,, There was no sound at al.
+435903,he,He,KEEP,,0,," Light behind him, he was a cutout of darkness, a lack."
+435945,he,he,KEEP,,0,, When he stepped forward he was a man fifteen or twenty years my senior.
+435964,he,he,KEEP,,0,, When he stepped forward he was a man fifteen or twenty years my senior.
+436680,He,He,KEEP,,0,,"
+ 
+He sat and looked at me, his head to one side, abstract and curious like a bird."
+436773,he,he,KEEP,,0,,"
+ 
+“Breach,” he said."
+436849,he,he,KEEP,,0,,"
+ 
+Finaly he said, “What were you expecting?"
+437070,He,He,KEEP,,0,," He pointed his right hand at me fork-fingered, index and middle digits one at each of my eyes, then at his own: Look at me."
+437267,he,he,KEEP,,0,," “The situation,” he said."
+437315,He,He,KEEP,,0,," He did not sound quite Besź, nor Ul Qoman, but was certainly not European or North American."
+437497,He,He,KEEP,,0,,"
+ 
+He watched me again."
+437587,He,He,KEEP,,0,, He folded his hands together.
+438047,He,He,KEEP,,0,, “He was there when I questioned them.”
+438162,He,He,KEEP,,0,,"
+ 
+“He was a soldier,” the man said."
+438441,He,He,KEEP,,0,, He watched me.
+438699,He,He,KEEP,,0,,"
+ 
+“He killed her."
+438821,he,he,KEEP,,0,," I was already nodding an apology, a hopelessness, when he said, “Yorjavic didn’t breach, Borlú."
+438862,He,He,KEEP,,0,," He shot over the border, in Copula Hal."
+438902,He,He,KEEP,,0,, He never breached.
+438993,he,he,KEEP,,0,," Lawyers might have an argument: was the crime committed in Besźel where he puled the trigger, or Ul Qoma where the bulets hit?"
+439058,He,He,KEEP,,0,, He held out his hands in an elegant who cares?
+439106,He,He,KEEP,,0,, “He never breached.
+439974,He,He,KEEP,,0,, “He did breach in one way.
+440065,He,He,KEEP,,0,, He interacted hard with Ul Qoma.
+440120,He,He,KEEP,,0,, He had instructions from somewhere.
+440203,he,He,KEEP,,0,," Here’s how it is,” he said."
+441031,he,he,KEEP,,0,,"
+ 
+What was he saying?"
+441381,he,he,KEEP,,0,,"
+ 
+“You know where you are,” he said."
+441656,al,al,KEEP,all,0,,"
+ 
+THE SEPIA ILLUMINATION from the corridor was al they let light me, in a wedge, a slice of inadequate glow that kept my interrogator in shade."
+441978,He,He,KEEP,,0,, He was in Besźel.”
+442041,al,when,KEEP,all,4,edit_distance_out_of_range, You know that happens al the time.
+442059,he,he,KEEP,,0,," When he smiled, the look he had, I just… I was thinking about Mahalia and Yolanda …” I paced closer to the door."
+442079,he,he,KEEP,,0,," When he smiled, the look he had, I just… I was thinking about Mahalia and Yolanda …” I paced closer to the door."
+442178,he,he,KEEP,,0,,"
+ 
+“How did he know you’d be there?”"
+443220,he,he,KEEP,,0,,"
+ 
+After many seconds he said to the woman, “What are you doing?”"
+443700,al,al,KEEP,all,0,, I sat on the floor and shook my head at it al.
+444016,al,that,KEEP,all,3,edit_distance_out_of_range,"
+ 
+“So why are you asking al this?"
+444826,he,he,KEEP,,0,," A snap of static and he was speaking in Ilitan, and I saw that his interrogators were militsya."
+445779,He,He,KEEP,,0,, He was just weeping and weeping.
+445832,he,he,KEEP,,0,," Questions came, and he ignored them to weep."
+445917,He,He,KEEP,,0,, He was not in uniform and his arm was in a sling.
+445994,he,he,KEEP,,0,,"
+ 
+“I fucking do not know,” he shouted."
+446061,he,he,KEEP,,0,," Go get Borlú, because he seems to have a damn sight more of an idea what the fuck is going on than I do."
+446607,al,al,KEEP,all,0,,"
+ 
+And be my guest—disbelieve in Orciny al you want, I fucking do."
+446903,He,He,KEEP,,0,, He nodded at the wal.
+447551,he,he,KEEP,,0,," That was why my questioner, when he asked me Does Orciny exist?"
+449432,he,he,KEEP,,0,,"
+ 
+“So where is he?”"
+449574,he,he,KEEP,,0,," Yes, he wanted me to help him get someone through.”"
+449632,al,al,KEEP,all,0,,"
+ 
+That was al they established, repeatedly, her Besź questioners."
+450679,he,he,KEEP,,0,, “I’ve never fucking heard of this foreign woman; he never mentioned her.
+451336,he,he,KEEP,,0,, But I don’t know why this Rodriguez girl … I don’t believe he did and if he did I don’t…” He looked angry.
+451350,he,he,KEEP,,0,, But I don’t know why this Rodriguez girl … I don’t believe he did and if he did I don’t…” He looked angry.
+451367,He,He,KEEP,,0,, But I don’t know why this Rodriguez girl … I don’t believe he did and if he did I don’t…” He looked angry.
+451765,He,He,KEEP,,0,, He put papers in front of me.
+451974,al,here,KEEP,all,4,edit_distance_out_of_range,"
+ 
+“How did you get al this?”"
+451994,he,I,i,,2,, I said as he and his companions stood.
+452025,He,He,KEEP,,0,,"
+ 
+He looked at me with a motionless but withering face as he left."
+452081,he,he,KEEP,,0,,"
+ 
+He looked at me with a motionless but withering face as he left."
+452092,HE,HE,KEEP,,0,,"
+ 
+HE RETURNED AFTER A SHORT NIGHT, alone this time."
+452316,He,He,KEEP,,0,," He passed the exam a few years back, could cross—not so unusual, although with his politics …” I shrugged."
+452510,al,al,KEEP,all,0,,"
+ 
+“Subscriptions, bookshelves, associates, army record, criminal record, hangouts, and al that mark him out as a run-of-the-mil violent nat.”"
+452597,al,al,KEEP,all,0,, Like al dissidents.
+452695,He,He,KEEP,,0,,"
+ 
+He ushered me finaly out of the room."
+453977,al,al,KEEP,all,0,," I was pleasantly disoriented by al the people, by the motion of coated Ul Qomans, the growl of cars moving slowly on this mostly pedestrian street, the shouts of hawkers, the selers of clothes and books and food."
+454166,al,all,all,all,1,, I unsaw al else.
+454802,He,He,KEEP,,0,," He steered me to a side street, another crosshatched side street where Ul Qoman stals by a supermarket offered software and knickknacks."
+454939,He,He,KEEP,,0,," He took my arm and guided me, and I hesitated because there was no food in sight except, and I puled against him a moment, there were dumpling stations and bread stals, but they were in Besźel."
+455266,he,he,KEEP,,0,," “Walk,” he said, and he walked me through the membrane between cities; I lifted my foot in Ul Qoma, put it down again in Besźel, where breakfast was."
+455279,he,he,KEEP,,0,," “Walk,” he said, and he walked me through the membrane between cities; I lifted my foot in Ul Qoma, put it down again in Besźel, where breakfast was."
+455646,He,He,KEEP,,0,," He put the paper plate in my hand, walked me back across the road into the supermarket."
+455753,He,He,KEEP,,0,," He bought a carton of orange juice with dinar, gave it to me."
+455848,He,He,KEEP,,0,, He walked me down the middle of the crosshatched road.
+456567,He,He,KEEP,,0,, He spoke so only I could hear.
+456853,He,He,KEEP,,0,,"
+ 
+He tapped my chest."
+456886,HE,HE,KEEP,,0,,"
+ 
+HE TOOK US BY METRO IN UL Qoma, where I sat stil as if the remnants of Besźel clung to me like cobwebs and would frighten felow passengers, out and onto a tram in Besźel, and it felt good, as if I were back home, misleadingly."
+457338,He,He,KEEP,,0,, He said nothing.
+457514,he,he,KEEP,,0,,"
+ 
+“My God,” he said."
+457523,He,He,KEEP,,0,," He was an immigrant, from Turkey judging from his Ilitan, but he had been here long enough to understand what he saw."
+457585,he,he,KEEP,,0,," He was an immigrant, from Turkey judging from his Ilitan, but he had been here long enough to understand what he saw."
+457633,he,they,they,,2,," He was an immigrant, from Turkey judging from his Ilitan, but he had been here long enough to understand what he saw."
+458050,he,he,KEEP,,0,, The students in their carrels looked at Ashil as he passed.
+459001,al,All,all,all,1,,"
+ 
+“If al this is true,” I said quietly, “then we’re being watched."
+459481,AL,AL,KEEP,ALL,0,," CF
+ 
+HARRIS ET AL, and LUNACY!!"
+459849,he,He,KEEP,,0,," That evening he brought me colour copies, bound, of every page, and inside and outside covers, of Mahalia’s Ul Qoma copy of Between."
+461829,He,He,KEEP,,0,, He did not leave.
+461940,al,al,KEEP,all,0,, “You’re evidence this could al be real.”
+462610,he,he,KEEP,,0,," “So he was just a random, very lucky right-winger."
+462942,al,al,KEEP,all,0,," As if of al the things in Besźel, Ul Qoma, or anywhere, what they’re most scared of is Breach.”"
+463549,al,al,KEEP,all,0,," I could discern phases of annotation, though not in any pagewise chronology
+ 
+—al the notes were layered, a palimpsest of evolving interpretation."
+464285,He,He,KEEP,,0,, He led me the length of a corridor to an office.
+464703,he,he,KEEP,,0,,"
+ 
+“… Gosharian says it hasn’t, he just caled …”
+ 
+“What about SusurStrász?"
+465253,al,all,all,all,1,," Silence went through the room, leaving itself behind, with al the people watching me."
+466155,He,He,KEEP,,0,, He regarded me.
+466387,He,He,KEEP,,0,, He pointed her eyes around the room.
+466548,He,He,KEEP,,0,, He even nodded.
+467289,HE,HE,KEEP,,0,,"
+ 
+HE TOOK US BY THAT AWESOME SUCCESSION of breaching transport, worming through the two cities, leaving a tunnel of Breach in the shape of our journey."
+467456,he,he,KEEP,,0,, I wondered where he carried what weapon.
+467571,He,He,KEEP,,0,, He had perhaps heard I had disappeared.
+468194,he,he,KEEP,,0,," I saw him think, Who is he?"
+468447,he,he,KEEP,,0,, Neither he nor I knew.
+469066,He,He,KEEP,,0,,"
+ 
+He took us to the artefact warehouse, stumbling eager to help us."
+470428,he,he,KEEP,,0,," Buidze’s fear of us was wearing, but I did not believe he would lie."
+470477,al,they,KEEP,all,4,edit_distance_out_of_range, They al do it sometimes.
+470824,He,He,KEEP,,0,, He shrugged helpless.
+471099,he,He,KEEP,,0,,"
+ 
+“… The night she disappeared,” he said at last."
+471863,he,glared,KEEP,,5,edit_distance_out_of_range, She stared at Buidze and he at her.
+472106,Al,All,All,All,1,,"
+ 
+Al the smal artefacts were in their cloth-lined beds."
+472273,He,He,KEEP,,0,,"
+ 
+He shifted, but Buidze would not chalenge me."
+472849,He,He,KEEP,,0,, He folowed me out.
+474288,he,loud,KEEP,,4,edit_distance_out_of_range, Ashil spoke so he could not hear.
+476244,al,all,all,all,1,,"
+ 
+I turned and looked slowly in al directions."
+476858,He,He,KEEP,,0,," He was trying to unsee, but the man could not forebear looking at us, wondering probably why we would risk playing with an animal in such an unstable urban location."
+477070,He,He,KEEP,,0,, He must have been able to tel where and so what we were.
+477318,al,al,KEEP,all,0,," Three other pieces were missing, from those early digs, al from within wrappings, al replaced by twists of paper, stones, the leg of a dol."
+477344,al,all,all,all,1,," Three other pieces were missing, from those early digs, al from within wrappings, al replaced by twists of paper, stones, the leg of a dol."
+478974,He,He,KEEP,,0,, He whispered explanations to me as the discussion continued.
+479457,He,He,KEEP,,0,,"
+ 
+He escorted me back to the room."
+479506,he,he,KEEP,,0,, When I realised he was locking me in I shouted in remonstration.
+479595,he,he,KEEP,,0,," “You need to remember why you’re here,” he said through the door."
+479841,al,al,KEEP,all,0,," Instead I read al the annotations on each page, years of opinions set together."
+480848,he,he,KEEP,,0,, I did not stop making noise until he arrived.
+480886,He,He,KEEP,,0,,"
+ 
+He took me to a computer room, to what looked like a 486 or something similarly antique, with an operating system I did not recognise, some jury-rigged imitation of Windows, but the processor and connection were very fast."
+481183,He,He,KEEP,,0,," He watched my researches, as wel, certainly, as ensuring I did not email anyone."
+481309,he,he,KEEP,,0,,"
+ 
+“Go wherever you need,” Ashil told me, and he was right."
+481804,al,the,KEEP,all,3,edit_distance_out_of_range," Sherman, Rosen, Vijnic are al absolute hate figures on these fracturedcity boards,” I said."
+481980,he,he,KEEP,,0,,"
+ 
+“So does he.”"
+482270,he,he,KEEP,,0,,"
+ 
+“She changed her mind,” he said finaly."
+482326,Al,Al,KEEP,All,0,,"
+ 
+“Al that stuff about parasites and being wrong and finding out she was a thief,” I said."
+482732,al,God,KEEP,all,3,edit_distance_out_of_range, Mahalia was kiled because she stopped believing in Orciny at al.”
+483221,he,he,KEEP,,0,, We want to work out if he picked up.
+484005,He,He,KEEP,,0,, He drank something—it was the first time I had seen him eat or drink anything.
+484171,He,He,KEEP,,0,," He tossed papers onto my lap, indicated a coffee and a pil by my bed."
+484269,he,he,KEEP,,0,,"
+ 
+“Wasn’t as hard as that,” he said."
+484332,al,the,KEEP,all,3,edit_distance_out_of_range," “They sign off when they put the keys back, so we got al the dates."
+485330,al,all,all,all,1,," Maybe they were legitimate changes, no instructions at al."
+485676,al,it,it,all,2,,"
+ 
+More waiting, and though I did not shout at the unseen camera, I glared at al the wals in turn, so it would see me."
+485855,He,He,KEEP,,0,,"
+ 
+He didn’t go near the park.”"
+486053,al,al,KEEP,all,0,," Could be another of the nat bigwigs, but we’ve seen what Besźel has on them al, and there’s nothing red-flagging.”"
+486161,he,he,KEEP,,0,,"
+ 
+“We know where he was, and he was nowhere near."
+486173,he,he,KEEP,,0,,"
+ 
+“We know where he was, and he was nowhere near."
+486194,He,He,KEEP,,0,, He was in meetings those evenings and the days after them.”
+486391,he,he,KEEP,,0,," When I did not speak a long time he said, “What?"
+488501,he,he,KEEP,,0,, “We … Which time was he here?”
+488514,Al,All,All,All,1,,"
+ 
+“Al of them.”"
+488530,Al,Al,KEEP,All,0,,"
+ 
+“Al?"
+488600,he,He,KEEP,,0,," Shit …”
+ 
+“Tel me,” he said, eventualy."
+489114,he,He,KEEP,,0,, But he made me run through it a long time.
+489229,he,he,KEEP,,0,," His manner ossified, that opacity, the glimmerlessness of any sense of what he thought—it was hard to tel if he even heard me."
+489262,he,he,KEEP,,0,," His manner ossified, that opacity, the glimmerlessness of any sense of what he thought—it was hard to tel if he even heard me."
+489280,He,He,KEEP,,0,, He did not argue nor agree.
+489308,He,He,KEEP,,0,," He stood, while I told him what I claimed."
+489422,al,never,KEEP,all,5,edit_distance_out_of_range, We had al heard rumours about Precursor artefacts.
+489961,he,he,KEEP,,0,," “This doesn’t make sense,” he said."
+490401,al,al,KEEP,all,0,, They don’t have to believe a word of it: it’s worth that kind of money just on the off chance that any of the stories turn out to have anything at al to them.
+490552,he,he,KEEP,,0,," “We need a conclave,” he said."
+490612,He,He,KEEP,,0,, He said more or less the same many times.
+491909,He,He,KEEP,,0,, He waited while that image hung.
+492804,he,he,KEEP,,0,,"
+ 
+More than the messages he had left—word had gone viral."
+493010,he,he,KEEP,,0,," “No,”
+ 
+he said."
+493047,He,He,KEEP,,0,, He said it again several times until he closed the phone and looked at me.
+493084,he,he,KEEP,,0,, He said it again several times until he closed the phone and looked at me.
+493179,He,He,KEEP,,0,, He did not know how to say what he had to say.
+493211,he,he,KEEP,,0,, He did not know how to say what he had to say.
+493399,He,He,KEEP,,0,,"
+ 
+He nodded."
+495106,al,Breach,KEEP,all,5,edit_distance_out_of_range," No entrance to either city, no passage between them, ultrahard enforcement of al Breach rules."
+495534,al,al,KEEP,all,0,, They’re al over.
+495584,He,He,KEEP,,0,, He was regaining himself.
+496118,he,he,KEEP,,0,," That kept me talking, only that, that he was there in the room minutes more than he needed to be."
+496161,he,he,KEEP,,0,," That kept me talking, only that, that he was there in the room minutes more than he needed to be."
+496178,He,He,KEEP,,0,," He was checking the contents of his pockets, preparing himself into soldierly alertness."
+496267,Al,Al,KEEP,All,0,, Al Breach were caled out.
+496293,He,He,KEEP,,0,, He was expected.
+496552,al,end,KEEP,all,3,edit_distance_out_of_range," You think we get to this, you think we figure this out, get this far and al of a sudden there’s a fucking uprising?"
+496639,al,your,KEEP,all,4,edit_distance_out_of_range, To get you and al the Breach out and away from them.
+496774,He,He,KEEP,,0,,"
+ 
+He was motionless."
+496809,he,He,KEEP,,0,," “We’re Breach,” he said eventualy."
+497051,He,He,KEEP,,0,, He waited by the door for more from me.
+497793,Al,Al,KEEP,All,0,,"
+ 
+Al borders to everywhere are closed, and no flights in or out, right?”"
+500526,He,He,KEEP,,0,, He carried a weapon he had prepared before we left.
+500546,he,that,KEEP,,3,edit_distance_out_of_range, He carried a weapon he had prepared before we left.
+501237,He,He,KEEP,,0,, He glanced back.
+501516,He,He,KEEP,,0,, He started the engine.
+501953,he,he,KEEP,,0,," “They won’t,” he had said."
+502108,He,He,KEEP,,0,,"
+ 
+He said this, and it had been abruptly clear how few Breach there were."
+503845,He,He,KEEP,,0,," “There is no way the head of Sear and Core, some outsider, could have constructed this … We’ve …”
+ 
+He listened, set his face."
+504847,He,He,KEEP,,0,,"
+ 
+He veered across the dark bridge, took a one-way total street in Besźel the wrong way, startling pedestrians trying to get out of the night, through a crosshatch plaza then a total Ul Qoma street."
+505724,He,He,KEEP,,0,, He put his hand to his holster and led his men towards us.
+505783,He,He,KEEP,,0,, He came up short a moment later: he saw how Ashil moved.
+505816,he,He,KEEP,,0,, He came up short a moment later: he saw how Ashil moved.
+505936,He,He,KEEP,,0,, He did not have to show his sigil.
+506356,he,he,KEEP,,0,," In the elevator, he drew out his weapon."
+506470,He,He,KEEP,,0,," He worked the key the security had given us, to the corporate levels, al the way up."
+506540,al,al,KEEP,all,0,," He worked the key the security had given us, to the corporate levels, al the way up."
+507106,al,al,KEEP,all,0,,"
+ 
+We could not hear much except the bass of the engine, the siren-infested putting down of unification riots al around us."
+507486,he,he,KEEP,,0,," They stood around a suited man I did not know and someone I could not see from the way he stood, in deep and animated conversation."
+507696,he,helicopter,KEEP,,8,edit_distance_out_of_range, From his cockpit the pilot of the helicopter swiveled the police-strength light he held.
+508390,He,He,KEEP,,0,," He knew her work and what she wanted, that abhistory, the comforts of paranoia, a cosseting by the man behind the curtain."
+508543,he,he,KEEP,,0,," In the Chamber of Commerce as he was, he was in a position to provide it."
+508551,he,he,KEEP,,0,," In the Chamber of Commerce as he was, he was in a position to provide it."
+508685,al,al,KEEP,all,0,,"
+ 
+“It was al geared stuff that got stolen,” I said."
+508829,he,they,they,,2,,"
+ 
+It was his informers—he like al Besź politicians had them—who had told Buric that investigations had occurred into Sear and Core, that we were chasing down the truth."
+508837,al,al,KEEP,all,0,,"
+ 
+It was his informers—he like al Besź politicians had them—who had told Buric that investigations had occurred into Sear and Core, that we were chasing down the truth."
+508983,he,he,KEEP,,0,," Perhaps he thought we had understood more than we had, would be shocked at how little of this we could have predicted."
+509262,he,he,KEEP,,0,," It would not take so much for a man in his position to order the government provocateurs in the poor foolish unificationists to begin their work, to forestal Breach so he and his colaborators could get away."
+509584,he,he,KEEP,,0,,"
+ 
+“Piss off, Borlú,” he said."
+509593,He,He,KEEP,,0,, He did not sound angry.
+509624,al,true,KEEP,all,4,edit_distance_out_of_range, “We’re al patriots.
+509808,he,he,KEEP,,0,,"
+ 
+“Mikhel Buric,” he said, in his frightening voice."
+509843,He,He,KEEP,,0,," He kept his gun unwavering and walked behind it, as if it led him, towards the helicopter."
+509994,He,He,KEEP,,0,, He glanced at the man beside Buric.
+510094,He,He,KEEP,,0,, He folded his arms.
+510314,he,he,KEEP,,0,," “You wil step back,” he shouted at the True Citizens."
+510909,al,al,KEEP,all,0,," “There’s only one city, and if it weren’t for the superstition and cowardice of the populace, kept in place by you goddamned Breach, we’d al know there was only one city."
+511323,He,He,KEEP,,0,, He said it carefuly.
+511438,He,He,KEEP,,0,,"
+ 
+He indicated Croft to precede him into the helicopter."
+511772,he,he,KEEP,,0,," If he shot they would shoot back, and there were two of them."
+511955,he,he,KEEP,,0,," High on their obedience to Buric they did not need to know anything about where their paymaster was going or why, only that he had charged them to cover his back while he did."
+511999,he,he,KEEP,,0,," High on their obedience to Buric they did not need to know anything about where their paymaster was going or why, only that he had charged them to cover his back while he did."
+512160,He,He,KEEP,,0,, He kept his weapon up.
+514281,he,he,KEEP,,0,, From his pocket he took his own smal pistol and raised it and pointed it at me.
+514720,he,he,KEEP,,0,, I had not been shot; he had been shot.
+514738,He,He,KEEP,,0,, He threw his little weapon away as if deliberately.
+514868,al,was,was,all,2,," Buric fel, his chest al blood."
+515131,He,He,KEEP,,0,, He was growling in pain.
+515849,he,He,KEEP,,0,, Below his clothes he was wearing some kind of armour.
+515943,he,he,KEEP,,0,," It had stopped what would have been the kiling bulet, but he had been also hit below his shoulder and was bleeding and in pain."
+516020,he,he,KEEP,,0,," “You,” he managed to shout to Sear and Core’s man."
+516471,He,He,KEEP,,0,," He spoke in English, though he clearly understood us."
+516499,he,he,KEEP,,0,," He spoke in English, though he clearly understood us."
+516595,He,He,KEEP,,0,, He shook his head.
+516810,He,He,KEEP,,0,, He sat next to the pilot and strapped himself in.
+517163,He,He,KEEP,,0,,"
+ 
+He closed the door."
+517234,He,He,KEEP,,0,," He lay there, me kneeling behind him, as the helicopter grew louder and the distended-looking thing eventualy bobbed up as if dangled from string, pouring air down on us, ripping our clothes every way and buffeting Buric’s corpse."
+517850,He,He,KEEP,,0,, He gave our location.
+517916,He,He,KEEP,,0,,"
+ 
+He sat back against the wal."
+518441,he,he,KEEP,,0,," I checked Buric’s body, but he carried nothing on him."
+518579,he,he,KEEP,,0,,"
+ 
+“I stil can’t believe it,” he said."
+518594,he,He,KEEP,,0,, “That he could have done this.”
+518942,he,he,KEEP,,0,, “If he had someone kiled we wouldn’t find the body.”
+519195,al,little,KEEP,all,5,edit_distance_out_of_range, “She knew al about the history.
+519548,he,he,KEEP,,0,,"
+ 
+“Heard your plans,” he said."
+519600,He,He,KEEP,,0,, “Listening to your friend Corwi’s phone …” He offered the idea.
+519748,he,he,KEEP,,0,," We thought it was Orciny, going for him, because he inadvertently knew the truth."
+519863,he,he,KEEP,,0,, So why would he go for Bowden?”
+519898,He,He,KEEP,,0,, He spoke slowly.
+520031,He,He,KEEP,,0,," He even stood, but sat down again, heavily."
+520110,he,he,KEEP,,0,,"
+ 
+“Okay, okay,” he said."
+520129,He,He,KEEP,,0,, “I just…” He closed his eyes.
+520172,He,He,KEEP,,0,, He opened them suddenly and looked at me.
+520231,al,that,KEEP,all,3,edit_distance_out_of_range, “Bowden told you al along Orciny wasn’t true.”
+520264,He,He,KEEP,,0,,"
+ 
+“He did.”"
+520423,He,Himself,KEEP,,5,edit_distance_out_of_range, He interrupted her himself.
+520458,He,He,KEEP,,0,, “But…” He coughed.
+520470,He,He,KEEP,,0,, He stared at me and I at him.
+520676,he,he,KEEP,,0,,"
+ 
+“A second,” he said to the woman."
+520698,He,He,KEEP,,0,," He took his sigil out of his pocket and gave it to me, along with a ring of keys."
+520798,he,he,KEEP,,0,," “I authorize it,” he said."
+522370,he,he,KEEP,,0,,"
+ 
+“Where is he?”"
+523162,he,he,KEEP,,0,," For protection, after he got shot?"
+523224,al,all,all,all,1,," Wel, when stuff started going mad tonight it was al hands to the pump and they got puled off onto some other job."
+523999,al,so,so,all,2,,"
+ 
+“Wel no problem, he’s fucked then, al the borders are closed, so wherever he turns up he’l just get stopped."
+524038,he,he,KEEP,,0,,"
+ 
+“Wel no problem, he’s fucked then, al the borders are closed, so wherever he turns up he’l just get stopped."
+524081,he,he,KEEP,,0,," Even if he got through to Besźel earlier, your lot aren’t so incompetent they’re going to let people out.”"
+524865,He,He,KEEP,,0,, He was—there was no other way to hear it—in some kind of awe.
+525168,al,soon,KEEP,all,4,edit_distance_out_of_range," Been there for hours, they told me, must’ve headed there as soon as it al kicked off."
+525185,He,He,KEEP,,0,,"
+ 
+He was inside the hal earlier, with everyone else who got trapped when it locked down."
+525295,he,he,KEEP,,0,,"
+ 
+“What’s he doing?”"
+525465,He,He,KEEP,,0,,"
+ 
+“He crossed?"
+525561,he,he,KEEP,,0,, They can’t tell where he is.”
+525601,he,he,KEEP,,0,, What the hel’s he doing?”
+525706,he,he,KEEP,,0,,"
+ 
+“He’s just… He’s been standing there, just outside the entrance, in ful view, and then when he saw them moving towards him he started walking … but the way he’s moving … the clothes he’s wearing …
+ 
+they can’t tell whether he’s in Ul Qoma or Besźel.”"
+525737,he,he,KEEP,,0,,"
+ 
+“He’s just… He’s been standing there, just outside the entrance, in ful view, and then when he saw them moving towards him he started walking … but the way he’s moving … the clothes he’s wearing …
+ 
+they can’t tell whether he’s in Ul Qoma or Besźel.”"
+525882,he,he,KEEP,,0,,"
+ 
+“Just check if he passed through before it closed.”"
+526047,he,he,KEEP,,0,," No one’s been keeping track of the paperwork or the computer or whatever, so we don’t know if he did or not.”"
+526122,al,all,all,all,1,, It was al I could do to get that out of them.
+526315,al,the,KEEP,all,3,edit_distance_out_of_range,"
+ 
+Tonight of al nights."
+526337,al,al,KEEP,all,0,," Breach are al over the place; there was just a fucking closure, Tyad."
+526576,he,he,KEEP,,0,,"
+ 
+“Where is he now?”"
+526634,Al,All,All,All,1,, Al they’d say was that he started walking.
+526657,he,He,KEEP,,0,, Al they’d say was that he started walking.
+526719,he,he,KEEP,,0,," Just walking, but so no one can tel where he is.”"
+527053,he,he,KEEP,,0,,"
+ 
+“This is what he wants."
+527401,he,he,KEEP,,0,,"
+ 
+“I can be there in ten minutes, but—”
+ 
+But he would not stop Bowden either."
+527457,he,he,KEEP,,0,," Agonised as Dhatt was, he would not risk Breach by seeing a man who might not be in his city."
+527610,he,he,KEEP,,0,," I wanted to tel him not to be concerned, I wanted to beg him, but could I tel him he was wrong?"
+527639,he,that,KEEP,,3,edit_distance_out_of_range, I did not know he would not be watched.
+527678,he,he,KEEP,,0,,"
+ 
+Could I say he was safe?"
+527742,he,he,KEEP,,0,,"
+ 
+“Would the militsya arrest him on your say-so if he was definitely in Ul Qoma?”"
+529495,he,he,KEEP,,0,, Where is he?”
+529537,He,He,KEEP,,0,," He would not see what he was not sure was in Ul Qoma, but he would not have caled me had there been no point to the contact."
+529559,he,he,KEEP,,0,," He would not see what he was not sure was in Ul Qoma, but he would not have caled me had there been no point to the contact."
+529595,he,He,KEEP,,0,," He would not see what he was not sure was in Ul Qoma, but he would not have caled me had there been no point to the contact."
+530509,he,he,KEEP,,0,," Bowden would not likely attack either Dhatt or Corwi: do so and he would declare himself a criminal, in Besźel or Ul Qoma."
+530584,he,he,KEEP,,0,," Attack both and he would be in Breach, which, unbelievably, he was not yet."
+530628,he,he,KEEP,,0,," Attack both and he would be in Breach, which, unbelievably, he was not yet."
+530644,He,He,KEEP,,0,," He walked with equipoise, possibly in either city."
+530994,he,he,KEEP,,0,,"
+ 
+“Dhatt, where is he?"
+531022,He,He,KEEP,,0,, He told me.
+531084,he,he,KEEP,,0,," If he trod on a total area, he’d be committing to that city, and its police could take him."
+531784,he,he,KEEP,,0,,"
+ 
+Perhaps he could see her."
+532056,He,He,KEEP,,0,," He was in his ful uniform, his arm in a sling, his phone to his ear."
+532171,He,He,KEEP,,0,," He started massively, saw it was me, and gasped."
+532220,He,He,KEEP,,0,," He closed his phone slowly and indicated a direction with his eyes, for the briefest moment."
+532313,He,He,KEEP,,0,, He stared at me with an expression I was not sure I recognised.
+532738,He,He,KEEP,,0,," He did not drift but strode with pathological neutrality away from the cities’ centres, ultimately to borders and the mountains and out to the rest of the continent."
+533409,he,he,KEEP,,0,," She put her phone away and drew her weapon, but stil would not look directly at Bowden, just in case he was not in Besźel."
+533801,He,He,KEEP,,0,,"
+ 
+He turned."
+533837,He,He,KEEP,,0,, He held something the shape of which I could not make out.
+533943,He,He,KEEP,,0,, He tried to grin but it did not go wel.
+534009,He,He,KEEP,,0,, He shrugged.
+534074,He,He,KEEP,,0,," He shrugged again, with a mannerism neither Besź nor Ul Qoman."
+534224,He,He,KEEP,,0,," He could do it, walk out."
+534441,He,He,KEEP,,0,, He aimed with whatever it was he held.
+534471,he,he,KEEP,,0,, He aimed with whatever it was he held.
+534545,he,he,KEEP,,0,,"
+ 
+“If they’re watching,” he said."
+534923,He,He,KEEP,,0,," He blinked, said nothing."
+534996,He,He,KEEP,,0,," He showed the thing to me, a moment, before gripping and aiming it again."
+535229,he,he,KEEP,,0,, It did not sound as if he hesitated: his words simply stopped.
+535390,He,He,KEEP,,0,, He could admit to anything now.
+535433,he,he,KEEP,,0,," So long as he remained in his superposition, whose law would take him?"
+535529,he,he,KEEP,,0,," I saw that the thing’s handle, that he held, that pointed towards him, ended in an ugly sharp spike."
+535777,Al,Al,KEEP,All,0,, “Al those ‘strange physics’ rumours?
+536006,he,He,KEEP,,0,,"
+ 
+“I wouldn’t cal it a gun,” he said."
+536055,He,He,KEEP,,0,, He wagged it.
+536108,He,He,KEEP,,0,, He looked offended.
+536203,he,He,KEEP,,0,,"
+ 
+“I’m an archaeologist and an historian,” he said."
+536293,He,He,KEEP,,0,, He inclined his head.
+536329,He,He,KEEP,,0,, He wagged his weapon no.
+536386,he,he,KEEP,,0,,"
+ 
+“I didn’t mean to, you know,” he said."
+536436,He,He,KEEP,,0,, He swalowed.
+537766,he,he,KEEP,,0,," “Even if Buric could have thought this up, he didn’t have the expertise or the patience to put it together so it would have fooled Mahalia."
+538483,he,he,KEEP,,0,," Sure you needed Buric’s resources to make it work, and he wasn’t going to turn down a chance to steal from Ul Qoma, pimp Besźel out—how much investment was tied to this?"
+539658,al,al,KEEP,all,0,," So the next best thing, make it have been true al along."
+540036,he,he,KEEP,,0,,"
+ 
+How much more perfect that unhistory would be, second time around, when he could construct the evidence not only from fragments in archives, not from the cross-reference of misunderstood documents, but could add to those planted sources, suggest partisan texts, even create messages—to himself, too, for her benefit and later for ours, that al the while he could dismiss as the nothings they were—from the nonplace itself."
+540305,al,al,KEEP,all,0,,"
+ 
+How much more perfect that unhistory would be, second time around, when he could construct the evidence not only from fragments in archives, not from the cross-reference of misunderstood documents, but could add to those planted sources, suggest partisan texts, even create messages—to himself, too, for her benefit and later for ours, that al the while he could dismiss as the nothings they were—from the nonplace itself."
+540318,he,he,KEEP,,0,,"
+ 
+How much more perfect that unhistory would be, second time around, when he could construct the evidence not only from fragments in archives, not from the cross-reference of misunderstood documents, but could add to those planted sources, suggest partisan texts, even create messages—to himself, too, for her benefit and later for ours, that al the while he could dismiss as the nothings they were—from the nonplace itself."
+540576,al,the,KEEP,all,3,edit_distance_out_of_range, She told him her deliveries—so al secret payments—would end.
+541478,he,he,KEEP,,0,,"0, as it had the last time, when he had actualy believed it."
+541553,he,he,KEEP,,0,, Mahalia died because she proved to Bowden that he had been a fool to believe the folktale he created.
+541596,he,he,KEEP,,0,, Mahalia died because she proved to Bowden that he had been a fool to believe the folktale he created.
+541760,he,he,KEEP,,0,,"
+ 
+“I’ve had this for years,” he said."
+542131,he,He,KEEP,,0,, he said carefuly.
+542231,He,He,KEEP,,0,, He might have shown her the artefact as if it were evidence.
+542629,he,he,KEEP,,0,,"
+ 
+“When I caled him Buric wasn’t happy sending the driver, but he understood."
+542810,Al,Al,KEEP,All,0,,"
+ 
+Al that junk you or Yorj picked up—was that from where you kiled her?"
+542948,he,he,KEEP,,0,, For a moment he managed to make it sound as if he was genuinely humourous about it.
+542982,he,he,KEEP,,0,, For a moment he managed to make it sound as if he was genuinely humourous about it.
+543180,He,He,KEEP,,0,,"
+ 
+“He never had reason to go to Pocost."
+543382,he,he,KEEP,,0,," There he was, van al loaded up, and there’s ramps and half-pipes between him and the water, and light’s coming."
+543394,al,loaded,KEEP,all,5,edit_distance_out_of_range," There he was, van al loaded up, and there’s ramps and half-pipes between him and the water, and light’s coming."
+543671,he,he,KEEP,,0,," No, what got him troubled was when you came to Ul Qoma,” he said."
+543697,he,he,KEEP,,0,,"
+ 
+“That was when he realised there was trouble.”"
+543770,He,He,KEEP,,0,,"
+ 
+“So … in a way I owe you an apology …” He tried to shrug."
+543831,He,He,KEEP,,0,, He kept swalowing but his tics gave away nothing about where he was.
+543892,he,he,KEEP,,0,, He kept swalowing but his tics gave away nothing about where he was.
+543917,he,he,KEEP,,0,,"
+ 
+“If you like,” he said."
+543939,he,he,KEEP,,0,, “That’s when he set his True Citizens on hunt.
+544043,he,he,KEEP,,0,," And I think he thought I believed it, too.”"
+544101,He,He,KEEP,,0,, “He must’ve heard about the time it happened before.”
+544167,Al,Al,KEEP,All,0,," Al those notes you wrote in Precursor, threatening yourself to get us off you."
+544292,he,he,KEEP,,0,,"
+ 
+How he looked at me, I stopped myself saying Your bullshit."
+544546,al,herself,KEEP,all,6,edit_distance_out_of_range, Nor did Mahalia—she protected her from al that.
+544611,al,along,KEEP,all,3,edit_distance_out_of_range, In fact Yolanda was the only one who believed in Orciny al the way along.
+544671,He,He,KEEP,,0,," He stared, his face cold."
+544697,He,He,KEEP,,0,, He knew that neither of them were the smartest.
+545435,he,he,KEEP,,0,," Bowden, though: they knew what he knew."
+545490,he,he,KEEP,,0,,"
+ 
+They thought I believed it too, he had said."
+545862,He,He,KEEP,,0,, He had to have both targets there.”
+546094,al,all,all,all,1,," I was the reason it had gone wrong, after al."
+546278,He,He,KEEP,,0,,"
+ 
+He had a slowly souring face."
+546378,He,He,KEEP,,0,, He pointed the artefact at me like some stubby Bronze Age wand.
+546594,he,he,KEEP,,0,," Another step, he stil aiming at me, mouth-breathing and eyes wide."
+546949,He,He,KEEP,,0,, He hesitated long enough for some appearance.
+547056,he,he,KEEP,,0,, The only thing more despicable than what he had done was the half-hidden eagerness with which he now took me up on my offer.
+547109,he,he,KEEP,,0,, The only thing more despicable than what he had done was the half-hidden eagerness with which he now took me up on my offer.
+547188,He,He,KEEP,,0,, He held out that heavy weapon thing to me and I took it.
+547351,He,He,KEEP,,0,,"
+ 
+He sagged, with some moan: apology, plea, relief."
+547608,he,he,KEEP,,0,,"
+ 
+BOWDEN HAD STILL NOT COMMITTED to where he was."
+547746,he,he,KEEP,,0,," Dhatt and Corwi were close, ready, and whichever shared a locus with him would come forward when he said."
+547767,he,he,KEEP,,0,,"
+ 
+“Either,” he said."
+548298,he,he,KEEP,,0,,"
+ 
+It occurred as I led Bowden shuffling with me that the breach I had been empowered to pursue, that I was stil investigating and of which he was evidence, was stil my own."
+550047,He,He,KEEP,,0,," He walked carefuly, and wore bandages below his clothes and his hidden armour."
+550426,he,he,KEEP,,0,," Each day he spent in my company, we walked the cities, in the Breach."
+550683,he,he,KEEP,,0,,"
+ 
+“How could he do it?"
+550870,he,he,KEEP,,0,,"
+ 
+“Where is he?”"
+550910,He,He,KEEP,,0,, He evaded answering in various ways.
+550957,he,he,KEEP,,0,," That time he said, as he had before, “There are mechanisms."
+550969,he,he,KEEP,,0,," That time he said, as he had before, “There are mechanisms."
+551280,he,he,KEEP,,0,,"
+ 
+“But the thing is, he never breached.”"
+551347,He,He,KEEP,,0,," He turned to look at me, massaged his injury."
+551419,he,he,KEEP,,0,, “Under what authority was he … How can we have him?”
+551826,al,all,all,all,1,, Of al your cases.
+551870,He,He,KEEP,,0,, He raised an eyebrow at that.
+552239,he,he,KEEP,,0,,"
+ 
+“No one cares about Bowden,” he said at last."
+552359,he,he,KEEP,,0,,"
+ 
+Maybe, after he dumped Mahalia, he got back into Ul Qoma by Breach.”"
+552378,he,he,KEEP,,0,,"
+ 
+Maybe, after he dumped Mahalia, he got back into Ul Qoma by Breach.”"
+552418,He,He,KEEP,,0,,"
+ 
+“He didn’t dump her; it was Yorj—” I said."
+552480,he,he,KEEP,,0,,"
+ 
+“Maybe that’s how he did it,” Ashil continued."
+552591,he,he,KEEP,,0,," If we say he breached, he breached.”"
+552604,he,he,KEEP,,0,," If we say he breached, he breached.”"
+553193,He,He,KEEP,,0,,"
+ 
+He threaded us like a suture in and out of Besźel and Ul Qoma."
+553555,He,He,KEEP,,0,, He shook his head.
+553617,he,he,KEEP,,0,, he said.
+553703,he,he,KEEP,,0,,"
+ 
+“They must be,” I interrupted, but he talked over me."
+553896,he,he,KEEP,,0,," “You know how I was made Breach,” he suddenly said."
+553964,He,He,KEEP,,0,, He even smiled at that.
+554078,he,he,KEEP,,0,," Nowhere else works like the cities,” he said."
+555158,al,often,KEEP,all,5,edit_distance_out_of_range, We were al once in one place or the other.
+555193,Al,All,All,All,1,, Al of us breached once.”
+555313,HE,HE,KEEP,,0,,"
+ 
+HE WAS RIGHT."
+555450,al,al,KEEP,all,0,,"
+ 
+Unseeing al the people and the architecture and vehicles and the everything in and among which I had lived."
+555658,he,He,KEEP,,0,,"
+ 
+“It was a big case,” he said."
+555800,he,he,KEEP,,0,,"
+ 
+“Of course,” he said."
+555895,He,He,KEEP,,0,, He did not look at me but out over the overlapping cities.
+556052,he,He,KEEP,,0,,"
+ 
+“Volunteering’s an early and strong indication that you’re not suited,” he said."
+556187,he,He,KEEP,,0,," There are people I want to—”
+ 
+“No,” he said."
+557106,He,He,KEEP,,0,,"
+ 
+He was quiet for a while."
+557761,he,he,KEEP,,0,,"
+ 
+Dhatt I saw as he emerged from his office."
+557789,He,He,KEEP,,0,, He stopped short at the sight of me.
+557897,he,he,KEEP,,0,," I stood by a hoarding outside an Ul Qoman office, with my head down so he could tel it was me but not my expression."
+557968,He,He,KEEP,,0,," He hesitated a long time then spread his fingers, a waveless wave."
+558062,He,He,KEEP,,0,, He walked away first.
+559215,al,al,KEEP,all,0,," We are al philosophers here where I am, and we debate among many other things the question of where it is that we live."
+559527,he,the,the,the,1,,"
+ 
+ABOUT THE AUTHOR
+ 
+CHINA MIEVILLE is the author of King Rat; Perdido Street Station, winner of he Arthur C."
+559846,He,He,KEEP,,0,, He lives and works in London.
