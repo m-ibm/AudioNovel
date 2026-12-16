@@ -3,48 +3,50 @@
     "source_file": "/Users/marcel/VoxNovel/Working_files/Book/Chapter_Book.txt",
     "reference_csv": "/Users/marcel/VoxNovel/Working_files/Book/book.csv",
     "source_characters": 559878,
-    "raw_one_word_reference_substitutions": 1987,
-    "eligible_gold_corrections": 1040,
+    "raw_one_word_reference_substitutions": 1997,
+    "eligible_gold_corrections": 1046,
+    "eligible_gold_passed_to_ranker": 1033,
+    "eligible_gold_excluded_by_candidate_enumeration": 13,
     "excluded_reference_edits": {
       "shorter_than_3_characters": 472,
-      "source_is_dictionary_known": 318,
+      "source_is_dictionary_known": 322,
       "capitalized_or_mixed_case": 141,
       "not_one_edit_apart": 4,
       "reference_target_not_in_candidate_set": 12
     },
     "complex_alignment_regions_excluded": 3,
-    "candidate_bearing_source_tokens": 1252,
-    "completed_candidate_positions": 1252,
+    "candidate_bearing_source_tokens": 1214,
+    "completed_candidate_positions": 1214,
     "metrics": {
-      "gold": 1040,
-      "predicted": 1096,
-      "true_positives": 1002,
-      "false_positives": 94,
-      "false_negatives": 38,
-      "precision": 0.9142335766423357,
-      "recall": 0.9634615384615385,
-      "f1": 0.9382022471910112
+      "gold": 1033,
+      "predicted": 1079,
+      "true_positives": 993,
+      "false_positives": 86,
+      "false_negatives": 40,
+      "precision": 0.9202965708989805,
+      "recall": 0.9612778315585673,
+      "f1": 0.9403409090909092
     },
     "by_source_word_length": {
       "short_3_to_4_chars": {
-        "gold": 362,
-        "predicted": 380,
-        "true_positives": 347,
-        "false_positives": 33,
-        "false_negatives": 15,
-        "precision": 0.9131578947368421,
-        "recall": 0.9585635359116023,
-        "f1": 0.9353099730458221
+        "gold": 361,
+        "predicted": 373,
+        "true_positives": 344,
+        "false_positives": 29,
+        "false_negatives": 17,
+        "precision": 0.9222520107238605,
+        "recall": 0.9529085872576177,
+        "f1": 0.9373297002724795
       },
       "long_5_plus_chars": {
-        "gold": 678,
-        "predicted": 716,
-        "true_positives": 655,
-        "false_positives": 61,
+        "gold": 672,
+        "predicted": 706,
+        "true_positives": 649,
+        "false_positives": 57,
         "false_negatives": 23,
-        "precision": 0.914804469273743,
-        "recall": 0.9660766961651918,
-        "f1": 0.9397417503586801
+        "precision": 0.9192634560906515,
+        "recall": 0.9657738095238095,
+        "f1": 0.9419448476052249
       }
     },
     "run": {
@@ -54,17 +56,23 @@
       "min_margin": null,
       "ollama_host": "http://127.0.0.1:11434",
       "requested_start_index": 0,
-      "processed_this_invocation": 1252,
+      "processed_this_invocation": 1214,
+      "ranker_attempts_this_invocation": 1214,
+      "ranker_errors_this_invocation": 0,
       "resumable": true,
       "checkpoint": "/Users/marcel/VoxNovel/experiments/typo_correction/results/book_reference/stage_b_qwen_qwen3_8b.checkpoint.json"
     },
     "notes": [
       "Every covered lowercase unknown word with one-edit dictionary candidates is sent to the ranker; Stage A contextual POS filtering is not applied.",
-      "Gold is restricted to one-word lowercase 3+ character substitutions where the actual PySpellChecker dictionary offers the reference target.",
+      "Gold is restricted to one-word lowercase 3+ character substitutions where the actual PySpellChecker dictionary offers the reference target and the candidate enumerator emits a position.",
+      "Eligible reference positions omitted by candidate enumeration are reported separately and excluded from ranker scoring; they do not abort the run.",
       "Partial runs score only completed source offsets; resume with --resume to continue the same run.",
       "Predictions are corrections only; KEEP decisions are represented by absence of a prediction."
     ],
-    "eligible_gold_not_yet_evaluated": 0
+    "eligible_gold_not_yet_evaluated": 0,
+    "candidate_enumeration_exclusions": 13,
+    "ranker_error_offsets": 0,
+    "ranker_errors": []
   },
   "true_positives": [
     {
@@ -2179,37 +2187,6 @@
     },
     {
       "expected": {
-        "csv_row": 370,
-        "chapter": 2,
-        "offset": 33779,
-        "source": "spil",
-        "target": "spill",
-        "length": 4,
-        "eligibility": "eligible"
-      },
-      "prediction": {
-        "offset": 33779,
-        "original": "spil",
-        "replacement": "spill",
-        "context": "\n \nDirt seemed to lurk in the room’s corners, on the edges of its workstations: but once I had run a finger along a grubby-looking groove by the raised spil-stopper, and it had come back clean.",
-        "candidates": [
-          "sail",
-          "soil",
-          "spic",
-          "spiel",
-          "spile",
-          "spill",
-          "spilt",
-          "spin",
-          "spit",
-          "spiv",
-          "spoil"
-        ],
-        "target_start": 152
-      }
-    },
-    {
-      "expected": {
         "csv_row": 371,
         "chapter": 2,
         "offset": 34117,
@@ -2509,6 +2486,27 @@
           "smew"
         ],
         "target_start": 18
+      }
+    },
+    {
+      "expected": {
+        "csv_row": 394,
+        "chapter": 2,
+        "offset": 38155,
+        "source": "milimetres",
+        "target": "millimetres",
+        "length": 10,
+        "eligibility": "eligible"
+      },
+      "prediction": {
+        "offset": 38155,
+        "original": "milimetres",
+        "replacement": "millimetres",
+        "context": " In places there were lines of them a few milimetres long, deeper in the centre than at either end, where they disappeared.",
+        "candidates": [
+          "millimetres"
+        ],
+        "target_start": 42
       }
     },
     {
@@ -4959,27 +4957,6 @@
       "expected": {
         "csv_row": 671,
         "chapter": 5,
-        "offset": 79136,
-        "source": "colapsing",
-        "target": "collapsing",
-        "length": 9,
-        "eligibility": "eligible"
-      },
-      "prediction": {
-        "offset": 79136,
-        "original": "colapsing",
-        "replacement": "collapsing",
-        "context": " The once-colapsing Ul Qoma rookeries, crenelated and lumpenbaroque (not that I saw them—I unsaw carefuly, but they stil registered a little, ilicitly, and I remembered the styles from photographs), were renovated, the sites of galeries and .",
-        "candidates": [
-          "collapsing"
-        ],
-        "target_start": 10
-      }
-    },
-    {
-      "expected": {
-        "csv_row": 671,
-        "chapter": 5,
         "offset": 79223,
         "source": "carefuly",
         "target": "carefully",
@@ -6103,28 +6080,6 @@
           "ethnically"
         ],
         "target_start": 147
-      }
-    },
-    {
-      "expected": {
-        "csv_row": 860,
-        "chapter": 5,
-        "offset": 99297,
-        "source": "dweler",
-        "target": "dweller",
-        "length": 6,
-        "eligibility": "eligible"
-      },
-      "prediction": {
-        "offset": 99297,
-        "original": "dweler",
-        "replacement": "dweller",
-        "context": "\n \nVery occasionaly a young Ul Qoman who does not know the area of their city that Ul Qomatown crosshatches wil blunder up to ask directions of an ethnicaly Ul Qoman Besźel-dweler, thinking them his or her compatriots.",
-        "candidates": [
-          "dueler",
-          "dweller"
-        ],
-        "target_start": 173
       }
     },
     {
@@ -9014,27 +8969,6 @@
     },
     {
       "expected": {
-        "csv_row": 1370,
-        "chapter": 8,
-        "offset": 158313,
-        "source": "holow",
-        "target": "hollow",
-        "length": 5,
-        "eligibility": "eligible"
-      },
-      "prediction": {
-        "offset": 158313,
-        "original": "holow",
-        "replacement": "hollow",
-        "context": " A long holow-acousticked pause.",
-        "candidates": [
-          "hollow"
-        ],
-        "target_start": 8
-      }
-    },
-    {
-      "expected": {
         "csv_row": 1373,
         "chapter": 8,
         "offset": 158580,
@@ -9530,6 +9464,45 @@
           "wet"
         ],
         "target_start": 156
+      }
+    },
+    {
+      "expected": {
+        "csv_row": 1433,
+        "chapter": 8,
+        "offset": 165231,
+        "source": "bels",
+        "target": "bells",
+        "length": 4,
+        "eligibility": "eligible"
+      },
+      "prediction": {
+        "offset": 165231,
+        "original": "bels",
+        "replacement": "bells",
+        "context": "\n \nRing any bels?",
+        "candidates": [
+          "baels",
+          "bals",
+          "beds",
+          "bees",
+          "begs",
+          "bel",
+          "bela",
+          "belg",
+          "bell",
+          "bells",
+          "belt",
+          "belts",
+          "bens",
+          "bess",
+          "bets",
+          "beys",
+          "eels",
+          "gels",
+          "mels"
+        ],
+        "target_start": 12
       }
     },
     {
@@ -14809,88 +14782,6 @@
     },
     {
       "expected": {
-        "csv_row": 2414,
-        "chapter": 13,
-        "offset": 269252,
-        "source": "wel",
-        "target": "well",
-        "length": 3,
-        "eligibility": "eligible"
-      },
-      "prediction": {
-        "offset": 269252,
-        "original": "wel",
-        "replacement": "well",
-        "context": " Only Isabele Nancy, a tal wel-dressed woman with two pairs of glasses of different prescriptions on chains around her neck, was aware that Yolanda had disappeared.",
-        "candidates": [
-          "bel",
-          "del",
-          "eel",
-          "el",
-          "gel",
-          "hel",
-          "mel",
-          "rel",
-          "tel",
-          "vel",
-          "we",
-          "weal",
-          "web",
-          "wed",
-          "wee",
-          "wei",
-          "weld",
-          "well",
-          "welt",
-          "wen",
-          "wet"
-        ],
-        "target_start": 27
-      }
-    },
-    {
-      "expected": {
-        "csv_row": 2419,
-        "chapter": 13,
-        "offset": 269671,
-        "source": "wel",
-        "target": "well",
-        "length": 3,
-        "eligibility": "eligible"
-      },
-      "prediction": {
-        "offset": 269671,
-        "original": "wel",
-        "replacement": "well",
-        "context": " I get the sense she was wel-known here, if not by your boss.”",
-        "candidates": [
-          "bel",
-          "del",
-          "eel",
-          "el",
-          "gel",
-          "hel",
-          "mel",
-          "rel",
-          "tel",
-          "vel",
-          "we",
-          "weal",
-          "web",
-          "wed",
-          "wee",
-          "wei",
-          "weld",
-          "well",
-          "welt",
-          "wen",
-          "wet"
-        ],
-        "target_start": 25
-      }
-    },
-    {
-      "expected": {
         "csv_row": 2426,
         "chapter": 13,
         "offset": 270152,
@@ -17180,36 +17071,6 @@
       "expected": {
         "csv_row": 2978,
         "chapter": 16,
-        "offset": 318859,
-        "source": "stil",
-        "target": "still",
-        "length": 4,
-        "eligibility": "eligible"
-      },
-      "prediction": {
-        "offset": 318859,
-        "original": "stil",
-        "replacement": "still",
-        "context": " Young Bowden’s readings of some stil-unsolved mysteries of Precursor or Pre-Cleavage age works were ingenious and even convincing.",
-        "candidates": [
-          "sail",
-          "soil",
-          "sti",
-          "stile",
-          "still",
-          "stilt",
-          "stim",
-          "stir",
-          "stol",
-          "til"
-        ],
-        "target_start": 33
-      }
-    },
-    {
-      "expected": {
-        "csv_row": 2978,
-        "chapter": 16,
         "offset": 319028,
         "source": "euphemisticaly",
         "target": "euphemistically",
@@ -17745,48 +17606,6 @@
     },
     {
       "expected": {
-        "csv_row": 3123,
-        "chapter": 17,
-        "offset": 330689,
-        "source": "kil",
-        "target": "kill",
-        "length": 3,
-        "eligibility": "eligible"
-      },
-      "prediction": {
-        "offset": 330689,
-        "original": "kil",
-        "replacement": "kill",
-        "context": "\n \n“That was a kil-shot.",
-        "candidates": [
-          "ail",
-          "gil",
-          "il",
-          "kail",
-          "ki",
-          "kia",
-          "kid",
-          "kiel",
-          "kif",
-          "kill",
-          "kiln",
-          "kilo",
-          "kilt",
-          "kim",
-          "kin",
-          "kip",
-          "kit",
-          "kl",
-          "mil",
-          "nil",
-          "oil",
-          "til"
-        ],
-        "target_start": 15
-      }
-    },
-    {
-      "expected": {
         "csv_row": 3136,
         "chapter": 17,
         "offset": 331935,
@@ -17979,6 +17798,45 @@
           "noncommittally"
         ],
         "target_start": 25
+      }
+    },
+    {
+      "expected": {
+        "csv_row": 3228,
+        "chapter": 17,
+        "offset": 336466,
+        "source": "bels",
+        "target": "bells",
+        "length": 4,
+        "eligibility": "eligible"
+      },
+      "prediction": {
+        "offset": 336466,
+        "original": "bels",
+        "replacement": "bells",
+        "context": " Maybe they figure if he’s got wind that they’re after him he might have alarm bels, but not with a package from Besźel,” I said.",
+        "candidates": [
+          "baels",
+          "bals",
+          "beds",
+          "bees",
+          "begs",
+          "bel",
+          "bela",
+          "belg",
+          "bell",
+          "bells",
+          "belt",
+          "belts",
+          "bens",
+          "bess",
+          "bets",
+          "beys",
+          "eels",
+          "gels",
+          "mels"
+        ],
+        "target_start": 79
       }
     },
     {
@@ -20338,34 +20196,6 @@
           "reply"
         ],
         "target_start": 42
-      }
-    },
-    {
-      "expected": {
-        "csv_row": 3850,
-        "chapter": 20,
-        "offset": 396005,
-        "source": "skul",
-        "target": "skull",
-        "length": 4,
-        "eligibility": "eligible"
-      },
-      "prediction": {
-        "offset": 396005,
-        "original": "skul",
-        "replacement": "skull",
-        "context": " Like a skul-and-crossbones.",
-        "candidates": [
-          "saul",
-          "shul",
-          "skol",
-          "skua",
-          "skuld",
-          "skulk",
-          "skull",
-          "soul"
-        ],
-        "target_start": 8
       }
     },
     {
@@ -24351,6 +24181,45 @@
     },
     {
       "expected": {
+        "csv_row": 4465,
+        "chapter": 24,
+        "offset": 454681,
+        "source": "bels",
+        "target": "bells",
+        "length": 4,
+        "eligibility": "eligible"
+      },
+      "prediction": {
+        "offset": 454681,
+        "original": "bels",
+        "replacement": "bells",
+        "context": " Ashil walked me across a courtyard, below facades of figures and bels, video screens with stock information.",
+        "candidates": [
+          "baels",
+          "bals",
+          "beds",
+          "bees",
+          "begs",
+          "bel",
+          "bela",
+          "belg",
+          "bell",
+          "bells",
+          "belt",
+          "belts",
+          "bens",
+          "bess",
+          "bets",
+          "beys",
+          "eels",
+          "gels",
+          "mels"
+        ],
+        "target_start": 66
+      }
+    },
+    {
+      "expected": {
         "csv_row": 4469,
         "chapter": 24,
         "offset": 454882,
@@ -25561,29 +25430,6 @@
     },
     {
       "expected": {
-        "csv_row": 4711,
-        "chapter": 25,
-        "offset": 477703,
-        "source": "shalow",
-        "target": "shallow",
-        "length": 6,
-        "eligibility": "eligible"
-      },
-      "prediction": {
-        "offset": 477703,
-        "original": "shalow",
-        "replacement": "shallow",
-        "context": " We found potholes, cold scuffs, and the near-wintry remains of flowers, but no shalow-buried priceless treasures of the Precursor Age.",
-        "candidates": [
-          "shadow",
-          "shallow",
-          "shalom"
-        ],
-        "target_start": 80
-      }
-    },
-    {
-      "expected": {
         "csv_row": 4715,
         "chapter": 25,
         "offset": 478347,
@@ -26743,32 +26589,6 @@
           "eventually"
         ],
         "target_start": 25
-      }
-    },
-    {
-      "expected": {
-        "csv_row": 4932,
-        "chapter": 26,
-        "offset": 497020,
-        "source": "weling",
-        "target": "welling",
-        "length": 6,
-        "eligibility": "eligible"
-      },
-      "prediction": {
-        "offset": 497020,
-        "original": "weling",
-        "replacement": "welling",
-        "context": " Glance up at the window, at a weling-up of the crisis sound.",
-        "candidates": [
-          "waling",
-          "weeing",
-          "welding",
-          "welling",
-          "welting",
-          "wiling"
-        ],
-        "target_start": 31
       }
     },
     {
@@ -29503,28 +29323,6 @@
     },
     {
       "expected": {
-        "csv_row": 5458,
-        "chapter": 29,
-        "offset": 549761,
-        "source": "folow",
-        "target": "follow",
-        "length": 5,
-        "eligibility": "eligible"
-      },
-      "prediction": {
-        "offset": 549761,
-        "original": "folow",
-        "replacement": "follow",
-        "context": " Now there were more foreign journalists in both sets of streets, doing more and less subtle folow-up reports.",
-        "candidates": [
-          "flow",
-          "follow"
-        ],
-        "target_start": 93
-      }
-    },
-    {
-      "expected": {
         "csv_row": 5465,
         "chapter": 29,
         "offset": 550057,
@@ -29953,34 +29751,6 @@
         ],
         "target_start": 37
       }
-    },
-    {
-      "expected": {
-        "csv_row": 5562,
-        "chapter": 29,
-        "offset": 559813,
-        "source": "seling",
-        "target": "selling",
-        "length": 6,
-        "eligibility": "eligible"
-      },
-      "prediction": {
-        "offset": 559813,
-        "original": "seling",
-        "replacement": "selling",
-        "context": "\n \nClarke Award; Looking for Jake, a colection of short stories; and Un Lun Dun, his New York Times best-seling book for younger readers.",
-        "candidates": [
-          "sealing",
-          "seeing",
-          "seeling",
-          "selling",
-          "sewing",
-          "sexing",
-          "sling",
-          "soling"
-        ],
-        "target_start": 105
-      }
     }
   ],
   "false_positives": [
@@ -30206,19 +29976,6 @@
     {
       "expected": null,
       "prediction": {
-        "offset": 38155,
-        "original": "milimetres",
-        "replacement": "millimetres",
-        "context": " In places there were lines of them a few milimetres long, deeper in the centre than at either end, where they disappeared.",
-        "candidates": [
-          "millimetres"
-        ],
-        "target_start": 42
-      }
-    },
-    {
-      "expected": null,
-      "prediction": {
         "offset": 43141,
         "original": "faddling",
         "replacement": "fiddling",
@@ -30349,7 +30106,15 @@
       }
     },
     {
-      "expected": null,
+      "expected": {
+        "csv_row": 944,
+        "chapter": 6,
+        "offset": 106827,
+        "source": "buly",
+        "target": "bully",
+        "length": 4,
+        "eligibility": "eligible"
+      },
       "prediction": {
         "offset": 106827,
         "original": "buly",
@@ -30434,37 +30199,6 @@
     {
       "expected": null,
       "prediction": {
-        "offset": 165231,
-        "original": "bels",
-        "replacement": "bells",
-        "context": "\n \nRing any bels?",
-        "candidates": [
-          "baels",
-          "bals",
-          "beds",
-          "bees",
-          "begs",
-          "bel",
-          "bela",
-          "belg",
-          "bell",
-          "bells",
-          "belt",
-          "belts",
-          "bens",
-          "bess",
-          "bets",
-          "beys",
-          "eels",
-          "gels",
-          "mels"
-        ],
-        "target_start": 12
-      }
-    },
-    {
-      "expected": null,
-      "prediction": {
         "offset": 171362,
         "original": "kempt",
         "replacement": "kept",
@@ -30531,7 +30265,15 @@
       }
     },
     {
-      "expected": null,
+      "expected": {
+        "csv_row": 1720,
+        "chapter": 9,
+        "offset": 195040,
+        "source": "buly",
+        "target": "bully",
+        "length": 4,
+        "eligibility": "eligible"
+      },
       "prediction": {
         "offset": 195040,
         "original": "buly",
@@ -30820,31 +30562,6 @@
       }
     },
     {
-      "expected": null,
-      "prediction": {
-        "offset": 274127,
-        "original": "bric",
-        "replacement": "brick",
-        "context": " A hypothetical civilisation before Ul Qoma and Besźel that systematicaly dug up al artefacts in the region, from milennia ago to their own grandmother’s bric-a-brac, mixed them al up and buried them again or chucked them away.”",
-        "candidates": [
-          "baric",
-          "bic",
-          "boric",
-          "brice",
-          "brick",
-          "brie",
-          "brig",
-          "brim",
-          "brio",
-          "bris",
-          "brit",
-          "eric",
-          "uric"
-        ],
-        "target_start": 154
-      }
-    },
-    {
       "expected": {
         "csv_row": 2465,
         "chapter": 13,
@@ -30871,21 +30588,6 @@
           "spiels"
         ],
         "target_start": 180
-      }
-    },
-    {
-      "expected": null,
-      "prediction": {
-        "offset": 284495,
-        "original": "jelus",
-        "replacement": "jesus",
-        "context": " In Besźel, I knew—though I tried to unsee the Besź citizens doubtless descending from Yan-jelus Station of the overland transit, which was by chance a few scores of metres from the submerged Ul Qoman stop—people would be wearing furs.",
-        "candidates": [
-          "jehus",
-          "jells",
-          "jesus"
-        ],
-        "target_start": 91
       }
     },
     {
@@ -31127,37 +30829,6 @@
           "units"
         ],
         "target_start": 93
-      }
-    },
-    {
-      "expected": null,
-      "prediction": {
-        "offset": 336466,
-        "original": "bels",
-        "replacement": "bells",
-        "context": " Maybe they figure if he’s got wind that they’re after him he might have alarm bels, but not with a package from Besźel,” I said.",
-        "candidates": [
-          "baels",
-          "bals",
-          "beds",
-          "bees",
-          "begs",
-          "bel",
-          "bela",
-          "belg",
-          "bell",
-          "bells",
-          "belt",
-          "belts",
-          "bens",
-          "bess",
-          "bets",
-          "beys",
-          "eels",
-          "gels",
-          "mels"
-        ],
-        "target_start": 79
       }
     },
     {
@@ -31423,37 +31094,6 @@
     {
       "expected": null,
       "prediction": {
-        "offset": 454681,
-        "original": "bels",
-        "replacement": "bells",
-        "context": " Ashil walked me across a courtyard, below facades of figures and bels, video screens with stock information.",
-        "candidates": [
-          "baels",
-          "bals",
-          "beds",
-          "bees",
-          "begs",
-          "bel",
-          "bela",
-          "belg",
-          "bell",
-          "bells",
-          "belt",
-          "belts",
-          "bens",
-          "bess",
-          "bets",
-          "beys",
-          "eels",
-          "gels",
-          "mels"
-        ],
-        "target_start": 66
-      }
-    },
-    {
-      "expected": null,
-      "prediction": {
         "offset": 456492,
         "original": "ochres",
         "replacement": "ochre",
@@ -31697,28 +31337,6 @@
       }
     },
     {
-      "expected": null,
-      "prediction": {
-        "offset": 491152,
-        "original": "handers",
-        "replacement": "handlers",
-        "context": "\n \n“They wouldn’t have the CEO of their parent here for these piddling little glad-handers, let alone every time Mahalia locks up.",
-        "candidates": [
-          "banders",
-          "ganders",
-          "handlers",
-          "hangers",
-          "hankers",
-          "hinders",
-          "landers",
-          "panders",
-          "sanders",
-          "wanders"
-        ],
-        "target_start": 83
-      }
-    },
-    {
       "expected": {
         "csv_row": 4908,
         "chapter": 26,
@@ -31953,19 +31571,6 @@
           "units"
         ],
         "target_start": 62
-      }
-    },
-    {
-      "expected": null,
-      "prediction": {
-        "offset": 532565,
-        "original": "describ",
-        "replacement": "describe",
-        "context": " Not properly describ-able, but to anyone used to the physical vernaculars of Besźel and Ul Qoma, it was rootless and untethered, purposeful and without a country.",
-        "candidates": [
-          "describe"
-        ],
-        "target_start": 14
       }
     },
     {
@@ -32249,6 +31854,39 @@
     },
     {
       "expected": {
+        "csv_row": 944,
+        "chapter": 6,
+        "offset": 106827,
+        "source": "buly",
+        "target": "bully",
+        "length": 4,
+        "eligibility": "eligible"
+      },
+      "prediction": {
+        "offset": 106827,
+        "original": "buly",
+        "replacement": "burly",
+        "context": " Major Yorj Syedr, a leader of the National Bloc, the rightist grouping with whom Prime Minister Gayardicz controversialy worked in coalition, despite Syedr’s reputation not only as a buly but a less than competent one.",
+        "candidates": [
+          "bulb",
+          "bulgy",
+          "bulk",
+          "bulky",
+          "bull",
+          "bully",
+          "buoy",
+          "burly",
+          "bury",
+          "busy",
+          "buy",
+          "duly",
+          "july"
+        ],
+        "target_start": 184
+      }
+    },
+    {
+      "expected": {
         "csv_row": 1017,
         "chapter": 6,
         "offset": 122863,
@@ -32295,6 +31933,39 @@
           "waling"
         ],
         "target_start": 75
+      }
+    },
+    {
+      "expected": {
+        "csv_row": 1720,
+        "chapter": 9,
+        "offset": 195040,
+        "source": "buly",
+        "target": "bully",
+        "length": 4,
+        "eligibility": "eligible"
+      },
+      "prediction": {
+        "offset": 195040,
+        "original": "buly",
+        "replacement": "burly",
+        "context": "\n \n“He’s a buly.”",
+        "candidates": [
+          "bulb",
+          "bulgy",
+          "bulk",
+          "bulky",
+          "bull",
+          "bully",
+          "buoy",
+          "burly",
+          "bury",
+          "busy",
+          "buy",
+          "duly",
+          "july"
+        ],
+        "target_start": 11
       }
     },
     {
@@ -34404,26 +34075,6 @@
       "target_start": 33
     },
     {
-      "offset": 33779,
-      "original": "spil",
-      "replacement": "spill",
-      "context": "\n \nDirt seemed to lurk in the room’s corners, on the edges of its workstations: but once I had run a finger along a grubby-looking groove by the raised spil-stopper, and it had come back clean.",
-      "candidates": [
-        "sail",
-        "soil",
-        "spic",
-        "spiel",
-        "spile",
-        "spill",
-        "spilt",
-        "spin",
-        "spit",
-        "spiv",
-        "spoil"
-      ],
-      "target_start": 152
-    },
-    {
       "offset": 34117,
       "original": "respectfuly",
       "replacement": "respectfully",
@@ -36210,16 +35861,6 @@
       "target_start": 149
     },
     {
-      "offset": 79136,
-      "original": "colapsing",
-      "replacement": "collapsing",
-      "context": " The once-colapsing Ul Qoma rookeries, crenelated and lumpenbaroque (not that I saw them—I unsaw carefuly, but they stil registered a little, ilicitly, and I remembered the styles from photographs), were renovated, the sites of galeries and .",
-      "candidates": [
-        "collapsing"
-      ],
-      "target_start": 10
-    },
-    {
       "offset": 79223,
       "original": "carefuly",
       "replacement": "carefully",
@@ -36944,17 +36585,6 @@
         "ethnically"
       ],
       "target_start": 147
-    },
-    {
-      "offset": 99297,
-      "original": "dweler",
-      "replacement": "dweller",
-      "context": "\n \nVery occasionaly a young Ul Qoman who does not know the area of their city that Ul Qomatown crosshatches wil blunder up to ask directions of an ethnicaly Ul Qoman Besźel-dweler, thinking them his or her compatriots.",
-      "candidates": [
-        "dueler",
-        "dweller"
-      ],
-      "target_start": 173
     },
     {
       "offset": 99449,
@@ -38775,16 +38405,6 @@
         "waling"
       ],
       "target_start": 53
-    },
-    {
-      "offset": 158313,
-      "original": "holow",
-      "replacement": "hollow",
-      "context": " A long holow-acousticked pause.",
-      "candidates": [
-        "hollow"
-      ],
-      "target_start": 8
     },
     {
       "offset": 158580,
@@ -42716,66 +42336,6 @@
       "target_start": 23
     },
     {
-      "offset": 269252,
-      "original": "wel",
-      "replacement": "well",
-      "context": " Only Isabele Nancy, a tal wel-dressed woman with two pairs of glasses of different prescriptions on chains around her neck, was aware that Yolanda had disappeared.",
-      "candidates": [
-        "bel",
-        "del",
-        "eel",
-        "el",
-        "gel",
-        "hel",
-        "mel",
-        "rel",
-        "tel",
-        "vel",
-        "we",
-        "weal",
-        "web",
-        "wed",
-        "wee",
-        "wei",
-        "weld",
-        "well",
-        "welt",
-        "wen",
-        "wet"
-      ],
-      "target_start": 27
-    },
-    {
-      "offset": 269671,
-      "original": "wel",
-      "replacement": "well",
-      "context": " I get the sense she was wel-known here, if not by your boss.”",
-      "candidates": [
-        "bel",
-        "del",
-        "eel",
-        "el",
-        "gel",
-        "hel",
-        "mel",
-        "rel",
-        "tel",
-        "vel",
-        "we",
-        "weal",
-        "web",
-        "wed",
-        "wee",
-        "wei",
-        "weld",
-        "well",
-        "welt",
-        "wen",
-        "wet"
-      ],
-      "target_start": 25
-    },
-    {
       "offset": 270152,
       "original": "ilegitimate",
       "replacement": "illegitimate",
@@ -42879,28 +42439,6 @@
         "millennia"
       ],
       "target_start": 114
-    },
-    {
-      "offset": 274127,
-      "original": "bric",
-      "replacement": "brick",
-      "context": " A hypothetical civilisation before Ul Qoma and Besźel that systematicaly dug up al artefacts in the region, from milennia ago to their own grandmother’s bric-a-brac, mixed them al up and buried them again or chucked them away.”",
-      "candidates": [
-        "baric",
-        "bic",
-        "boric",
-        "brice",
-        "brick",
-        "brie",
-        "brig",
-        "brim",
-        "brio",
-        "bris",
-        "brit",
-        "eric",
-        "uric"
-      ],
-      "target_start": 154
     },
     {
       "offset": 274418,
@@ -43281,18 +42819,6 @@
         "weal"
       ],
       "target_start": 39
-    },
-    {
-      "offset": 284495,
-      "original": "jelus",
-      "replacement": "jesus",
-      "context": " In Besźel, I knew—though I tried to unsee the Besź citizens doubtless descending from Yan-jelus Station of the overland transit, which was by chance a few scores of metres from the submerged Ul Qoman stop—people would be wearing furs.",
-      "candidates": [
-        "jehus",
-        "jells",
-        "jesus"
-      ],
-      "target_start": 91
     },
     {
       "offset": 284843,
@@ -44401,25 +43927,6 @@
       "target_start": 17
     },
     {
-      "offset": 318859,
-      "original": "stil",
-      "replacement": "still",
-      "context": " Young Bowden’s readings of some stil-unsolved mysteries of Precursor or Pre-Cleavage age works were ingenious and even convincing.",
-      "candidates": [
-        "sail",
-        "soil",
-        "sti",
-        "stile",
-        "still",
-        "stilt",
-        "stim",
-        "stir",
-        "stol",
-        "til"
-      ],
-      "target_start": 33
-    },
-    {
       "offset": 319028,
       "original": "euphemisticaly",
       "replacement": "euphemistically",
@@ -44780,37 +44287,6 @@
         "ballpoint"
       ],
       "target_start": 10
-    },
-    {
-      "offset": 330689,
-      "original": "kil",
-      "replacement": "kill",
-      "context": "\n \n“That was a kil-shot.",
-      "candidates": [
-        "ail",
-        "gil",
-        "il",
-        "kail",
-        "ki",
-        "kia",
-        "kid",
-        "kiel",
-        "kif",
-        "kill",
-        "kiln",
-        "kilo",
-        "kilt",
-        "kim",
-        "kin",
-        "kip",
-        "kit",
-        "kl",
-        "mil",
-        "nil",
-        "oil",
-        "til"
-      ],
-      "target_start": 15
     },
     {
       "offset": 331935,
@@ -46611,23 +46087,6 @@
         "units"
       ],
       "target_start": 29
-    },
-    {
-      "offset": 396005,
-      "original": "skul",
-      "replacement": "skull",
-      "context": " Like a skul-and-crossbones.",
-      "candidates": [
-        "saul",
-        "shul",
-        "skol",
-        "skua",
-        "skuld",
-        "skulk",
-        "skull",
-        "soul"
-      ],
-      "target_start": 8
     },
     {
       "offset": 396113,
@@ -50125,18 +49584,6 @@
       "target_start": 66
     },
     {
-      "offset": 477703,
-      "original": "shalow",
-      "replacement": "shallow",
-      "context": " We found potholes, cold scuffs, and the near-wintry remains of flowers, but no shalow-buried priceless treasures of the Precursor Age.",
-      "candidates": [
-        "shadow",
-        "shallow",
-        "shalom"
-      ],
-      "target_start": 80
-    },
-    {
       "offset": 477807,
       "original": "sel",
       "replacement": "sell",
@@ -50885,25 +50332,6 @@
       "target_start": 17
     },
     {
-      "offset": 491152,
-      "original": "handers",
-      "replacement": "handlers",
-      "context": "\n \n“They wouldn’t have the CEO of their parent here for these piddling little glad-handers, let alone every time Mahalia locks up.",
-      "candidates": [
-        "banders",
-        "ganders",
-        "handlers",
-        "hangers",
-        "hankers",
-        "hinders",
-        "landers",
-        "panders",
-        "sanders",
-        "wanders"
-      ],
-      "target_start": 83
-    },
-    {
       "offset": 491778,
       "original": "wil",
       "replacement": "will",
@@ -51109,21 +50537,6 @@
         "eventually"
       ],
       "target_start": 25
-    },
-    {
-      "offset": 497020,
-      "original": "weling",
-      "replacement": "welling",
-      "context": " Glance up at the window, at a weling-up of the crisis sound.",
-      "candidates": [
-        "waling",
-        "weeing",
-        "welding",
-        "welling",
-        "welting",
-        "wiling"
-      ],
-      "target_start": 31
     },
     {
       "offset": 497482,
@@ -52270,16 +51683,6 @@
       "target_start": 10
     },
     {
-      "offset": 532565,
-      "original": "describ",
-      "replacement": "describe",
-      "context": " Not properly describ-able, but to anyone used to the physical vernaculars of Besźel and Ul Qoma, it was rootless and untethered, purposeful and without a country.",
-      "candidates": [
-        "describe"
-      ],
-      "target_start": 14
-    },
-    {
       "offset": 533356,
       "original": "stil",
       "replacement": "still",
@@ -53116,17 +52519,6 @@
       "target_start": 5
     },
     {
-      "offset": 549761,
-      "original": "folow",
-      "replacement": "follow",
-      "context": " Now there were more foreign journalists in both sets of streets, doing more and less subtle folow-up reports.",
-      "candidates": [
-        "flow",
-        "follow"
-      ],
-      "target_start": 93
-    },
-    {
       "offset": 550019,
       "original": "insiles",
       "replacement": "insides",
@@ -53403,23 +52795,6 @@
         "collection"
       ],
       "target_start": 37
-    },
-    {
-      "offset": 559813,
-      "original": "seling",
-      "replacement": "selling",
-      "context": "\n \nClarke Award; Looking for Jake, a colection of short stories; and Un Lun Dun, his New York Times best-seling book for younger readers.",
-      "candidates": [
-        "sealing",
-        "seeing",
-        "seeling",
-        "selling",
-        "sewing",
-        "sexing",
-        "sling",
-        "soling"
-      ],
-      "target_start": 105
     }
   ],
   "decisions": [
@@ -53573,7 +52948,7 @@
         "til"
       ],
       "context": " Nothing is stil like the dead are stil.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " “See if she was stil alive, they said.”",
         "\n \n“It was stil dark.”",
@@ -53603,7 +52978,7 @@
         "til"
       ],
       "context": " Nothing is stil like the dead are stil.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " “See if she was stil alive, they said.”",
         "\n \n“It was stil dark.”",
@@ -53760,7 +53135,7 @@
         "wet"
       ],
       "context": " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " Neither he nor any of his companions looked wel.",
         " I did not know the area wel.",
@@ -53790,7 +53165,7 @@
         "til"
       ],
       "context": " “See if she was stil alive, they said.”",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         "\n \n“It was stil dark.”",
@@ -54024,7 +53399,7 @@
         "wet"
       ],
       "context": " Neither he nor any of his companions looked wel.",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " I did not know the area wel.",
@@ -54090,7 +53465,7 @@
         "til"
       ],
       "context": "\n \n“It was stil dark.”",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -54501,7 +53876,7 @@
         "til"
       ],
       "context": " Got any contacts here stil?”",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -54813,7 +54188,7 @@
         "follow"
       ],
       "context": "\n \nWhat was troubling was less the trend to sensation, nor even the irritating behaviour of the new press’s young writers, but more their tendency to dutifuly folow a script written before they were born.",
-      "source_occurrence_count": 12,
+      "source_occurrence_count": 11,
       "other_occurrences": [
         " Wel, onward, folow your nose.",
         " Even with the others, he granted me the leeway to folow Fulana Detail.",
@@ -54976,7 +54351,7 @@
         "wet"
       ],
       "context": " I did not know the area wel.",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -55125,7 +54500,7 @@
         "wet"
       ],
       "context": " That trade had been doing wel, as wel as anything did in the city for some years, hand-downs polished and spruced as people emptied their apartments of heirlooms for a few Besźmarques.",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -55166,7 +54541,7 @@
         "wet"
       ],
       "context": " That trade had been doing wel, as wel as anything did in the city for some years, hand-downs polished and spruced as people emptied their apartments of heirlooms for a few Besźmarques.",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -55480,7 +54855,7 @@
         "til"
       ],
       "context": " At some point during that time—and don’t ask for anything more exact because you aren’t going to get it beyond ‘stil dark’—one of the girls sees that van come up onto the grass to the skate park.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -55521,7 +54896,7 @@
         "follow"
       ],
       "context": " Wel, onward, folow your nose.",
-      "source_occurrence_count": 12,
+      "source_occurrence_count": 11,
       "other_occurrences": [
         "\n \nWhat was troubling was less the trend to sensation, nor even the irritating behaviour of the new press’s young writers, but more their tendency to dutifuly folow a script written before they were born.",
         " Even with the others, he granted me the leeway to folow Fulana Detail.",
@@ -55543,48 +54918,12 @@
         "follow"
       ],
       "context": " Even with the others, he granted me the leeway to folow Fulana Detail.",
-      "source_occurrence_count": 12,
+      "source_occurrence_count": 11,
       "other_occurrences": [
         "\n \nWhat was troubling was less the trend to sensation, nor even the irritating behaviour of the new press’s young writers, but more their tendency to dutifuly folow a script written before they were born.",
         " Wel, onward, folow your nose.",
         " If I were political I would not in any circumstances folow his lead."
       ]
-    },
-    {
-      "offset": 26074,
-      "original": "paned",
-      "expected": "",
-      "choice": "KEEP",
-      "is_correction": false,
-      "correct_target_candidate_position": null,
-      "selected_allowed_choice_position": 21,
-      "keep_position": 21,
-      "candidate_count": 20,
-      "candidates_in_prompt_order": [
-        "caned",
-        "maned",
-        "paced",
-        "paged",
-        "pained",
-        "paled",
-        "pane",
-        "panel",
-        "panes",
-        "panned",
-        "panted",
-        "pared",
-        "paved",
-        "pawed",
-        "pawned",
-        "payed",
-        "pined",
-        "planed",
-        "pwned",
-        "waned"
-      ],
-      "context": " Few antique Besź stylings, few steep roofs or many-paned windows: these were hobbled factories and warehouses.",
-      "source_occurrence_count": 1,
-      "other_occurrences": []
     },
     {
       "offset": 27266,
@@ -55705,29 +55044,6 @@
       ]
     },
     {
-      "offset": 28399,
-      "original": "deco",
-      "expected": "",
-      "choice": "KEEP",
-      "is_correction": false,
-      "correct_target_candidate_position": null,
-      "selected_allowed_choice_position": 8,
-      "keep_position": 8,
-      "candidate_count": 7,
-      "candidates_in_prompt_order": [
-        "dec",
-        "deck",
-        "decor",
-        "decoy",
-        "decs",
-        "demo",
-        "eco"
-      ],
-      "context": " She took us through a darkened place where the balance of crosshatch shifted, and we were silent until the streetlamps around us became again taler and familiarly deco-angled.",
-      "source_occurrence_count": 1,
-      "other_occurrences": []
-    },
-    {
       "offset": 28516,
       "original": "wals",
       "expected": "walls",
@@ -55792,7 +55108,7 @@
         "soling"
       ],
       "context": " Under those lights—the street we were on visible in a perspective curve away from us—women stood by the wals seling sex.",
-      "source_occurrence_count": 5,
+      "source_occurrence_count": 4,
       "other_occurrences": [
         " He had been off radar since, but was, according to hurried intel, a tradesman seling bits and pieces in the city’s many markets, as wel as three days a week from a shop in Mashlin, in western Besźel.",
         " A gang in western Besźel had started seling drugs purified from Ul Qoman medicines.",
@@ -55847,7 +55163,7 @@
         "til"
       ],
       "context": "\n \n“She’s stil a question mark.”",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -55972,36 +55288,6 @@
         " Under those lights—the street we were on visible in a perspective curve away from us—women stood by the wals seling sex.",
         "\n \nWe puled him out of the office, a too-warm dusty room above the shop, industrial calendars and faded patches on the wals between filing cabinets.",
         "\n \nKhurusch was a fatly muscular man in a checked shirt as faded and dusty looking as his office wals."
-      ]
-    },
-    {
-      "offset": 33779,
-      "original": "spil",
-      "expected": "spill",
-      "choice": "spill",
-      "is_correction": true,
-      "correct_target_candidate_position": 6,
-      "selected_allowed_choice_position": 6,
-      "keep_position": 12,
-      "candidate_count": 11,
-      "candidates_in_prompt_order": [
-        "sail",
-        "soil",
-        "spic",
-        "spiel",
-        "spile",
-        "spill",
-        "spilt",
-        "spin",
-        "spit",
-        "spiv",
-        "spoil"
-      ],
-      "context": "\n \nDirt seemed to lurk in the room’s corners, on the edges of its workstations: but once I had run a finger along a grubby-looking groove by the raised spil-stopper, and it had come back clean.",
-      "source_occurrence_count": 3,
-      "other_occurrences": [
-        " In circumstances other than the various acute and unarguable breaches—of crime, accident or disaster (chemical spil, gas explosion, a mentaly il attacker attacking across the municipal boundary)—the committee vetted al potential invocations\n \n—which were, after al, al circumstances in which Besźel and Ul Qoma would denude themselves of any powers.",
-        " I didn’t see you rushing to spil whatever shit you found out from UlHuan at the dig, and he should have the choicest info—he is the bloody government mole, isn’t he?"
       ]
     },
     {
@@ -56266,10 +55552,8 @@
         "soul"
       ],
       "context": " “Hit her on the left of her skul.",
-      "source_occurrence_count": 2,
-      "other_occurrences": [
-        " Like a skul-and-crossbones."
-      ]
+      "source_occurrence_count": 1,
+      "other_occurrences": []
     },
     {
       "offset": 37769,
@@ -56299,10 +55583,10 @@
     {
       "offset": 38155,
       "original": "milimetres",
-      "expected": "",
+      "expected": "millimetres",
       "choice": "millimetres",
       "is_correction": true,
-      "correct_target_candidate_position": null,
+      "correct_target_candidate_position": 1,
       "selected_allowed_choice_position": 1,
       "keep_position": 2,
       "candidate_count": 1,
@@ -56828,7 +56112,7 @@
         "wet"
       ],
       "context": " The smears had been on her face as wel as her body, not concentrated on her hands: she had not tried to push the rubbish away from her, or protect her head.",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -56880,7 +56164,7 @@
         "soling"
       ],
       "context": " He had been off radar since, but was, according to hurried intel, a tradesman seling bits and pieces in the city’s many markets, as wel as three days a week from a shop in Mashlin, in western Besźel.",
-      "source_occurrence_count": 5,
+      "source_occurrence_count": 4,
       "other_occurrences": [
         " Under those lights—the street we were on visible in a perspective curve away from us—women stood by the wals seling sex.",
         " A gang in western Besźel had started seling drugs purified from Ul Qoman medicines.",
@@ -56921,7 +56205,7 @@
         "wet"
       ],
       "context": " He had been off radar since, but was, according to hurried intel, a tradesman seling bits and pieces in the city’s many markets, as wel as three days a week from a shop in Mashlin, in western Besźel.",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -57371,7 +56655,7 @@
         "til"
       ],
       "context": " I was busy …”\n \n“We know how busy you are, Mik, and stil I ask, why didn’t you report it gone?”",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -58296,7 +57580,7 @@
         "til"
       ],
       "context": " The papers—both sides of the argument stil as if it were that, an argument—were al over the table.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -58435,7 +57719,7 @@
         "til"
       ],
       "context": " Anyway it got me thinking about what kind of people hide their identities, and while we’ve stil got any time I’d like to chase that a bit.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -58476,7 +57760,7 @@
         "wet"
       ],
       "context": " What I’m thinking is—hold on I’m just looking at some notes … Okay, might as wel start with unifs.",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -58709,7 +57993,7 @@
         "til"
       ],
       "context": " There are stil remains from those times in the heart of the town, when it was a port hiding a few kilometres up the river to shelter from the pirates of the shore.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -58739,7 +58023,7 @@
         "til"
       ],
       "context": " I am not a student of the Cleavage, but if I were I stil would not know.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -58837,40 +58121,6 @@
         "\n \n“You’re not doing anything ilegal talking to me.”",
         " And much more serious, it would be far worse than ilegal for me to pursue it, not only ilegal according to Besź codes—I would be in breach.",
         " Fulana-Marya’s face was wineglass-ringed, as were the ilegal shit/shit/shit notes."
-      ]
-    },
-    {
-      "offset": 76293,
-      "original": "cack",
-      "expected": "",
-      "choice": "KEEP",
-      "is_correction": false,
-      "correct_target_candidate_position": null,
-      "selected_allowed_choice_position": 17,
-      "keep_position": 17,
-      "candidate_count": 16,
-      "candidates_in_prompt_order": [
-        "back",
-        "calk",
-        "cark",
-        "cask",
-        "clack",
-        "cock",
-        "crack",
-        "hack",
-        "jack",
-        "lack",
-        "mack",
-        "pack",
-        "rack",
-        "sack",
-        "tack",
-        "wack"
-      ],
-      "context": " Some had, mostly cack-handedly, targeted nationalist intelectuals—bricks through windows and shit through doors.",
-      "source_occurrence_count": 2,
-      "other_occurrences": [
-        " So take comfort in the fact that no matter how cack-handed you were, you more or less convinced them this was a case of breach."
       ]
     },
     {
@@ -58980,30 +58230,11 @@
         "til"
       ],
       "context": " Behind the northern buildings were industrial yards, and beyond them a curl in the river, where docks used to bustle and where their iron skeletons stil graveyard lay.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
         "\n \n“It was stil dark.”"
-      ]
-    },
-    {
-      "offset": 79136,
-      "original": "colapsing",
-      "expected": "collapsing",
-      "choice": "collapsing",
-      "is_correction": true,
-      "correct_target_candidate_position": 1,
-      "selected_allowed_choice_position": 1,
-      "keep_position": 2,
-      "candidate_count": 1,
-      "candidates_in_prompt_order": [
-        "collapsing"
-      ],
-      "context": " The once-colapsing Ul Qoma rookeries, crenelated and lumpenbaroque (not that I saw them—I unsaw carefuly, but they stil registered a little, ilicitly, and I remembered the styles from photographs), were renovated, the sites of galeries and .",
-      "source_occurrence_count": 2,
-      "other_occurrences": [
-        " She was colapsing al over the place."
       ]
     },
     {
@@ -59072,7 +58303,7 @@
         "til"
       ],
       "context": " The once-colapsing Ul Qoma rookeries, crenelated and lumpenbaroque (not that I saw them—I unsaw carefuly, but they stil registered a little, ilicitly, and I remembered the styles from photographs), were renovated, the sites of galeries and .",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -59197,7 +58428,7 @@
         "til"
       ],
       "context": " When I stil said nothing she shook her head and led me inside.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -59468,7 +58699,7 @@
         "wet"
       ],
       "context": " She’d talk in Besź or Ilitan\n \n—or, wel, the root.",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -59509,7 +58740,7 @@
         "wet"
       ],
       "context": " We’ve got pamphlets and old books on … wel on the cities, a lot of stuff they don’t stock in other places.”",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -59625,7 +58856,7 @@
         "wet"
       ],
       "context": " Did she dress wel?",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -59797,7 +59028,7 @@
         "wet"
       ],
       "context": " “You’re into this stuff you know you’re skirting with … wel, you know you step out of line you’re going to get serious trouble.",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -60275,27 +59506,6 @@
       "other_occurrences": []
     },
     {
-      "offset": 99297,
-      "original": "dweler",
-      "expected": "dweller",
-      "choice": "dweller",
-      "is_correction": true,
-      "correct_target_candidate_position": 2,
-      "selected_allowed_choice_position": 2,
-      "keep_position": 3,
-      "candidate_count": 2,
-      "candidates_in_prompt_order": [
-        "dueler",
-        "dweller"
-      ],
-      "context": "\n \nVery occasionaly a young Ul Qoman who does not know the area of their city that Ul Qomatown crosshatches wil blunder up to ask directions of an ethnicaly Ul Qoman Besźel-dweler, thinking them his or her compatriots.",
-      "source_occurrence_count": 3,
-      "other_occurrences": [
-        " A Besź\n \ndweler cannot walk a few paces next door into an alter house without breach.",
-        "\n \nHow expert a citizen, how consummate an urban dweler and observer, to mediate those milion unnoticed mannerisms that marked out civic specificity, to refuse either aggregate of behaviours."
-      ]
-    },
-    {
       "offset": 99449,
       "original": "normaly",
       "expected": "normally",
@@ -60477,7 +59687,7 @@
         "til"
       ],
       "context": " They’re stil freaking out about those few poor sods?”",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -60591,10 +59801,10 @@
     {
       "offset": 106827,
       "original": "buly",
-      "expected": "",
+      "expected": "bully",
       "choice": "burly",
       "is_correction": true,
-      "correct_target_candidate_position": null,
+      "correct_target_candidate_position": 6,
       "selected_allowed_choice_position": 8,
       "keep_position": 14,
       "candidate_count": 13,
@@ -60741,7 +59951,7 @@
         "soling"
       ],
       "context": " A gang in western Besźel had started seling drugs purified from Ul Qoman medicines.",
-      "source_occurrence_count": 5,
+      "source_occurrence_count": 4,
       "other_occurrences": [
         " Under those lights—the street we were on visible in a perspective curve away from us—women stood by the wals seling sex.",
         " He had been off radar since, but was, according to hurried intel, a tradesman seling bits and pieces in the city’s many markets, as wel as three days a week from a shop in Mashlin, in western Besźel.",
@@ -60782,7 +59992,7 @@
         "wet"
       ],
       "context": " There is a short stretch in the north of Besźel where the tracks themselves crosshatch with and serve also as Ul Qoman tracks; and the miles of north-seeking railroads leading out of both city-states, joining us to our northern neighbours through the mountain gash, are also shared, to our borders, where they become a single line in existential legality as wel as mere metal fact: up to those national edges, the track was two juridical railroads.",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -61460,7 +60670,7 @@
         "til"
       ],
       "context": " At the edges of the crisis zone the Besź and, I could stil not fail to see, Ul Qoman police were pushing away the curious in their own cities, taping off the area, closing out outsiders, sealing off a zone inside of which, their quick actions stil visible though child-me so afraid to see them, Breach, organising, cauterising, restoring.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -61490,7 +60700,7 @@
         "til"
       ],
       "context": " At the edges of the crisis zone the Besź and, I could stil not fail to see, Ul Qoman police were pushing away the curious in their own cities, taping off the area, closing out outsiders, sealing off a zone inside of which, their quick actions stil visible though child-me so afraid to see them, Breach, organising, cauterising, restoring.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -61661,7 +60871,7 @@
         "wet"
       ],
       "context": " The oil paintings are wel executed but as if without antecedent, bloodlessly general.",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -61700,7 +60910,7 @@
         "follow"
       ],
       "context": " If I were political I would not in any circumstances folow his lead.",
-      "source_occurrence_count": 12,
+      "source_occurrence_count": 11,
       "other_occurrences": [
         "\n \nWhat was troubling was less the trend to sensation, nor even the irritating behaviour of the new press’s young writers, but more their tendency to dutifuly folow a script written before they were born.",
         " Wel, onward, folow your nose.",
@@ -61749,9 +60959,8 @@
         "spoil"
       ],
       "context": " In circumstances other than the various acute and unarguable breaches—of crime, accident or disaster (chemical spil, gas explosion, a mentaly il attacker attacking across the municipal boundary)—the committee vetted al potential invocations\n \n—which were, after al, al circumstances in which Besźel and Ul Qoma would denude themselves of any powers.",
-      "source_occurrence_count": 3,
+      "source_occurrence_count": 2,
       "other_occurrences": [
-        "\n \nDirt seemed to lurk in the room’s corners, on the edges of its workstations: but once I had run a finger along a grubby-looking groove by the raised spil-stopper, and it had come back clean.",
         " I didn’t see you rushing to spil whatever shit you found out from UlHuan at the dig, and he should have the choicest info—he is the bloody government mole, isn’t he?"
       ]
     },
@@ -61813,10 +61022,8 @@
         "facts"
       ],
       "context": "\n \nEven after the acute events, with which no one sane could argue, the representatives of the two cities on the committee would carefuly examine ex post facto justifications they commissioned for Breach’s interventions.",
-      "source_occurrence_count": 2,
-      "other_occurrences": [
-        " The task, that post-facto vindication of a dead project, destroyed."
-      ]
+      "source_occurrence_count": 1,
+      "other_occurrences": []
     },
     {
       "offset": 128336,
@@ -61890,7 +61097,7 @@
         "wet"
       ],
       "context": " I mean, as wel as being a fascist he’s just not very clever.",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -62000,9 +61207,8 @@
         "dweller"
       ],
       "context": " A Besź\n \ndweler cannot walk a few paces next door into an alter house without breach.",
-      "source_occurrence_count": 3,
+      "source_occurrence_count": 2,
       "other_occurrences": [
-        "\n \nVery occasionaly a young Ul Qoman who does not know the area of their city that Ul Qomatown crosshatches wil blunder up to ask directions of an ethnicaly Ul Qoman Besźel-dweler, thinking them his or her compatriots.",
         "\n \nHow expert a citizen, how consummate an urban dweler and observer, to mediate those milion unnoticed mannerisms that marked out civic specificity, to refuse either aggregate of behaviours."
       ]
     },
@@ -62146,7 +61352,7 @@
         "wet"
       ],
       "context": " They were always dead when we picked them up, and we said the little airborne trip through Ul Qoma had kiled them, though it might just as wel have been the landing.",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -62176,7 +61382,7 @@
         "til"
       ],
       "context": "\n \n—but stil, though I had not been I had seen film of the newish Ul Qoma Airport, sixteen or seventeen miles southeast, across Bulkya Sound from Lestov, and it got vastly more traffic than us, though their visitor conditions were not less strenuous than our own.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -62853,7 +62059,7 @@
         "wet"
       ],
       "context": " “She was doing real wel.",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -62913,7 +62119,7 @@
         "til"
       ],
       "context": "\n \n“The third city,” Corwi said in Besź to Thacker, who stil furrowed his face.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -62998,7 +62204,7 @@
         "wet"
       ],
       "context": "\n \n“They worked wel together?”",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -63306,7 +62512,7 @@
         "til"
       ],
       "context": " But stil.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -63347,7 +62553,7 @@
         "wet"
       ],
       "context": " Al of whom are at each other’s throats as wel.",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -63507,23 +62713,6 @@
       ]
     },
     {
-      "offset": 158313,
-      "original": "holow",
-      "expected": "hollow",
-      "choice": "hollow",
-      "is_correction": true,
-      "correct_target_candidate_position": 1,
-      "selected_allowed_choice_position": 1,
-      "keep_position": 2,
-      "candidate_count": 1,
-      "candidates_in_prompt_order": [
-        "hollow"
-      ],
-      "context": " A long holow-acousticked pause.",
-      "source_occurrence_count": 1,
-      "other_occurrences": []
-    },
-    {
       "offset": 158580,
       "original": "coleague",
       "expected": "colleague",
@@ -63653,7 +62842,7 @@
         "til"
       ],
       "context": "\n \n“I’m afraid I’m caling internationaly, Professor; I’m stil in Besźel.”",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -63948,7 +63137,7 @@
         "til"
       ],
       "context": " She played her cards pretty close, so I was never sure month to month where she stood exactly on the issue, but she stil had a couple of years to make up her mind.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -64012,7 +63201,7 @@
         "wet"
       ],
       "context": " Wel, it caused a little stink because at that time she was very into Orciny, totaly—she was a little Bowdenite, and the paper she gave didn’t go down very wel.",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -64022,10 +63211,10 @@
     {
       "offset": 165231,
       "original": "bels",
-      "expected": "",
+      "expected": "bells",
       "choice": "bells",
       "is_correction": true,
-      "correct_target_candidate_position": null,
+      "correct_target_candidate_position": 10,
       "selected_allowed_choice_position": 10,
       "keep_position": 20,
       "candidate_count": 19,
@@ -64080,7 +63269,7 @@
         "til"
       ],
       "context": " I guess it’s not a surprise you haven’t seen it; it’s stil ilegal.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -64161,7 +63350,7 @@
         "wet"
       ],
       "context": " In some ways it was a briliant piece of work—he did some fantastic archival investigations, and saw some analogies and connections that are …\n \nwel, stil pretty remarkable.",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -64191,7 +63380,7 @@
         "til"
       ],
       "context": " In some ways it was a briliant piece of work—he did some fantastic archival investigations, and saw some analogies and connections that are …\n \nwel, stil pretty remarkable.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -64292,7 +63481,7 @@
         "til"
       ],
       "context": " And he went further-said that Orciny wasn’t just somewhere that had existed in the gaps between Qoma and Besźel since their foundings or coming together or splitting (I can’t remember where he stood on the Cleavage issue): he said it was stil here.”",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -64322,7 +63511,7 @@
         "til"
       ],
       "context": " They’re stil debating that, I don’t doubt, on the conspiracy theory websites.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -64348,44 +63537,6 @@
       "other_occurrences": [
         "\n \n“Bol Ye’an’s run by a bunch of archaeologists from Prince of Wales University in Canada, which is where Geary was enroled."
       ]
-    },
-    {
-      "offset": 167592,
-      "original": "avant",
-      "expected": "",
-      "choice": "KEEP",
-      "is_correction": false,
-      "correct_target_candidate_position": null,
-      "selected_allowed_choice_position": 4,
-      "keep_position": 4,
-      "candidate_count": 3,
-      "candidates_in_prompt_order": [
-        "avast",
-        "avaunt",
-        "savant"
-      ],
-      "context": " My work’s not as avant-garde as hers.”",
-      "source_occurrence_count": 1,
-      "other_occurrences": []
-    },
-    {
-      "offset": 167598,
-      "original": "garde",
-      "expected": "",
-      "choice": "KEEP",
-      "is_correction": false,
-      "correct_target_candidate_position": null,
-      "selected_allowed_choice_position": 4,
-      "keep_position": 4,
-      "candidate_count": 3,
-      "candidates_in_prompt_order": [
-        "barde",
-        "gard",
-        "garden"
-      ],
-      "context": " My work’s not as avant-garde as hers.”",
-      "source_occurrence_count": 1,
-      "other_occurrences": []
     },
     {
       "offset": 167644,
@@ -64494,7 +63645,7 @@
         "wet"
       ],
       "context": " My more philosophicaly oriented coleagues would … wel, I wouldn’t trust many of them to brush the dirt off an amphora.”",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -64735,7 +63886,7 @@
         "wet"
       ],
       "context": " It is very hard to prove that the shy cold-weather lizards in cracks in Besź wals can live in Besźel only, as frequently claimed: certainly they die if exported into Ul Qoma (even more gently than by children’s hands), but they tend to do so in Besź captivity as wel.",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -64825,7 +63976,7 @@
         "til"
       ],
       "context": "\n \nHe had, she told me, few students, and not much of a teaching load, but I stil could not get hold of him on the number she gave me.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -64943,7 +64094,7 @@
         "wet"
       ],
       "context": " We al learn to tactfuly avoid our neighbour’s emergency vehicles, as wel as our own.)",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -64984,7 +64135,7 @@
         "wet"
       ],
       "context": " Our embassy in the US would already be informed, as wel as the representatives in Ul Qoma, and a no visa flagged in their names on both our systems.",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -65084,7 +64235,7 @@
         "til"
       ],
       "context": " “Then, and I stil can’t see anything properly, whoever’s speaking’s gone.”",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -65135,7 +64286,7 @@
         "til"
       ],
       "context": "\n \nShe looked stil as if she might cry; then she glanced at her supine husband and her stance changed.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -65476,30 +64627,12 @@
         "wet"
       ],
       "context": " Their efforts to claim the street were so overt they might as wel have been pissing musk.",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
         " I did not know the area wel."
       ]
-    },
-    {
-      "offset": 185268,
-      "original": "aristo",
-      "expected": "",
-      "choice": "KEEP",
-      "is_correction": false,
-      "correct_target_candidate_position": null,
-      "selected_allowed_choice_position": 3,
-      "keep_position": 3,
-      "candidate_count": 2,
-      "candidates_in_prompt_order": [
-        "ariosto",
-        "arista"
-      ],
-      "context": " Bodybuilder, several men with cropped hair, one affecting an antique Besź-aristo cut like a fussy mulet.",
-      "source_occurrence_count": 1,
-      "other_occurrences": []
     },
     {
       "offset": 185292,
@@ -65705,7 +64838,7 @@
         "til"
       ],
       "context": " Mulet seemed minded to, in response to my provocations, but Bodybuilder said, “Leave it, Caczos,” and the man shut up, and only watched us from behind the bigger man’s back, and the other who had spoken remonstrated with them quietly and they backed a few feet away but stil watched me.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -65872,7 +65005,7 @@
         "wet"
       ],
       "context": "\n \nShe’s not been working on Orciny for years—might as wel have admitted the whole thing was a blind, for goodness’ sake!",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -65967,7 +65100,7 @@
         "til"
       ],
       "context": " She was stil a Fulana Detail when I saw it.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -66008,7 +65141,7 @@
         "wet"
       ],
       "context": " “Ah wel,” I said.",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -66096,10 +65229,10 @@
     {
       "offset": 195040,
       "original": "buly",
-      "expected": "",
+      "expected": "bully",
       "choice": "burly",
       "is_correction": true,
-      "correct_target_candidate_position": null,
+      "correct_target_candidate_position": 6,
       "selected_allowed_choice_position": 8,
       "keep_position": 14,
       "candidate_count": 13,
@@ -66172,7 +65305,7 @@
         "til"
       ],
       "context": " I just thought you seemed … We’re stil chasing stuff, I wondered if you were wishing you could … I wasn’t expecting to do any more of this.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -66255,7 +65388,7 @@
         "til"
       ],
       "context": " You’re stil on the case.”",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -66281,40 +65414,6 @@
         " “This is bulshit, man,” the boy who was not Vilyem said, uncertainly.",
         "\n \nI was older than that when I looked up to see the bloody result of that breaching accident, and remember remembering those arcana, and that they were bulshit.",
         " “This is bulshit."
-      ]
-    },
-    {
-      "offset": 199722,
-      "original": "cack",
-      "expected": "",
-      "choice": "KEEP",
-      "is_correction": false,
-      "correct_target_candidate_position": null,
-      "selected_allowed_choice_position": 17,
-      "keep_position": 17,
-      "candidate_count": 16,
-      "candidates_in_prompt_order": [
-        "back",
-        "calk",
-        "cark",
-        "cask",
-        "clack",
-        "cock",
-        "crack",
-        "hack",
-        "jack",
-        "lack",
-        "mack",
-        "pack",
-        "rack",
-        "sack",
-        "tack",
-        "wack"
-      ],
-      "context": " So take comfort in the fact that no matter how cack-handed you were, you more or less convinced them this was a case of breach.",
-      "source_occurrence_count": 2,
-      "other_occurrences": [
-        " Some had, mostly cack-handedly, targeted nationalist intelectuals—bricks through windows and shit through doors."
       ]
     },
     {
@@ -66482,7 +65581,7 @@
         "til"
       ],
       "context": " It was no DVD, this, the paused image was a fug of ghost lines and crackles, the stuttering van not realy stil but trembling like some troubled electron between two locations.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -66766,7 +65865,7 @@
         "til"
       ],
       "context": " Throw felid or cocaine or guns from your Besź rear window across a crosshatched yard into an Ul Qoman garden for your contact to pick up—that is breach, and Breach wil get you, and it would stil be Breach if you threw bread or feathers.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -67061,7 +66160,7 @@
         "til"
       ],
       "context": " We’re both pissed off that you are stil on this case.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -67303,44 +66402,6 @@
       ]
     },
     {
-      "offset": 211843,
-      "original": "tête",
-      "expected": "",
-      "choice": "KEEP",
-      "is_correction": false,
-      "correct_target_candidate_position": null,
-      "selected_allowed_choice_position": 4,
-      "keep_position": 4,
-      "candidate_count": 3,
-      "candidates_in_prompt_order": [
-        "fête",
-        "tate",
-        "tote"
-      ],
-      "context": "\n \n“Borlú, I know only that Syedr had just heard about the previous day’s tête-à-tête and was aghast to hear that he’d been mentioned, phoned in no smal spleen to threaten various sanctions against you for slander should his name come up again in any such context, et cetera.",
-      "source_occurrence_count": 2,
-      "other_occurrences": []
-    },
-    {
-      "offset": 211850,
-      "original": "tête",
-      "expected": "",
-      "choice": "KEEP",
-      "is_correction": false,
-      "correct_target_candidate_position": null,
-      "selected_allowed_choice_position": 4,
-      "keep_position": 4,
-      "candidate_count": 3,
-      "candidates_in_prompt_order": [
-        "fête",
-        "tate",
-        "tote"
-      ],
-      "context": "\n \n“Borlú, I know only that Syedr had just heard about the previous day’s tête-à-tête and was aghast to hear that he’d been mentioned, phoned in no smal spleen to threaten various sanctions against you for slander should his name come up again in any such context, et cetera.",
-      "source_occurrence_count": 2,
-      "other_occurrences": []
-    },
-    {
       "offset": 211917,
       "original": "smal",
       "expected": "small",
@@ -67363,47 +66424,6 @@
         " By chance or not he stood next to a pinboard to which was attached among the postcards and memos a smal gaudy shahada.",
         " The body was a legal assistant in a smal practice in Gyedar borough, who had not been seen for days; or she was, an anonymous voice insisted, “a tart caled Rosyn ‘The Pout,’\n \nand that’s al you get from me.”",
         "\n \nThe occasional import, on a very smal scale."
-      ]
-    },
-    {
-      "offset": 212125,
-      "original": "cul",
-      "expected": "",
-      "choice": "KEEP",
-      "is_correction": false,
-      "correct_target_candidate_position": null,
-      "selected_allowed_choice_position": 23,
-      "keep_position": 23,
-      "candidate_count": 22,
-      "candidates_in_prompt_order": [
-        "cal",
-        "caul",
-        "cl",
-        "cml",
-        "col",
-        "cpl",
-        "cu",
-        "cub",
-        "cud",
-        "cue",
-        "cull",
-        "culm",
-        "cult",
-        "cum",
-        "cup",
-        "cur",
-        "curl",
-        "cut",
-        "ful",
-        "jul",
-        "pul",
-        "ul"
-      ],
-      "context": " I don’t know and don’t want to what led to that particular little investigative cul-de-sac, but you might ask yourself about the parameters of coincidence, Borlú.",
-      "source_occurrence_count": 3,
-      "other_occurrences": [
-        " I walked quickly through the byway meanders of the project, between its bins and cars, graffiti and children’s playgrounds, until I made it out of cul-de-sac land into the streetscape of Ul Qoma, and Besźel.",
-        " Perhaps he did not because there were crosshatched crowds he would have to negotiate on both pavements, perhaps his body rebeled at dead ends, cul-de-sacs, while pursued."
       ]
     },
     {
@@ -67486,25 +66506,6 @@
         " And much more serious, it would be far worse than ilegal for me to pursue it, not only ilegal according to Besź codes—I would be in breach.",
         " Fulana-Marya’s face was wineglass-ringed, as were the ilegal shit/shit/shit notes."
       ]
-    },
-    {
-      "offset": 213980,
-      "original": "anarcho",
-      "expected": "",
-      "choice": "KEEP",
-      "is_correction": false,
-      "correct_target_candidate_position": null,
-      "selected_allowed_choice_position": 4,
-      "keep_position": 4,
-      "candidate_count": 3,
-      "candidates_in_prompt_order": [
-        "anarch",
-        "anarchs",
-        "anarchy"
-      ],
-      "context": "\n \nIt was published by a long-gone anarcho-hippy press, though judging by the tone of the opening pages it was far drier than its florid, druggy cover would suggest.",
-      "source_occurrence_count": 1,
-      "other_occurrences": []
     },
     {
       "offset": 214083,
@@ -67871,7 +66872,7 @@
         "til"
       ],
       "context": " That someone who needed to pick up a body from Ul Qoma just happened to steal a van with pass papers stil in it, waiting?",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -67990,7 +66991,7 @@
         "follow"
       ],
       "context": " I motioned her to folow me to the corner of the room, warning Khurusch with a pointed finger to stay put.",
-      "source_occurrence_count": 12,
+      "source_occurrence_count": 11,
       "other_occurrences": [
         "\n \nWhat was troubling was less the trend to sensation, nor even the irritating behaviour of the new press’s young writers, but more their tendency to dutifuly folow a script written before they were born.",
         " Wel, onward, folow your nose.",
@@ -68152,7 +67153,7 @@
         "til"
       ],
       "context": " Do we know if these other two stil have their passes?”",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -68367,7 +67368,7 @@
         "wet"
       ],
       "context": " Had I been a tourist or trader wanting a day-pass, passage might wel have been quicker and questioning more cursory.",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -68822,7 +67823,7 @@
         "til"
       ],
       "context": "\n \nSome of the ugliest recent works had even been demolished, but stil the traditional baroque curlicues of Ul Qoma’s heritage sights were made almost pitiful by their giant young neighbours.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -69064,10 +68065,8 @@
         "collapsing"
       ],
       "context": " She was colapsing al over the place.",
-      "source_occurrence_count": 2,
-      "other_occurrences": [
-        " The once-colapsing Ul Qoma rookeries, crenelated and lumpenbaroque (not that I saw them—I unsaw carefuly, but they stil registered a little, ilicitly, and I remembered the styles from photographs), were renovated, the sites of galeries and ."
-      ]
+      "source_occurrence_count": 1,
+      "other_occurrences": []
     },
     {
       "offset": 249975,
@@ -69375,7 +68374,7 @@
         "til"
       ],
       "context": "\n \n“I’m stil not convinced she’s actualy … no, I’m not alowed to say that, am I?",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -69455,7 +68454,7 @@
         "til"
       ],
       "context": " But if she’s stil gone tomorrow, and not answering her email or her messages or anything, then it’s looking worse, I grant you.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -69514,7 +68513,7 @@
         "wet"
       ],
       "context": " Aware that I was crisscrossing Besźel streets I knew wel, streets mostly of very different character than their Ul Qoman topolgangers.",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -69863,7 +68862,7 @@
         "til"
       ],
       "context": " At the northern end of the park, where the ruins themselves were, what looked at first like a wasteland, was scrub punctuated with old stones of falen temples, canvas-covered walkways linking marquees and prefab office buildings in some of which lights were stil on.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -70126,7 +69125,7 @@
         "wet"
       ],
       "context": " I don’t know many of the students myself, not wel.",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -70495,88 +69494,6 @@
       ]
     },
     {
-      "offset": 269252,
-      "original": "wel",
-      "expected": "well",
-      "choice": "well",
-      "is_correction": true,
-      "correct_target_candidate_position": 18,
-      "selected_allowed_choice_position": 18,
-      "keep_position": 22,
-      "candidate_count": 21,
-      "candidates_in_prompt_order": [
-        "bel",
-        "del",
-        "eel",
-        "el",
-        "gel",
-        "hel",
-        "mel",
-        "rel",
-        "tel",
-        "vel",
-        "we",
-        "weal",
-        "web",
-        "wed",
-        "wee",
-        "wei",
-        "weld",
-        "well",
-        "welt",
-        "wen",
-        "wet"
-      ],
-      "context": " Only Isabele Nancy, a tal wel-dressed woman with two pairs of glasses of different prescriptions on chains around her neck, was aware that Yolanda had disappeared.",
-      "source_occurrence_count": 54,
-      "other_occurrences": [
-        " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
-        " Neither he nor any of his companions looked wel.",
-        " I did not know the area wel."
-      ]
-    },
-    {
-      "offset": 269671,
-      "original": "wel",
-      "expected": "well",
-      "choice": "well",
-      "is_correction": true,
-      "correct_target_candidate_position": 18,
-      "selected_allowed_choice_position": 18,
-      "keep_position": 22,
-      "candidate_count": 21,
-      "candidates_in_prompt_order": [
-        "bel",
-        "del",
-        "eel",
-        "el",
-        "gel",
-        "hel",
-        "mel",
-        "rel",
-        "tel",
-        "vel",
-        "we",
-        "weal",
-        "web",
-        "wed",
-        "wee",
-        "wei",
-        "weld",
-        "well",
-        "welt",
-        "wen",
-        "wet"
-      ],
-      "context": " I get the sense she was wel-known here, if not by your boss.”",
-      "source_occurrence_count": 54,
-      "other_occurrences": [
-        " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
-        " Neither he nor any of his companions looked wel.",
-        " I did not know the area wel."
-      ]
-    },
-    {
       "offset": 270152,
       "original": "ilegitimate",
       "expected": "illegitimate",
@@ -70796,64 +69713,6 @@
       ]
     },
     {
-      "offset": 274127,
-      "original": "bric",
-      "expected": "",
-      "choice": "brick",
-      "is_correction": true,
-      "correct_target_candidate_position": null,
-      "selected_allowed_choice_position": 5,
-      "keep_position": 14,
-      "candidate_count": 13,
-      "candidates_in_prompt_order": [
-        "baric",
-        "bic",
-        "boric",
-        "brice",
-        "brick",
-        "brie",
-        "brig",
-        "brim",
-        "brio",
-        "bris",
-        "brit",
-        "eric",
-        "uric"
-      ],
-      "context": " A hypothetical civilisation before Ul Qoma and Besźel that systematicaly dug up al artefacts in the region, from milennia ago to their own grandmother’s bric-a-brac, mixed them al up and buried them again or chucked them away.”",
-      "source_occurrence_count": 1,
-      "other_occurrences": []
-    },
-    {
-      "offset": 274134,
-      "original": "brac",
-      "expected": "",
-      "choice": "KEEP",
-      "is_correction": false,
-      "correct_target_candidate_position": null,
-      "selected_allowed_choice_position": 14,
-      "keep_position": 14,
-      "candidate_count": 13,
-      "candidates_in_prompt_order": [
-        "bra",
-        "brace",
-        "brach",
-        "bract",
-        "brad",
-        "brae",
-        "brag",
-        "bran",
-        "bras",
-        "brat",
-        "braw",
-        "bray",
-        "wrac"
-      ],
-      "context": " A hypothetical civilisation before Ul Qoma and Besźel that systematicaly dug up al artefacts in the region, from milennia ago to their own grandmother’s bric-a-brac, mixed them al up and buried them again or chucked them away.”",
-      "source_occurrence_count": 1,
-      "other_occurrences": []
-    },
-    {
       "offset": 274418,
       "original": "stil",
       "expected": "still",
@@ -70876,7 +69735,7 @@
         "til"
       ],
       "context": " Just one we’re stil not very clear on.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -70898,7 +69757,7 @@
         "follow"
       ],
       "context": " We had to learn to stop trying to find and folow a sequence and just look.”",
-      "source_occurrence_count": 12,
+      "source_occurrence_count": 11,
       "other_occurrences": [
         "\n \nWhat was troubling was less the trend to sensation, nor even the irritating behaviour of the new press’s young writers, but more their tendency to dutifuly folow a script written before they were born.",
         " Wel, onward, folow your nose.",
@@ -70925,29 +69784,6 @@
         "speos",
         "spews",
         "spiels"
-      ],
-      "context": " No other culture in the region made any but the scantest, seductively vague references to the pre-Cleavage locals, these peculiar men and women, witch-citizens by fairy tale with spels that tainted their discards, who used astrolabes that would not have shamed Arzachel or the Middle Ages, dried-mud pots, stone axes that my flat-browed many-greats grandfather might have made, gears, intricately cast insect toys, and whose ruins underlay and dotted Ul Qoma and, occasionaly, Besźel.",
-      "source_occurrence_count": 1,
-      "other_occurrences": []
-    },
-    {
-      "offset": 274906,
-      "original": "browed",
-      "expected": "",
-      "choice": "KEEP",
-      "is_correction": false,
-      "correct_target_candidate_position": null,
-      "selected_allowed_choice_position": 8,
-      "keep_position": 8,
-      "candidate_count": 7,
-      "candidates_in_prompt_order": [
-        "bowed",
-        "brewed",
-        "browned",
-        "browsed",
-        "crowed",
-        "rowed",
-        "trowed"
       ],
       "context": " No other culture in the region made any but the scantest, seductively vague references to the pre-Cleavage locals, these peculiar men and women, witch-citizens by fairy tale with spels that tainted their discards, who used astrolabes that would not have shamed Arzachel or the Middle Ages, dried-mud pots, stone axes that my flat-browed many-greats grandfather might have made, gears, intricately cast insect toys, and whose ruins underlay and dotted Ul Qoma and, occasionaly, Besźel.",
       "source_occurrence_count": 1,
@@ -71134,7 +69970,7 @@
         "wet"
       ],
       "context": " You know as wel as I do that normaly it’s the first and only thing foreigners want to know about.",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -71188,7 +70024,7 @@
         "til"
       ],
       "context": " Granted this lot have gone a bit more native than most of their compatriots, but stil.”",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -71403,7 +70239,7 @@
         "til"
       ],
       "context": " He stil drummed his fingers on the edge of the table in a complicated rhythm I could not have mimicked, but he met my eyes, did not shift in his seat.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -71551,25 +70387,6 @@
         " It was strange not to unsee these people in formal Ul Qoma dress—men in colarless shirts and dark lapel-less jackets, the few women in spiral semiwraps in colours that would be contraband in Besźel.",
         " Trust to Breach, we grow up hearing, unsee and don’t mention the Ul Qoman pickpockets or muggers at work even if you notice, which you shouldn’t, from where you stand in Besźel, because breach is a worse transgression than theirs."
       ]
-    },
-    {
-      "offset": 284495,
-      "original": "jelus",
-      "expected": "",
-      "choice": "jesus",
-      "is_correction": true,
-      "correct_target_candidate_position": null,
-      "selected_allowed_choice_position": 3,
-      "keep_position": 4,
-      "candidate_count": 3,
-      "candidates_in_prompt_order": [
-        "jehus",
-        "jells",
-        "jesus"
-      ],
-      "context": " In Besźel, I knew—though I tried to unsee the Besź citizens doubtless descending from Yan-jelus Station of the overland transit, which was by chance a few scores of metres from the submerged Ul Qoman stop—people would be wearing furs.",
-      "source_occurrence_count": 1,
-      "other_occurrences": []
     },
     {
       "offset": 284843,
@@ -72048,7 +70865,7 @@
         "til"
       ],
       "context": "\n \n“We’re stil in time; we can maybe hand it over and explain that you were just a bit late …”\n \n“Hand what over?",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -72219,7 +71036,7 @@
         "wet"
       ],
       "context": "\n \n“Nothing against the place and I hope I get to visit, and it’s great that we’re al getting on so wel these days, you know, better than it used to be—what was the fucking point of al that shit?",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -72293,7 +71110,7 @@
         "til"
       ],
       "context": " Many older establishments and offices stil displayed portraits of Ya Ilsa, often above “Ilsa’s Brothers” Atatürk and Tito.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -72579,7 +71396,7 @@
         "wet"
       ],
       "context": " It’s a little tiny breach, and you know as wel as I do that they’l let that go if we sort out something bigger.”",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -72986,7 +71803,7 @@
         "til"
       ],
       "context": " I stil get crank mail.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -73104,7 +71921,7 @@
         "til"
       ],
       "context": " I stil prefer ‘pre-Cleavage’ but it makes an unfortunate pun in English, so Precursor Age is the newly preferred term.”",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -73212,7 +72029,7 @@
         "til"
       ],
       "context": "\n \n“So when, as happens regularly, someone comes to me and tels me that the work that fucked things up is so great, and that she’d love to work with me—and this is what Mahalia did at the conference over in Besźel where I first met her—and that it’s such a travesty that the truth is stil banned in both cities, and that she’s on my side … Did you know by the way that when she first arrived here she not only smuggled a copy of Between into Besźel but told me she was going to shelve it in the history section of the University Library, for Christ’s sake?",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -73276,7 +72093,7 @@
         "til"
       ],
       "context": " She wouldn’t be the first person to be a letdown in writing, but she stil had a reputation.”",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -73365,36 +72182,6 @@
         " “We’ve washed her down now,” he said eventualy.",
         " he said eventualy.",
         "\n \nI turned to the railway lines a few metres by my window and waited until, as I knew it would eventualy, a late train came."
-      ]
-    },
-    {
-      "offset": 318859,
-      "original": "stil",
-      "expected": "still",
-      "choice": "still",
-      "is_correction": true,
-      "correct_target_candidate_position": 5,
-      "selected_allowed_choice_position": 5,
-      "keep_position": 11,
-      "candidate_count": 10,
-      "candidates_in_prompt_order": [
-        "sail",
-        "soil",
-        "sti",
-        "stile",
-        "still",
-        "stilt",
-        "stim",
-        "stir",
-        "stol",
-        "til"
-      ],
-      "context": " Young Bowden’s readings of some stil-unsolved mysteries of Precursor or Pre-Cleavage age works were ingenious and even convincing.",
-      "source_occurrence_count": 105,
-      "other_occurrences": [
-        " Nothing is stil like the dead are stil.",
-        " “See if she was stil alive, they said.”",
-        "\n \n“It was stil dark.”"
       ]
     },
     {
@@ -73691,37 +72478,12 @@
         "til"
       ],
       "context": " And they’re going to kil everyone who might trouble them.",
-      "source_occurrence_count": 15,
+      "source_occurrence_count": 14,
       "other_occurrences": [
-        "\n \n“That was a kil-shot.",
         " They’re ready to kil me like they kiled my friend.",
-        " She said so just before she—”\n \n“Why would they kil him?”"
+        " She said so just before she—”\n \n“Why would they kil him?”",
+        " The bathroom was not good but it would not kil them another day or two: from some standpipe Aikam had brought buckets that stood ready to flush."
       ]
-    },
-    {
-      "offset": 323940,
-      "original": "ciny",
-      "expected": "",
-      "choice": "KEEP",
-      "is_correction": false,
-      "correct_target_candidate_position": null,
-      "selected_allowed_choice_position": 10,
-      "keep_position": 10,
-      "candidate_count": 9,
-      "candidates_in_prompt_order": [
-        "cindy",
-        "cine",
-        "city",
-        "cny",
-        "cony",
-        "liny",
-        "piny",
-        "tiny",
-        "winy"
-      ],
-      "context": " Ul Qoma can go fuck itself and so can Besźel and so can Or-fucking-ciny.",
-      "source_occurrence_count": 1,
-      "other_occurrences": []
     },
     {
       "offset": 324746,
@@ -73899,7 +72661,7 @@
         "til"
       ],
       "context": "\n \n“Are you stil in fucking bed?",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -74068,48 +72830,6 @@
       "context": " Even scored open by the defusers, it was easy to read the name written on it: David Bowden.",
       "source_occurrence_count": 1,
       "other_occurrences": []
-    },
-    {
-      "offset": 330689,
-      "original": "kil",
-      "expected": "kill",
-      "choice": "kill",
-      "is_correction": true,
-      "correct_target_candidate_position": 10,
-      "selected_allowed_choice_position": 10,
-      "keep_position": 23,
-      "candidate_count": 22,
-      "candidates_in_prompt_order": [
-        "ail",
-        "gil",
-        "il",
-        "kail",
-        "ki",
-        "kia",
-        "kid",
-        "kiel",
-        "kif",
-        "kill",
-        "kiln",
-        "kilo",
-        "kilt",
-        "kim",
-        "kin",
-        "kip",
-        "kit",
-        "kl",
-        "mil",
-        "nil",
-        "oil",
-        "til"
-      ],
-      "context": "\n \n“That was a kil-shot.",
-      "source_occurrence_count": 15,
-      "other_occurrences": [
-        " And they’re going to kil everyone who might trouble them.",
-        " They’re ready to kil me like they kiled my friend.",
-        " She said so just before she—”\n \n“Why would they kil him?”"
-      ]
     },
     {
       "offset": 331487,
@@ -74360,10 +73080,10 @@
     {
       "offset": 336466,
       "original": "bels",
-      "expected": "",
+      "expected": "bells",
       "choice": "bells",
       "is_correction": true,
-      "correct_target_candidate_position": null,
+      "correct_target_candidate_position": 10,
       "selected_allowed_choice_position": 10,
       "keep_position": 20,
       "candidate_count": 19,
@@ -74521,7 +73241,7 @@
         "til"
       ],
       "context": " Dangerous clowns sometimes, alright, but stil.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -74661,7 +73381,7 @@
         "til"
       ],
       "context": "\n \nProfessor Nancy stil looked down at the table.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -74691,7 +73411,7 @@
         "til"
       ],
       "context": " And then, who knows if they don’t, maybe standing stil there, without a single word, without even moving, cross over into Besźel, then back again?",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -74721,7 +73441,7 @@
         "til"
       ],
       "context": " If they did, not a single one of this foreign lot would stil be here.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -74799,9 +73519,8 @@
         "spoil"
       ],
       "context": " I didn’t see you rushing to spil whatever shit you found out from UlHuan at the dig, and he should have the choicest info—he is the bloody government mole, isn’t he?",
-      "source_occurrence_count": 3,
+      "source_occurrence_count": 2,
       "other_occurrences": [
-        "\n \nDirt seemed to lurk in the room’s corners, on the edges of its workstations: but once I had run a finger along a grubby-looking groove by the raised spil-stopper, and it had come back clean.",
         " In circumstances other than the various acute and unarguable breaches—of crime, accident or disaster (chemical spil, gas explosion, a mentaly il attacker attacking across the municipal boundary)—the committee vetted al potential invocations\n \n—which were, after al, al circumstances in which Besźel and Ul Qoma would denude themselves of any powers."
       ]
     },
@@ -75079,7 +73798,7 @@
         "follow"
       ],
       "context": " He stayed standing outside for several seconds, giving orders into his phone too quiet and quick for me to folow.",
-      "source_occurrence_count": 12,
+      "source_occurrence_count": 11,
       "other_occurrences": [
         "\n \nWhat was troubling was less the trend to sensation, nor even the irritating behaviour of the new press’s young writers, but more their tendency to dutifuly folow a script written before they were born.",
         " Wel, onward, folow your nose.",
@@ -75155,7 +73874,7 @@
         "til"
       ],
       "context": "\n \nI stil would not have booked a wedding reception there.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -75423,7 +74142,7 @@
         "wet"
       ],
       "context": " “When I was first driving … it must be the same here, as wel as seeing al the cars on the road you’ve got to learn to unsee al the other cars, the ones abroad, but unsee them fast enough to get out of their way.”",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -75651,7 +74370,7 @@
         "wet"
       ],
       "context": "\n \n“You’re wel traveled!",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -76413,11 +75132,11 @@
         "til"
       ],
       "context": " They’re ready to kil me like they kiled my friend.",
-      "source_occurrence_count": 15,
+      "source_occurrence_count": 14,
       "other_occurrences": [
         " And they’re going to kil everyone who might trouble them.",
-        "\n \n“That was a kil-shot.",
-        " She said so just before she—”\n \n“Why would they kil him?”"
+        " She said so just before she—”\n \n“Why would they kil him?”",
+        " The bathroom was not good but it would not kil them another day or two: from some standpipe Aikam had brought buckets that stood ready to flush."
       ]
     },
     {
@@ -76508,7 +75227,7 @@
         "wet"
       ],
       "context": " There was a load of politicians and stuff there as wel as academics and it caused a bit of—”\n \n“She made enemies.",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -76769,11 +75488,11 @@
         "til"
       ],
       "context": " She said so just before she—”\n \n“Why would they kil him?”",
-      "source_occurrence_count": 15,
+      "source_occurrence_count": 14,
       "other_occurrences": [
         " And they’re going to kil everyone who might trouble them.",
-        "\n \n“That was a kil-shot.",
-        " They’re ready to kil me like they kiled my friend."
+        " They’re ready to kil me like they kiled my friend.",
+        " The bathroom was not good but it would not kil them another day or two: from some standpipe Aikam had brought buckets that stood ready to flush."
       ]
     },
     {
@@ -76989,11 +75708,11 @@
         "til"
       ],
       "context": " The bathroom was not good but it would not kil them another day or two: from some standpipe Aikam had brought buckets that stood ready to flush.",
-      "source_occurrence_count": 15,
+      "source_occurrence_count": 14,
       "other_occurrences": [
         " And they’re going to kil everyone who might trouble them.",
-        "\n \n“That was a kil-shot.",
-        " They’re ready to kil me like they kiled my friend."
+        " They’re ready to kil me like they kiled my friend.",
+        " She said so just before she—”\n \n“Why would they kil him?”"
       ]
     },
     {
@@ -77059,7 +75778,7 @@
         "til"
       ],
       "context": "\n \nOn the ground floor a few shoves at doors yielded me an empty apartment, a long time since fire-damaged but stil smeling of carbon.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -77123,47 +75842,6 @@
         " I folowed the sergeant to where most of my coleagues clustered, between a low derelict tower and a skateboard park ringed by big drum-shaped trash bins.",
         " Signs showing directions to local destinations were bolted to the outsides of pastry bakers and little workshops, and I folowed them to a tram stop in a pretty square.",
         " “To be folowed."
-      ]
-    },
-    {
-      "offset": 389400,
-      "original": "cul",
-      "expected": "",
-      "choice": "KEEP",
-      "is_correction": false,
-      "correct_target_candidate_position": null,
-      "selected_allowed_choice_position": 23,
-      "keep_position": 23,
-      "candidate_count": 22,
-      "candidates_in_prompt_order": [
-        "cal",
-        "caul",
-        "cl",
-        "cml",
-        "col",
-        "cpl",
-        "cu",
-        "cub",
-        "cud",
-        "cue",
-        "cull",
-        "culm",
-        "cult",
-        "cum",
-        "cup",
-        "cur",
-        "curl",
-        "cut",
-        "ful",
-        "jul",
-        "pul",
-        "ul"
-      ],
-      "context": " I walked quickly through the byway meanders of the project, between its bins and cars, graffiti and children’s playgrounds, until I made it out of cul-de-sac land into the streetscape of Ul Qoma, and Besźel.",
-      "source_occurrence_count": 3,
-      "other_occurrences": [
-        " I don’t know and don’t want to what led to that particular little investigative cul-de-sac, but you might ask yourself about the parameters of coincidence, Borlú.",
-        " Perhaps he did not because there were crosshatched crowds he would have to negotiate on both pavements, perhaps his body rebeled at dead ends, cul-de-sacs, while pursued."
       ]
     },
     {
@@ -77311,7 +75989,7 @@
         "til"
       ],
       "context": " “This is not your fucking city,” he said, “you come here and use our resources, you fucking hold up our investigations,” and so on, but stil he kept his voice low and walked with me, so I let his anger ebb out a bit and began to tel him how Yolanda was afraid.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -77533,32 +76211,6 @@
       "other_occurrences": []
     },
     {
-      "offset": 396005,
-      "original": "skul",
-      "expected": "skull",
-      "choice": "skull",
-      "is_correction": true,
-      "correct_target_candidate_position": 7,
-      "selected_allowed_choice_position": 7,
-      "keep_position": 9,
-      "candidate_count": 8,
-      "candidates_in_prompt_order": [
-        "saul",
-        "shul",
-        "skol",
-        "skua",
-        "skuld",
-        "skulk",
-        "skull",
-        "soul"
-      ],
-      "context": " Like a skul-and-crossbones.",
-      "source_occurrence_count": 2,
-      "other_occurrences": [
-        " “Hit her on the left of her skul."
-      ]
-    },
-    {
       "offset": 396113,
       "original": "wel",
       "expected": "well",
@@ -77592,7 +76244,7 @@
         "wet"
       ],
       "context": " It was dark enough that we could not see each other’s faces wel.",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -77680,50 +76332,12 @@
         "til"
       ],
       "context": " Wiling to kil.",
-      "source_occurrence_count": 15,
+      "source_occurrence_count": 14,
       "other_occurrences": [
         " And they’re going to kil everyone who might trouble them.",
-        "\n \n“That was a kil-shot.",
-        " They’re ready to kil me like they kiled my friend."
+        " They’re ready to kil me like they kiled my friend.",
+        " She said so just before she—”\n \n“Why would they kil him?”"
       ]
-    },
-    {
-      "offset": 397439,
-      "original": "abso",
-      "expected": "",
-      "choice": "KEEP",
-      "is_correction": false,
-      "correct_target_candidate_position": null,
-      "selected_allowed_choice_position": 4,
-      "keep_position": 4,
-      "candidate_count": 3,
-      "candidates_in_prompt_order": [
-        "abo",
-        "abs",
-        "also"
-      ],
-      "context": " You prepared to abso-bloody-lutely swear she’s got nothing to worry about from them?”",
-      "source_occurrence_count": 1,
-      "other_occurrences": []
-    },
-    {
-      "offset": 397451,
-      "original": "lutely",
-      "expected": "",
-      "choice": "KEEP",
-      "is_correction": false,
-      "correct_target_candidate_position": null,
-      "selected_allowed_choice_position": 4,
-      "keep_position": 4,
-      "candidate_count": 3,
-      "candidates_in_prompt_order": [
-        "cutely",
-        "lately",
-        "mutely"
-      ],
-      "context": " You prepared to abso-bloody-lutely swear she’s got nothing to worry about from them?”",
-      "source_occurrence_count": 1,
-      "other_occurrences": []
     },
     {
       "offset": 397821,
@@ -77826,7 +76440,7 @@
         "til"
       ],
       "context": " We were stil whispering.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -78143,7 +76757,7 @@
         "til"
       ],
       "context": " I connected without a word, stil meeting his eyes.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -78207,7 +76821,7 @@
         "wet"
       ],
       "context": " No, wel spotted.",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -78285,7 +76899,7 @@
         "til"
       ],
       "context": " You’re going to get a pissload of cals from her friends asking you if you stil want to go for that facial or if you’ve seen the Tom Hanks movie.”",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -78403,7 +77017,7 @@
         "til"
       ],
       "context": " Every time we do …” We stil had no idea how, or by whom, we might be watched.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -78465,7 +77079,7 @@
         "wet"
       ],
       "context": " I don’t want to—”\n \n“You’ve done wel to stay out of sight this long.",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -78578,7 +77192,7 @@
         "til"
       ],
       "context": " There would be crowds stil, but in the dim colours of evening, sleepy.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -78828,7 +77442,7 @@
         "wet"
       ],
       "context": " He very wel might not be exaggerating.",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -79076,7 +77690,7 @@
         "wet"
       ],
       "context": "\n \n“Come on,” Dhatt said, and put his hand to her back and walked her more quickly towards the entrance of the tunnel, but seeing how the figure behind us tried as far as the constraints of those around him would permit to raise his speed as wel, to exceed our own, to come towards us, I turned around suddenly and began to move toward him.",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -79360,7 +77974,7 @@
         "wet"
       ],
       "context": " A ridiculous P38, but loaded and wel kept.",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -79521,7 +78135,7 @@
         "til"
       ],
       "context": " Many more travelers were stil trying to enter Copula Hal than leave it, but as the panic within spread there was a dangerous contraflow.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -79562,7 +78176,7 @@
         "wet"
       ],
       "context": " There was commotion, lines backing up, those behind who did not know what it was they had seen or heard blocking those who knew very wel and were trying to flee.",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -79656,7 +78270,7 @@
         "follow"
       ],
       "context": " I looked around desperately, but none of the policzai in Besźel knew to folow him, and I was in Ul Qoma.",
-      "source_occurrence_count": 12,
+      "source_occurrence_count": 11,
       "other_occurrences": [
         "\n \nWhat was troubling was less the trend to sensation, nor even the irritating behaviour of the new press’s young writers, but more their tendency to dutifuly folow a script written before they were born.",
         " Wel, onward, folow your nose.",
@@ -79842,47 +78456,6 @@
       "other_occurrences": []
     },
     {
-      "offset": 431339,
-      "original": "cul",
-      "expected": "",
-      "choice": "KEEP",
-      "is_correction": false,
-      "correct_target_candidate_position": null,
-      "selected_allowed_choice_position": 23,
-      "keep_position": 23,
-      "candidate_count": 22,
-      "candidates_in_prompt_order": [
-        "cal",
-        "caul",
-        "cl",
-        "cml",
-        "col",
-        "cpl",
-        "cu",
-        "cub",
-        "cud",
-        "cue",
-        "cull",
-        "culm",
-        "cult",
-        "cum",
-        "cup",
-        "cur",
-        "curl",
-        "cut",
-        "ful",
-        "jul",
-        "pul",
-        "ul"
-      ],
-      "context": " Perhaps he did not because there were crosshatched crowds he would have to negotiate on both pavements, perhaps his body rebeled at dead ends, cul-de-sacs, while pursued.",
-      "source_occurrence_count": 3,
-      "other_occurrences": [
-        " I don’t know and don’t want to what led to that particular little investigative cul-de-sac, but you might ask yourself about the parameters of coincidence, Borlú.",
-        " I walked quickly through the byway meanders of the project, between its bins and cars, graffiti and children’s playgrounds, until I made it out of cul-de-sac land into the streetscape of Ul Qoma, and Besźel."
-      ]
-    },
-    {
       "offset": 431416,
       "original": "smaler",
       "expected": "smaller",
@@ -79963,7 +78536,7 @@
         "til"
       ],
       "context": "\n \nThe murderer ran left, into a smaler aley, where stil I folowed him.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -80061,7 +78634,7 @@
         "til"
       ],
       "context": " I was not looking at him, I was stil not looking at him, but fervently, legaly, at Ul Qoma, its lights, graffiti, pedestrians, always at Ul Qoma.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -80393,7 +78966,7 @@
         "wet"
       ],
       "context": " They fit me wel enough.",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -80844,7 +79417,7 @@
         "til"
       ],
       "context": " Someone hit me, the woman it must be, because my head was tugged up and the man stood leaning stil in the doorway.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -80957,7 +79530,7 @@
         "til"
       ],
       "context": " I scooted back to see better, stil sitting on the floor.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -80999,11 +79572,11 @@
         "til"
       ],
       "context": " Someone was trying to kil me.",
-      "source_occurrence_count": 15,
+      "source_occurrence_count": 14,
       "other_occurrences": [
         " And they’re going to kil everyone who might trouble them.",
-        "\n \n“That was a kil-shot.",
-        " They’re ready to kil me like they kiled my friend."
+        " They’re ready to kil me like they kiled my friend.",
+        " She said so just before she—”\n \n“Why would they kil him?”"
       ]
     },
     {
@@ -81041,11 +79614,11 @@
         "til"
       ],
       "context": "\n \n“Because someone was trying to kil me, is why.",
-      "source_occurrence_count": 15,
+      "source_occurrence_count": 14,
       "other_occurrences": [
         " And they’re going to kil everyone who might trouble them.",
-        "\n \n“That was a kil-shot.",
-        " They’re ready to kil me like they kiled my friend."
+        " They’re ready to kil me like they kiled my friend.",
+        " She said so just before she—”\n \n“Why would they kil him?”"
       ]
     },
     {
@@ -81082,7 +79655,7 @@
         "wet"
       ],
       "context": "\n \nYou can get one on half the street corners in East Ul Qoma, as wel you know.",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -81152,7 +79725,7 @@
         "til"
       ],
       "context": " No I fucking don’t, because I’m not a child, but here’s the thing, even though it’s goddamn obvious Orciny’s a pile of shit, something is stil going on, people are stil getting hold of information they should not be able to, and other people are stil being shot in the head by forces unknown.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -81182,7 +79755,7 @@
         "til"
       ],
       "context": " No I fucking don’t, because I’m not a child, but here’s the thing, even though it’s goddamn obvious Orciny’s a pile of shit, something is stil going on, people are stil getting hold of information they should not be able to, and other people are stil being shot in the head by forces unknown.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -81212,7 +79785,7 @@
         "til"
       ],
       "context": " No I fucking don’t, because I’m not a child, but here’s the thing, even though it’s goddamn obvious Orciny’s a pile of shit, something is stil going on, people are stil getting hold of information they should not be able to, and other people are stil being shot in the head by forces unknown.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -81265,7 +79838,7 @@
         "til"
       ],
       "context": "\n \nThe picture went stil on the wal.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -81605,7 +80178,7 @@
         "til"
       ],
       "context": " Would they finish with me when there was even a possibility that Orciny was here, emerging, and stil unfound?",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -81994,10 +80567,10 @@
     {
       "offset": 454681,
       "original": "bels",
-      "expected": "",
+      "expected": "bells",
       "choice": "bells",
       "is_correction": true,
-      "correct_target_candidate_position": null,
+      "correct_target_candidate_position": 10,
       "selected_allowed_choice_position": 10,
       "keep_position": 20,
       "candidate_count": 19,
@@ -82183,7 +80756,7 @@
         "soling"
       ],
       "context": "\n \nBehind us was an Ul Qoman woman with raspberry punk hair seling the unlocking of mobile phones.",
-      "source_occurrence_count": 5,
+      "source_occurrence_count": 4,
       "other_occurrences": [
         " Under those lights—the street we were on visible in a perspective curve away from us—women stood by the wals seling sex.",
         " He had been off radar since, but was, according to hurried intel, a tradesman seling bits and pieces in the city’s many markets, as wel as three days a week from a shop in Mashlin, in western Besźel.",
@@ -82441,7 +81014,7 @@
         "til"
       ],
       "context": "\n \nHE TOOK US BY METRO IN UL Qoma, where I sat stil as if the remnants of Besźel clung to me like cobwebs and would frighten felow passengers, out and onto a tram in Besźel, and it felt good, as if I were back home, misleadingly.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -82567,7 +81140,7 @@
         "follow"
       ],
       "context": " With effort and attention, I could folow a particular line of reasoning from each tangled page, could track each of her readings in turn.",
-      "source_occurrence_count": 12,
+      "source_occurrence_count": 11,
       "other_occurrences": [
         "\n \nWhat was troubling was less the trend to sensation, nor even the irritating behaviour of the new press’s young writers, but more their tendency to dutifuly folow a script written before they were born.",
         " Wel, onward, folow your nose.",
@@ -82593,24 +81166,6 @@
       "other_occurrences": [
         " The slates, satelite dishes, flat concrete, ajut girders and antennae, the onion domes, corkscrew towers, gasrooms, the backs of what might be gargoyles."
       ]
-    },
-    {
-      "offset": 460260,
-      "original": "mittel",
-      "expected": "",
-      "choice": "KEEP",
-      "is_correction": false,
-      "correct_target_candidate_position": null,
-      "selected_allowed_choice_position": 3,
-      "keep_position": 3,
-      "candidate_count": 2,
-      "candidates_in_prompt_order": [
-        "mattel",
-        "mitten"
-      ],
-      "context": " The sweep and curves of Ul Qoman byzanterie ajut over and around the low mittel-continental and middle-history brickwork of Besźel, its bas-relief figures of scarfed women and bombardiers, Besźel’s steamed food and dark breads fugging with the hot smels of Ul Qoma, colours of light and cloth around grey and basalt tones, sounds now both abrupt, schwa-staccatoed-sinuous and throaty swalowing.",
-      "source_occurrence_count": 1,
-      "other_occurrences": []
     },
     {
       "offset": 460414,
@@ -82887,7 +81442,7 @@
         "til"
       ],
       "context": " He’s stil on leave.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -82946,11 +81501,11 @@
         "til"
       ],
       "context": "\n \nWhoever tried to kil him—”\n \n“Are we stil saying it’s not Orciny?",
-      "source_occurrence_count": 15,
+      "source_occurrence_count": 14,
       "other_occurrences": [
         " And they’re going to kil everyone who might trouble them.",
-        "\n \n“That was a kil-shot.",
-        " They’re ready to kil me like they kiled my friend."
+        " They’re ready to kil me like they kiled my friend.",
+        " She said so just before she—”\n \n“Why would they kil him?”"
       ]
     },
     {
@@ -82976,7 +81531,7 @@
         "til"
       ],
       "context": "\n \nWhoever tried to kil him—”\n \n“Are we stil saying it’s not Orciny?",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -83144,7 +81699,7 @@
         "til"
       ],
       "context": "\n \nLike I said, the kids go for walks around the site, and they might be breaching when they stand stil.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -83174,7 +81729,7 @@
         "til"
       ],
       "context": "\n \nOn the way two students I somewhat recognised saw us, stopped stil\n \n—something about Ashil’s gait, that I was mimicking—backed away.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -83288,7 +81843,7 @@
         "til"
       ],
       "context": " At the rear of the third shelf up, of things brought to light stil more than a year ago, one of the cloth-wrapped items gave under my finger in a way that made me pause.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -83318,7 +81873,7 @@
         "til"
       ],
       "context": "\n \nI unwrapped it and within was newspaper, and in the twist of paper was a piece of wood stil flecked with paint and marked by where screws had held it.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -83451,7 +82006,7 @@
         "til"
       ],
       "context": " I stood stil when it hit the ground.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -83564,25 +82119,6 @@
       ]
     },
     {
-      "offset": 477703,
-      "original": "shalow",
-      "expected": "shallow",
-      "choice": "shallow",
-      "is_correction": true,
-      "correct_target_candidate_position": 2,
-      "selected_allowed_choice_position": 2,
-      "keep_position": 4,
-      "candidate_count": 3,
-      "candidates_in_prompt_order": [
-        "shadow",
-        "shallow",
-        "shalom"
-      ],
-      "context": " We found potholes, cold scuffs, and the near-wintry remains of flowers, but no shalow-buried priceless treasures of the Precursor Age.",
-      "source_occurrence_count": 1,
-      "other_occurrences": []
-    },
-    {
       "offset": 477807,
       "original": "sel",
       "expected": "",
@@ -83630,40 +82166,6 @@
         " No one could sel this stuff anyway.",
         "\n \nNo, they can’t sel it, I said, that’s not what this is about."
       ]
-    },
-    {
-      "offset": 477879,
-      "original": "ites",
-      "expected": "",
-      "choice": "KEEP",
-      "is_correction": false,
-      "correct_target_candidate_position": null,
-      "selected_allowed_choice_position": 19,
-      "keep_position": 19,
-      "candidate_count": 18,
-      "candidates_in_prompt_order": [
-        "bites",
-        "cites",
-        "gites",
-        "ices",
-        "ides",
-        "ines",
-        "ite",
-        "item",
-        "items",
-        "itis",
-        "its",
-        "ives",
-        "kites",
-        "mites",
-        "rites",
-        "sites",
-        "utes",
-        "wites"
-      ],
-      "context": " “Wherever these Orciny-ites came from or went, they can’t have picked the stuff up in Ul Qoma, so it was in Besźel.",
-      "source_occurrence_count": 1,
-      "other_occurrences": []
     },
     {
       "offset": 478337,
@@ -83856,7 +82358,7 @@
         "wet"
       ],
       "context": "\n \n“It hasn’t been this bad, since, wel …” Ashil said.",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -83918,7 +82420,7 @@
         "follow"
       ],
       "context": " I did not try to folow the thread of a particular pen, the tenor of a particular period of her studies, to reconstruct a lineage of thought.",
-      "source_occurrence_count": 12,
+      "source_occurrence_count": 11,
       "other_occurrences": [
         "\n \nWhat was troubling was less the trend to sensation, nor even the irritating behaviour of the new press’s young writers, but more their tendency to dutifuly folow a script written before they were born.",
         " Wel, onward, folow your nose.",
@@ -83983,7 +82485,7 @@
         "wet"
       ],
       "context": " He watched my researches, as wel, certainly, as ensuring I did not email anyone.",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -84219,7 +82721,7 @@
         "til"
       ],
       "context": " Yorjavic’s stil our best connection, him or some of his partners.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -84378,7 +82880,7 @@
         "til"
       ],
       "context": " They’re stil the ones to chase.”",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -84556,7 +83058,7 @@
         "til"
       ],
       "context": "\n \n“Jesus fucking Christ,” I said minutes later in silence, when I stil stalked back and forth in my room without him.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -84834,11 +83336,11 @@
         "til"
       ],
       "context": " And even if you’re right, the CIA paid milions of dolars to men trying to kil goats by staring at them,” I said.",
-      "source_occurrence_count": 15,
+      "source_occurrence_count": 14,
       "other_occurrences": [
         " And they’re going to kil everyone who might trouble them.",
-        "\n \n“That was a kil-shot.",
-        " They’re ready to kil me like they kiled my friend."
+        " They’re ready to kil me like they kiled my friend.",
+        " She said so just before she—”\n \n“Why would they kil him?”"
       ]
     },
     {
@@ -84975,32 +83477,6 @@
         " The body was a legal assistant in a smal practice in Gyedar borough, who had not been seen for days; or she was, an anonymous voice insisted, “a tart caled Rosyn ‘The Pout,’\n \nand that’s al you get from me.”",
         "\n \nThe occasional import, on a very smal scale."
       ]
-    },
-    {
-      "offset": 491152,
-      "original": "handers",
-      "expected": "",
-      "choice": "handlers",
-      "is_correction": true,
-      "correct_target_candidate_position": null,
-      "selected_allowed_choice_position": 3,
-      "keep_position": 11,
-      "candidate_count": 10,
-      "candidates_in_prompt_order": [
-        "banders",
-        "ganders",
-        "handlers",
-        "hangers",
-        "hankers",
-        "hinders",
-        "landers",
-        "panders",
-        "sanders",
-        "wanders"
-      ],
-      "context": "\n \n“They wouldn’t have the CEO of their parent here for these piddling little glad-handers, let alone every time Mahalia locks up.",
-      "source_occurrence_count": 1,
-      "other_occurrences": []
     },
     {
       "offset": 491778,
@@ -85351,28 +83827,6 @@
       ]
     },
     {
-      "offset": 497020,
-      "original": "weling",
-      "expected": "welling",
-      "choice": "welling",
-      "is_correction": true,
-      "correct_target_candidate_position": 4,
-      "selected_allowed_choice_position": 4,
-      "keep_position": 7,
-      "candidate_count": 6,
-      "candidates_in_prompt_order": [
-        "waling",
-        "weeing",
-        "welding",
-        "welling",
-        "welting",
-        "wiling"
-      ],
-      "context": " Glance up at the window, at a weling-up of the crisis sound.",
-      "source_occurrence_count": 1,
-      "other_occurrences": []
-    },
-    {
       "offset": 497482,
       "original": "unifs",
       "expected": "",
@@ -85505,7 +83959,7 @@
         "til"
       ],
       "context": " A Besź\n \nwagon folowed seconds behind it: they were stil trying to maintain their distinctions, one fighting the fire in one part of the conjoined facade, the other in the other.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -85535,7 +83989,7 @@
         "til"
       ],
       "context": " Unseen by most stil out that night, maintaining their covert methods.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -85806,7 +84260,7 @@
         "til"
       ],
       "context": " We were in a moment of outright foregone conclusion, but the unifs stil fought to mobilise populations deeply averse to their mission.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -86412,7 +84866,7 @@
         "til"
       ],
       "context": " Croft stil stood motionless by the helicopter.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -86603,7 +85057,7 @@
         "til"
       ],
       "context": " There were stil noises of violence from below, but fewer and ebbing.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -86656,7 +85110,7 @@
         "til"
       ],
       "context": "\n \n“I stil can’t believe it,” he said.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -86742,7 +85196,7 @@
         "til"
       ],
       "context": " I sat stil in the slowly growing light as we waited for help.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -86772,7 +85226,7 @@
         "til"
       ],
       "context": " “We have to get Breach to …”\n \nBut they were stil engaged in the end of that night, and there was no time to convince anyone.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -86802,7 +85256,7 @@
         "til"
       ],
       "context": " The rest of Breach is stil …”\n \n“Give me your phone.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -86849,7 +85303,7 @@
         "til"
       ],
       "context": "\n \n“Fuck no, I’m stil fucked—”\n \n“I need you to help me.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -86879,7 +85333,7 @@
         "til"
       ],
       "context": " I sent them back\n \n—things are calming down a bit, the militsya and your lot are trying to sort out boundaries again—but it’s stil fucking lunacy on the streets.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -86909,7 +85363,7 @@
         "til"
       ],
       "context": "\n \n“Okay but stil, put a halo on him?”",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -86971,7 +85425,7 @@
         "follow"
       ],
       "context": "\n \n“Sure, but they won’t folow him if they can’t risk seeing him.”",
-      "source_occurrence_count": 12,
+      "source_occurrence_count": 11,
       "other_occurrences": [
         "\n \nWhat was troubling was less the trend to sensation, nor even the irritating behaviour of the new press’s young writers, but more their tendency to dutifuly folow a script written before they were born.",
         " Wel, onward, folow your nose.",
@@ -87177,23 +85631,6 @@
       ]
     },
     {
-      "offset": 532565,
-      "original": "describ",
-      "expected": "",
-      "choice": "describe",
-      "is_correction": true,
-      "correct_target_candidate_position": null,
-      "selected_allowed_choice_position": 1,
-      "keep_position": 2,
-      "candidate_count": 1,
-      "candidates_in_prompt_order": [
-        "describe"
-      ],
-      "context": " Not properly describ-able, but to anyone used to the physical vernaculars of Besźel and Ul Qoma, it was rootless and untethered, purposeful and without a country.",
-      "source_occurrence_count": 1,
-      "other_occurrences": []
-    },
-    {
       "offset": 533356,
       "original": "stil",
       "expected": "still",
@@ -87216,7 +85653,7 @@
         "til"
       ],
       "context": " She put her phone away and drew her weapon, but stil would not look directly at Bowden, just in case he was not in Besźel.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -87287,7 +85724,7 @@
         "wet"
       ],
       "context": " He tried to grin but it did not go wel.",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -87364,9 +85801,8 @@
         "dweller"
       ],
       "context": "\n \nHow expert a citizen, how consummate an urban dweler and observer, to mediate those milion unnoticed mannerisms that marked out civic specificity, to refuse either aggregate of behaviours.",
-      "source_occurrence_count": 3,
+      "source_occurrence_count": 2,
       "other_occurrences": [
-        "\n \nVery occasionaly a young Ul Qoman who does not know the area of their city that Ul Qomatown crosshatches wil blunder up to ask directions of an ethnicaly Ul Qoman Besźel-dweler, thinking them his or her compatriots.",
         " A Besź\n \ndweler cannot walk a few paces next door into an alter house without breach."
       ]
     },
@@ -87441,7 +85877,7 @@
         "wet"
       ],
       "context": " “But… wel, want to see what it can do?”",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -87552,11 +85988,11 @@
         "til"
       ],
       "context": "\n \n“Borlú, I can kil you where you stand and, do you realise, no one wil even know where we are.",
-      "source_occurrence_count": 15,
+      "source_occurrence_count": 14,
       "other_occurrences": [
         " And they’re going to kil everyone who might trouble them.",
-        "\n \n“That was a kil-shot.",
-        " They’re ready to kil me like they kiled my friend."
+        " They’re ready to kil me like they kiled my friend.",
+        " She said so just before she—”\n \n“Why would they kil him?”"
       ]
     },
     {
@@ -87724,7 +86160,7 @@
         "wet"
       ],
       "context": "\n \n“My, wel, Breach, my partner, was right,” I said.",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -87812,7 +86248,7 @@
         "til"
       ],
       "context": " But stil she worked out the truth.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -87835,27 +86271,6 @@
       "context": " It was amazing that such a detail should almost be epiphenomenal.",
       "source_occurrence_count": 1,
       "other_occurrences": []
-    },
-    {
-      "offset": 541063,
-      "original": "facto",
-      "expected": "",
-      "choice": "KEEP",
-      "is_correction": false,
-      "correct_target_candidate_position": null,
-      "selected_allowed_choice_position": 4,
-      "keep_position": 4,
-      "candidate_count": 3,
-      "candidates_in_prompt_order": [
-        "fact",
-        "factor",
-        "facts"
-      ],
-      "context": " The task, that post-facto vindication of a dead project, destroyed.",
-      "source_occurrence_count": 2,
-      "other_occurrences": [
-        "\n \nEven after the acute events, with which no one sane could argue, the representatives of the two cities on the committee would carefuly examine ex post facto justifications they commissioned for Breach’s interventions."
-      ]
     },
     {
       "offset": 541485,
@@ -88273,11 +86688,11 @@
         "til"
       ],
       "context": " You knew they’d try to kil you too.”",
-      "source_occurrence_count": 15,
+      "source_occurrence_count": 14,
       "other_occurrences": [
         " And they’re going to kil everyone who might trouble them.",
-        "\n \n“That was a kil-shot.",
-        " They’re ready to kil me like they kiled my friend."
+        " They’re ready to kil me like they kiled my friend.",
+        " She said so just before she—”\n \n“Why would they kil him?”"
       ]
     },
     {
@@ -88315,11 +86730,11 @@
         "til"
       ],
       "context": " “You told them she’d be there, and that you were coming too because Qoma First were trying to kil you.",
-      "source_occurrence_count": 15,
+      "source_occurrence_count": 14,
       "other_occurrences": [
         " And they’re going to kil everyone who might trouble them.",
-        "\n \n“That was a kil-shot.",
-        " They’re ready to kil me like they kiled my friend."
+        " They’re ready to kil me like they kiled my friend.",
+        " She said so just before she—”\n \n“Why would they kil him?”"
       ]
     },
     {
@@ -88387,11 +86802,11 @@
         "til"
       ],
       "context": "\n \n“You knew they’d try to kil you, but it was worth the risk to get rid of her.",
-      "source_occurrence_count": 15,
+      "source_occurrence_count": 14,
       "other_occurrences": [
         " And they’re going to kil everyone who might trouble them.",
-        "\n \n“That was a kil-shot.",
-        " They’re ready to kil me like they kiled my friend."
+        " They’re ready to kil me like they kiled my friend.",
+        " She said so just before she—”\n \n“Why would they kil him?”"
       ]
     },
     {
@@ -88429,11 +86844,11 @@
         "til"
       ],
       "context": " Who would suspect him of complicity, after Orciny tried to kil him?",
-      "source_occurrence_count": 15,
+      "source_occurrence_count": 14,
       "other_occurrences": [
         " And they’re going to kil everyone who might trouble them.",
-        "\n \n“That was a kil-shot.",
-        " They’re ready to kil me like they kiled my friend."
+        " They’re ready to kil me like they kiled my friend.",
+        " She said so just before she—”\n \n“Why would they kil him?”"
       ]
     },
     {
@@ -88459,7 +86874,7 @@
         "til"
       ],
       "context": " Another step, he stil aiming at me, mouth-breathing and eyes wide.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -88540,7 +86955,7 @@
         "til"
       ],
       "context": "\n \nIt occurred as I led Bowden shuffling with me that the breach I had been empowered to pursue, that I was stil investigating and of which he was evidence, was stil my own.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -88570,7 +86985,7 @@
         "til"
       ],
       "context": "\n \nIt occurred as I led Bowden shuffling with me that the breach I had been empowered to pursue, that I was stil investigating and of which he was evidence, was stil my own.",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -88642,28 +87057,6 @@
         "\n \n“We have a unif bastard who knows something is what we have.",
         " “This is the unif hangout,” he said to me.",
         " The young unif."
-      ]
-    },
-    {
-      "offset": 549761,
-      "original": "folow",
-      "expected": "follow",
-      "choice": "follow",
-      "is_correction": true,
-      "correct_target_candidate_position": 2,
-      "selected_allowed_choice_position": 2,
-      "keep_position": 3,
-      "candidate_count": 2,
-      "candidates_in_prompt_order": [
-        "flow",
-        "follow"
-      ],
-      "context": " Now there were more foreign journalists in both sets of streets, doing more and less subtle folow-up reports.",
-      "source_occurrence_count": 12,
-      "other_occurrences": [
-        "\n \nWhat was troubling was less the trend to sensation, nor even the irritating behaviour of the new press’s young writers, but more their tendency to dutifuly folow a script written before they were born.",
-        " Wel, onward, folow your nose.",
-        " Even with the others, he granted me the leeway to folow Fulana Detail."
       ]
     },
     {
@@ -88853,7 +87246,7 @@
         "til"
       ],
       "context": " The checks and balances between the cities and Breach is stil the same, right?",
-      "source_occurrence_count": 105,
+      "source_occurrence_count": 104,
       "other_occurrences": [
         " Nothing is stil like the dead are stil.",
         " “See if she was stil alive, they said.”",
@@ -88938,7 +87331,7 @@
         "wet"
       ],
       "context": " Most people who breach, wel, you’l find out about our sanctions soon.",
-      "source_occurrence_count": 54,
+      "source_occurrence_count": 52,
       "other_occurrences": [
         " “Couldn’t exactly say she was wel hidden, but it sort of made her look like a pile of rubbish, I guess.”",
         " Neither he nor any of his companions looked wel.",
@@ -89153,34 +87546,6 @@
         " The colection had quickly been given some name, but I could not remember it.",
         " I looked into the colection, each piece nestled in its little house, its segment of polystyrene, in the drawer."
       ]
-    },
-    {
-      "offset": 559813,
-      "original": "seling",
-      "expected": "selling",
-      "choice": "selling",
-      "is_correction": true,
-      "correct_target_candidate_position": 4,
-      "selected_allowed_choice_position": 4,
-      "keep_position": 9,
-      "candidate_count": 8,
-      "candidates_in_prompt_order": [
-        "sealing",
-        "seeing",
-        "seeling",
-        "selling",
-        "sewing",
-        "sexing",
-        "sling",
-        "soling"
-      ],
-      "context": "\n \nClarke Award; Looking for Jake, a colection of short stories; and Un Lun Dun, his New York Times best-seling book for younger readers.",
-      "source_occurrence_count": 5,
-      "other_occurrences": [
-        " Under those lights—the street we were on visible in a perspective curve away from us—women stood by the wals seling sex.",
-        " He had been off radar since, but was, according to hurried intel, a tradesman seling bits and pieces in the city’s many markets, as wel as three days a week from a shop in Mashlin, in western Besźel.",
-        " A gang in western Besźel had started seling drugs purified from Ul Qoman medicines."
-      ]
     }
   ],
   "completed_offsets": [
@@ -89254,12 +87619,10 @@
     24537,
     25105,
     25474,
-    26074,
     27266,
     27443,
     27549,
     27658,
-    28399,
     28516,
     28521,
     29260,
@@ -89267,7 +87630,6 @@
     32399,
     32853,
     33578,
-    33779,
     34117,
     34193,
     34256,
@@ -89371,13 +87733,11 @@
     74309,
     75913,
     76058,
-    76293,
     76329,
     76635,
     77178,
     77355,
     78789,
-    79136,
     79217,
     79223,
     79242,
@@ -89424,7 +87784,6 @@
     99132,
     99232,
     99271,
-    99297,
     99449,
     99987,
     100587,
@@ -89545,7 +87904,6 @@
     157472,
     157765,
     158076,
-    158313,
     158580,
     158926,
     159156,
@@ -89574,8 +87932,6 @@
     166531,
     166845,
     167466,
-    167592,
-    167598,
     167644,
     167898,
     167922,
@@ -89615,7 +87971,6 @@
     184602,
     184816,
     184947,
-    185268,
     185292,
     185314,
     185478,
@@ -89642,7 +87997,6 @@
     197838,
     198286,
     198832,
-    199722,
     200216,
     200315,
     200330,
@@ -89678,14 +88032,10 @@
     211061,
     211496,
     211561,
-    211843,
-    211850,
     211917,
-    212125,
     212360,
     213569,
     213837,
-    213980,
     214083,
     214222,
     214352,
@@ -89795,8 +88145,6 @@
     268579,
     269072,
     269248,
-    269252,
-    269671,
     270152,
     270469,
     271060,
@@ -89807,12 +88155,9 @@
     272531,
     274033,
     274087,
-    274127,
-    274134,
     274418,
     274485,
     274755,
-    274906,
     275040,
     275159,
     278404,
@@ -89834,7 +88179,6 @@
     284065,
     284187,
     284441,
-    284495,
     284843,
     285410,
     285859,
@@ -89901,7 +88245,6 @@
     317712,
     318186,
     318468,
-    318859,
     319028,
     319043,
     319463,
@@ -89912,7 +88255,6 @@
     322574,
     323676,
     323715,
-    323940,
     324746,
     324896,
     325959,
@@ -89926,7 +88268,6 @@
     329659,
     329953,
     330126,
-    330689,
     331487,
     331935,
     332171,
@@ -90031,7 +88372,6 @@
     388822,
     388856,
     389244,
-    389400,
     389862,
     390982,
     391387,
@@ -90043,13 +88383,10 @@
     394341,
     395904,
     395910,
-    396005,
     396113,
     396345,
     396842,
     396915,
-    397439,
-    397451,
     397821,
     397964,
     398586,
@@ -90123,7 +88460,6 @@
     430804,
     431158,
     431317,
-    431339,
     431416,
     431423,
     431435,
@@ -90215,7 +88551,6 @@
     458759,
     460027,
     460231,
-    460260,
     460414,
     460435,
     460571,
@@ -90249,9 +88584,7 @@
     476567,
     476799,
     476875,
-    477703,
     477807,
-    477879,
     478337,
     478347,
     478727,
@@ -90290,7 +88623,6 @@
     490466,
     490488,
     490991,
-    491152,
     491778,
     492197,
     492747,
@@ -90302,7 +88634,6 @@
     496282,
     496817,
     496891,
-    497020,
     497482,
     498380,
     499017,
@@ -90365,7 +88696,6 @@
     531664,
     531728,
     532418,
-    532565,
     533356,
     533767,
     533978,
@@ -90388,7 +88718,6 @@
     540370,
     540391,
     540762,
-    541063,
     541485,
     541882,
     541916,
@@ -90416,7 +88745,6 @@
     548684,
     549096,
     549327,
-    549761,
     550019,
     550057,
     550251,
@@ -90434,7 +88762,152 @@
     558020,
     558279,
     559139,
-    559745,
-    559813
-  ]
+    559745
+  ],
+  "candidate_enumeration_exclusions": [
+    {
+      "csv_row": 370,
+      "chapter": 2,
+      "offset": 33779,
+      "source": "spil",
+      "target": "spill",
+      "length": 4,
+      "eligibility": "eligible",
+      "exclusion_reason": "not_present_in_candidate_enumerator",
+      "context": "Dirt seemed to lurk in the room’s corners, on the edges of its workstations: but once I had run a finger along a grubby-looking groove by the raised spil-stopper, and it had come back clean."
+    },
+    {
+      "csv_row": 671,
+      "chapter": 5,
+      "offset": 79136,
+      "source": "colapsing",
+      "target": "collapsing",
+      "length": 9,
+      "eligibility": "eligible",
+      "exclusion_reason": "not_present_in_candidate_enumerator",
+      "context": "The once-colapsing Ul Qoma rookeries, crenelated and lumpenbaroque (not that I saw them—I unsaw carefuly, but they stil registered a little, ilicitly, and I remembered the styles from photographs), were renovated, the sites of galeries and ."
+    },
+    {
+      "csv_row": 860,
+      "chapter": 5,
+      "offset": 99297,
+      "source": "dweler",
+      "target": "dweller",
+      "length": 6,
+      "eligibility": "eligible",
+      "exclusion_reason": "not_present_in_candidate_enumerator",
+      "context": "Very occasionaly a young Ul Qoman who does not know the area of their city that Ul Qomatown crosshatches wil blunder up to ask directions of an ethnicaly Ul Qoman Besźel-dweler, thinking them his or her compatriots."
+    },
+    {
+      "csv_row": 1370,
+      "chapter": 8,
+      "offset": 158313,
+      "source": "holow",
+      "target": "hollow",
+      "length": 5,
+      "eligibility": "eligible",
+      "exclusion_reason": "not_present_in_candidate_enumerator",
+      "context": "A long holow-acousticked pause."
+    },
+    {
+      "csv_row": 2414,
+      "chapter": 13,
+      "offset": 269252,
+      "source": "wel",
+      "target": "well",
+      "length": 3,
+      "eligibility": "eligible",
+      "exclusion_reason": "not_present_in_candidate_enumerator",
+      "context": "Only Isabele Nancy, a tal wel-dressed woman with two pairs of glasses of different prescriptions on chains around her neck, was aware that Yolanda had disappeared."
+    },
+    {
+      "csv_row": 2419,
+      "chapter": 13,
+      "offset": 269671,
+      "source": "wel",
+      "target": "well",
+      "length": 3,
+      "eligibility": "eligible",
+      "exclusion_reason": "not_present_in_candidate_enumerator",
+      "context": "I get the sense she was wel-known here, if not by your boss.”"
+    },
+    {
+      "csv_row": 2978,
+      "chapter": 16,
+      "offset": 318859,
+      "source": "stil",
+      "target": "still",
+      "length": 4,
+      "eligibility": "eligible",
+      "exclusion_reason": "not_present_in_candidate_enumerator",
+      "context": "Young Bowden’s readings of some stil-unsolved mysteries of Precursor or Pre-Cleavage age works were ingenious and even convincing."
+    },
+    {
+      "csv_row": 3123,
+      "chapter": 17,
+      "offset": 330689,
+      "source": "kil",
+      "target": "kill",
+      "length": 3,
+      "eligibility": "eligible",
+      "exclusion_reason": "not_present_in_candidate_enumerator",
+      "context": "“That was a kil-shot."
+    },
+    {
+      "csv_row": 3850,
+      "chapter": 20,
+      "offset": 396005,
+      "source": "skul",
+      "target": "skull",
+      "length": 4,
+      "eligibility": "eligible",
+      "exclusion_reason": "not_present_in_candidate_enumerator",
+      "context": "Like a skul-and-crossbones."
+    },
+    {
+      "csv_row": 4711,
+      "chapter": 25,
+      "offset": 477703,
+      "source": "shalow",
+      "target": "shallow",
+      "length": 6,
+      "eligibility": "eligible",
+      "exclusion_reason": "not_present_in_candidate_enumerator",
+      "context": "We found potholes, cold scuffs, and the near-wintry remains of flowers, but no shalow-buried priceless treasures of the Precursor Age."
+    },
+    {
+      "csv_row": 4932,
+      "chapter": 26,
+      "offset": 497020,
+      "source": "weling",
+      "target": "welling",
+      "length": 6,
+      "eligibility": "eligible",
+      "exclusion_reason": "not_present_in_candidate_enumerator",
+      "context": "Glance up at the window, at a weling-up of the crisis sound."
+    },
+    {
+      "csv_row": 5458,
+      "chapter": 29,
+      "offset": 549761,
+      "source": "folow",
+      "target": "follow",
+      "length": 5,
+      "eligibility": "eligible",
+      "exclusion_reason": "not_present_in_candidate_enumerator",
+      "context": "Now there were more foreign journalists in both sets of streets, doing more and less subtle folow-up reports."
+    },
+    {
+      "csv_row": 5562,
+      "chapter": 29,
+      "offset": 559813,
+      "source": "seling",
+      "target": "selling",
+      "length": 6,
+      "eligibility": "eligible",
+      "exclusion_reason": "not_present_in_candidate_enumerator",
+      "context": "Clarke Award; Looking for Jake, a colection of short stories; and Un Lun Dun, his New York Times best-seling book for younger readers."
+    }
+  ],
+  "ranker_errors": []
 }
