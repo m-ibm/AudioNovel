@@ -312,7 +312,7 @@ class BookTextPreprocessingTests(unittest.TestCase):
 
 
     def test_production_qwen_strategy_uses_unfiltered_candidate_ranking(self):
-        spell = FakeSpellChecker(candidates={"folowed": {"followed"}})
+        spell = FakeSpellChecker(candidates={"folowed": {"followed"}}, known={"al"})
         class FakeRanker:
             def __call__(self, case):
                 self.case = case
@@ -329,11 +329,23 @@ class BookTextPreprocessingTests(unittest.TestCase):
         self.assertEqual(report["correction_strategy"], "qwen_unfiltered")
         self.assertFalse(report["typo_correction_stats"]["pos_filter_applied"])
         self.assertEqual(report["typo_correction_stats"]["candidate_positions"], 1)
-        self.assertGreater(report["typo_correction_stats"]["short_tokens_skipped"], 0)
+        self.assertGreater(
+            report["typo_correction_stats"]["short_tokens_dictionary_known_skipped"], 0
+        )
+        self.assertEqual(
+            report["typo_correction_stats"]["short_word_completion_requests"], 0
+        )
         self.assertEqual(report["typo_corrections"][0]["method"], "qwen3_unfiltered_stage_b")
         self.assertEqual(ranker.case["candidates"], ["followed"])
 
-    def test_auto_strategy_falls_back_to_stage_a_when_ollama_model_is_unavailable(self):
+    def test_error_checking_is_disabled_by_default(self):
+        corrected, report = preprocess_book_text("I folowed him.")
+        self.assertEqual(corrected, "I folowed him.")
+        self.assertEqual(report["correction_strategy"], "disabled")
+        self.assertFalse(report["error_checking_enabled"])
+        self.assertIn("VOXNOVEL_ERROR_CHECKING=1", report["typo_correction_stats"]["reason"])
+
+    def test_requested_qwen_missing_warns_and_does_not_fall_back_to_stage_a(self):
         from unittest.mock import patch
         import contextlib
         import io
@@ -347,12 +359,44 @@ class BookTextPreprocessingTests(unittest.TestCase):
         ), contextlib.redirect_stderr(stderr):
             corrected, report = preprocess_book_text(
                 "I folowed him.", spellchecker=spell, pos_tagger=nlp,
-                correction_strategy="auto",
+                error_checking=True,
             )
-        self.assertEqual(corrected, "I followed him.")
-        self.assertEqual(report["correction_strategy"], "stage_a")
-        self.assertEqual(report["correction_fallback_reason"], "Ollama server is offline")
-        self.assertIn("falling back", stderr.getvalue())
+        self.assertEqual(corrected, "I folowed him.")
+        self.assertEqual(report["correction_strategy"], "qwen_unavailable")
+        self.assertTrue(report["error_checking_enabled"])
+        self.assertIn("ollama pull qwen3:8b", stderr.getvalue())
+        self.assertIn("There is no Stage A fallback", stderr.getvalue())
+
+    def test_short_completion_only_runs_for_dictionary_unknown_short_tokens(self):
+        from local_qwen_correction import correct_with_local_qwen
+
+        class TrackingShortCompleter:
+            def __init__(self):
+                self.targets = []
+            def __call__(self, target):
+                self.targets.append(target["original"])
+                return "ox"
+
+        spell = FakeSpellChecker(
+            candidates={"folowed": {"followed"}},
+            known={"he", "a", "ox"},
+        )
+        completer = TrackingShortCompleter()
+        corrected, predictions, details = correct_with_local_qwen(
+            "He saw a x. I folowed him.",
+            spellchecker=spell,
+            ranker=lambda case: "followed",
+            short_word_corrector=completer,
+        )
+        self.assertEqual(completer.targets, ["x"])
+        self.assertEqual(corrected, "He saw a ox. I followed him.")
+        self.assertEqual(details["short_tokens_dictionary_known_skipped"], 2)
+        self.assertEqual(details["short_word_completion_requests"], 1)
+        self.assertEqual(details["short_word_completion_corrections"], 1)
+        self.assertEqual(
+            [item["method"] for item in predictions],
+            ["qwen3_unfiltered_stage_b", "qwen3_short_completion"],
+        )
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
