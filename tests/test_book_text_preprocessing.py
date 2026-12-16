@@ -12,6 +12,7 @@ from book_text_preprocessing import (
     correct_obvious_typos,
     DictionaryUnionSpellChecker,
     _is_apostrophe_fragment,
+    _is_hyphen_fragment,
 )
 
 
@@ -81,6 +82,49 @@ class BookTextPreprocessingTests(unittest.TestCase):
         possessive = "dogs' collars"
         dog = re.search(r"dogs", possessive)
         self.assertFalse(_is_apostrophe_fragment(possessive, dog.start(), dog.end()))
+
+    def test_hyphenated_fragments_are_detected(self):
+        text = "bric-a-brac describ-able glad-handers standalone"
+        import re
+        matches = list(re.finditer(r"[A-Za-z]+", text))
+        hyphenated = [m.group() for m in matches
+                      if _is_hyphen_fragment(text, m.start(), m.end())]
+        self.assertEqual(hyphenated, [
+            "bric", "a", "brac", "describ", "able", "glad", "handers"
+        ])
+        standalone = re.search(r"standalone", text)
+        self.assertFalse(_is_hyphen_fragment(text, standalone.start(), standalone.end()))
+
+    def test_hyphenated_fragments_never_reach_stage_a_spellchecker(self):
+        class TrackingSpellChecker(FakeSpellChecker):
+            def __init__(self):
+                super().__init__(candidates={
+                    "bric": {"brick"}, "describ": {"describe"},
+                    "handers": {"handlers"}, "folowed": {"followed"},
+                })
+                self.lookups = []
+
+            def known(self, words):
+                self.lookups.extend(words)
+                return super().known(words)
+
+            def candidates(self, word):
+                self.lookups.append(word)
+                return super().candidates(word)
+
+        spell = TrackingSpellChecker()
+        corrected, changes = correct_obvious_typos(
+            "I found bric-a-brac, describ-able glad-handers; I folowed him.",
+            spellchecker=spell, pos_tagger=FakeNLP({"followed": "VERB"})
+        )
+        self.assertIn("bric-a-brac", corrected)
+        self.assertIn("describ-able", corrected)
+        self.assertIn("glad-handers", corrected)
+        self.assertIn("I followed him.", corrected)
+        self.assertEqual([c["original"] for c in changes], ["folowed"])
+        self.assertNotIn("bric", spell.lookups)
+        self.assertNotIn("describ", spell.lookups)
+        self.assertNotIn("handers", spell.lookups)
 
     def test_contraction_fragments_never_reach_spellchecker(self):
         class TrackingSpellChecker(FakeSpellChecker):
