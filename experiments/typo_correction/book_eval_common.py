@@ -9,6 +9,20 @@ import re
 from evaluate_stage_a_book import build_reference_edits, score, _write_csv, WORD
 
 
+def get_dictionary_paths(repo_root: Path | None = None) -> tuple[Path, Path]:
+    """Resolve the shared SCOWL dictionaries relative to the repository root."""
+    root = Path(repo_root).resolve() if repo_root is not None else Path(__file__).resolve().parents[2]
+    dictionary_dir = root / "dictionaries"
+    paths = (dictionary_dir / "en_US.txt", dictionary_dir / "en_GB-large.txt")
+    missing = [str(path) for path in paths if not path.is_file()]
+    if missing:
+        raise FileNotFoundError(
+            "The shared SCOWL dictionaries are missing from the repository's "
+            f"dictionaries/ directory: {', '.join(missing)}"
+        )
+    return paths
+
+
 def load_book_reference(source_path: Path, reference_csv: Path):
     """Load source, aligned edits, candidate-eligible gold, and CSV coverage."""
     import sys
