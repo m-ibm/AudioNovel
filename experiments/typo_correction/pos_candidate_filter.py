@@ -21,8 +21,8 @@ WORDNET_TO_SPACY = {
 def wordnet_pos_options(word: str, wordnet=None) -> set[str]:
     """Return lexical POS options for a word, using WordNet synsets.
 
-    WordNet's location lexicon is mapped to PROPN (e.g. Italy), while ordinary
-    lexical nouns remain NOUN. Unknown words return an empty set and are retained
+    WordNet location terms carry both NOUN and PROPN possibilities (the class
+    includes common nouns as well as names). Unknown words return an empty set and are retained
     by the filter rather than being discarded on incomplete lexical evidence.
     """
     if wordnet is None:
