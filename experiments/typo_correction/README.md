@@ -292,7 +292,7 @@ python experiments/typo_correction/evaluate_stage_b_short_book.py \
 
 The methods have independent checkpoints, decisions, metrics and corrected-text outputs. Only a single alphabetic word that is present in the SCOWL US/British dictionary union and within the configured edit-distance limit is accepted. This constrains the returned correction without supplying a one-edit candidate list; Method B can therefore recover corrections such as `he` → `the` and `b` → `bad` where a one-edit candidate generator would not.
 
-The experiment derives the short source forms from the current reference's under-three-character errors and evaluates **all covered occurrences** of those forms, not only known error offsets. This deliberately includes clean uses as KEEP controls. Partial runs can use `--max-items 100`; resume each method with `--resume`. To tighten/loosen the accepted output length, use `--max-edit-distance` (default 2).
+The current reference contains **473** under-three-character corrections: 342 non-contraction cases from the forms `al`, `Al`/`AL`, `he`, and `b`, plus 131 apostrophe-fragment `l` → `ll` cases. The normal short-word path evaluates all **1,515** covered occurrences of the non-contraction forms, not only known error offsets. This deliberately includes clean uses as KEEP controls. The `b` → `bad` case is included even though it is two edits away and therefore absent from the ordinary one-edit candidate generator. Partial runs can use `--max-items 100`; resume each method with `--resume`. To tighten/loosen the accepted output length, use `--max-edit-distance` (default 2).
 
 ### Contraction fragments
 
