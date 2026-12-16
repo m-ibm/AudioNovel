@@ -19,6 +19,10 @@ from pathlib import Path
 from typing import Any
 
 HERE = Path(__file__).resolve().parent
+REPO_ROOT = HERE.parents[1]
+# The evaluator is run as a script, so sys.path[0] is the experiment folder.
+# Add the repository root before importing the root-level preprocessing module.
+sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(HERE))
 
 from book_eval_common import inside_spans, load_book_reference
