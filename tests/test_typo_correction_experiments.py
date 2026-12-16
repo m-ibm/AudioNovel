@@ -1,4 +1,4 @@
-import sys, unittest
+import sys, unittest, subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -402,6 +402,19 @@ class ExperimentTests(unittest.TestCase):
         self.assertTrue(result["accepted"])
         self.assertEqual(result["suffix_lemma"], "will")
         self.assertEqual(result["subject_token"], "I")
+
+
+    def test_short_word_evaluator_can_be_invoked_as_a_script(self):
+        script = EXPERIMENTS / "evaluate_stage_b_short_book.py"
+        result = subprocess.run(
+            [sys.executable, str(script), "--help"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        self.assertEqual(result.returncode, 0, msg=result.stderr)
+        self.assertIn("--method", result.stdout)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
