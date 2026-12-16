@@ -363,7 +363,7 @@ The current production preprocessor now supports three correction strategies:
 
 Set `VOXNOVEL_CORRECTION_STRATEGY=stage_a` to force the legacy fallback, or `VOXNOVEL_CORRECTION_STRATEGY=qwen_unfiltered` to require Qwen. The default auto mode records its selected strategy and any fallback reason in the preprocessing JSON report. Qwen request errors are recorded per token; the affected word is left unchanged and processing continues.
 
-The two book-reference Stage B runs used the 1,214 candidate-bearing positions. Unfiltered Stage B achieved 94.48% F1 after reclassifying the nine newly corrected reference entries. Both POS-filtered runs performed substantially worse (81.56% F1 for the corrected-reference rescoring of the first filter and approximately 79.6% after correcting the reference for parser-POS v5). The parser-POS filter is therefore not enabled in production.
+The two book-reference Stage B runs used the 1,214 candidate-bearing positions. Unfiltered Stage B achieved 94.48% F1 after reclassifying the nine newly corrected reference entries. The first POS-filter run scored 81.56% F1 after corrected-reference rescoring. The later parser-POS v5 run reported 82.75% precision, 75.70% recall, and 79.07% F1 against the earlier reference; its corrected-reference score should be recalculated from that run's own prediction/false-positive files before quoting a revised figure. Both POS-filtered runs performed substantially worse, so POS filtering is not enabled in production.
 
 ### Why the short-word model is not automatically enabled in production yet
 
