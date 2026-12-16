@@ -10,6 +10,7 @@ from distilroberta_ranker import resolve_target_start as distil_target_start
 from qwen_ollama_ranker import parse_choice, resolve_target_start as qwen_target_start, build_allowed_choices
 from evaluate_naive_book import _aligned_sentence_predictions, _apply_predictions, _parse_corrected_text, QwenSentenceCorrector
 from book_eval_common import build_candidate_targets
+from position_sensitivity_experiment import build_positioned_choices
 
 
 class ExperimentTests(unittest.TestCase):
@@ -136,6 +137,24 @@ class ExperimentTests(unittest.TestCase):
             build_allowed_choices(["tell", "ten"], keep_first=True),
             [KEEP, "tell", "ten"]
         )
+
+    def test_position_sensitivity_orders_correct_candidate_and_keep_independently(self):
+        candidates = ["alpha", "bravo", "charlie", "delta", "echo"]
+        for correct_pos in ("first", "middle", "last"):
+            for keep_pos in ("first", "middle", "last"):
+                ordered, allowed = build_positioned_choices(
+                    candidates, "charlie", correct_pos, keep_pos
+                )
+                expected_correct_index = {
+                    "first": 0, "middle": 2, "last": 4
+                }[correct_pos]
+                expected_keep_index = {
+                    "first": 0, "middle": 2, "last": 5
+                }[keep_pos]
+                self.assertEqual(ordered[expected_correct_index], "charlie")
+                self.assertEqual(allowed.index(KEEP), expected_keep_index)
+                self.assertEqual(set(allowed), set(candidates) | {KEEP})
+                self.assertEqual(len(allowed), len(candidates) + 1)
 
     def test_book_candidate_enumerator_skips_contraction_fragments(self):
         class FakeSpellChecker:
