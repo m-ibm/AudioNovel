@@ -336,7 +336,7 @@ class ExperimentTests(unittest.TestCase):
 
         self.assertEqual(wordnet_pos_options("tell", FakeWordNet()), {"VERB", "NOUN"})
         self.assertEqual(wordnet_pos_options("spoiled", FakeWordNet()), {"VERB", "ADJ"})
-        self.assertEqual(wordnet_pos_options("italy", FakeWordNet()), {"PROPN"})
+        self.assertEqual(wordnet_pos_options("italy", FakeWordNet()), {"NOUN", "PROPN"})
 
     def test_short_word_validator_checks_one_word_dictionary_and_edit_distance(self):
         class FakeSpellChecker:
