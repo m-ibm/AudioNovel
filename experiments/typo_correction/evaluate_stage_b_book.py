@@ -21,7 +21,7 @@ sys.path.insert(0, str(HERE))
 
 from book_eval_common import (
     load_book_reference, build_candidate_targets, make_book_summary,
-    write_metric_artifacts,
+    write_metric_artifacts, get_dictionary_paths,
 )
 from pos_candidate_filter import filter_candidate_targets_by_pos
 from benchmark import KEEP
@@ -115,11 +115,7 @@ def evaluate(args) -> dict[str, Any]:
         item for item in gold if int(item["offset"]) not in missing_gold_offsets
     ]
 
-    repo_root = HERE.parents[1]
-    dictionary_paths = (
-        repo_root / "dictionaries" / "en_US.txt",
-        repo_root / "dictionaries" / "en_GB-large.txt",
-    )
+    dictionary_paths = get_dictionary_paths(HERE.parents[1])
     metadata = {
         "ranker": args.ranker,
         "model": args.model,
@@ -139,7 +135,7 @@ def evaluate(args) -> dict[str, Any]:
         "candidate_order": args.candidate_order if args.ranker == "qwen" else None,
         "keep_first": args.keep_first if args.ranker == "qwen" else None,
         "runner_version": (
-            "stage-b-book-v4-poslexicon" if args.pos_filter
+            "stage-b-book-v5-parser-context-pos" if args.pos_filter
             else "stage-b-book-v4-baseline"
         ),
         "timeout": args.timeout if args.ranker == "qwen" else None,
@@ -249,6 +245,7 @@ def evaluate(args) -> dict[str, Any]:
                 "candidates_in_prompt_order": prompt_candidates,
                 "candidates_before_pos_filter": target.get("candidates_before_pos_filter", target["candidates"]),
                 "expected_pos": target.get("expected_pos", []),
+                "context_pos_evidence": target.get("context_pos_evidence", []),
                 "candidate_pos_options": target.get("candidate_pos_options", {}),
                 "pos_filtered_candidates": target.get("pos_filtered_candidates", []),
                 "context": target["sentence"],
@@ -308,8 +305,7 @@ def evaluate(args) -> dict[str, Any]:
     summary["pos_filter"] = pos_filter_report
     if args.pos_filter:
         summary["notes"][0] = (
-            "The POS-filtered variant first intersects lexical candidate POS with contextual POS; "
-            "only positions retaining at least one candidate are sent to the ranker."
+            "The POS-filtered variant intersects WordNet lexical POS with a permissive set inferred from the original token's own POS/tag/morphology, dependency role and syntactic dependents; conflicting evidence is retained rather than resolved by a narrow preceding-word rule."
         )
         no_candidate_offsets = {
             int(item["offset"]) for item in targets if not item["candidates"]
