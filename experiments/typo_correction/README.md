@@ -172,3 +172,32 @@ To reproduce the previous KEEP-first arrangement as a control, use:
 Every candidate-bearing position now produces a row in `*_decisions.csv`, including KEEP decisions. The file records the source offset, target, choice, context, other occurrences, candidate order, selected-option position, and the position of the reference target when the reference has one. This makes false negatives and candidate-rank analysis possible without reconstructing missing KEEP cases from separate predictions.
 
 The runner/checkpoint version has changed. **Do not resume a checkpoint from the previous Stage B runner.** Start a fresh run without `--resume`; the new evaluator will reject an incompatible checkpoint. Results from the earlier single-English-dictionary run are not directly comparable because dictionary membership, candidate enumeration and context supplied to Qwen have changed. Compare the new Stage A and Stage B against the same newly calculated eligibility scope.
+
+
+## Hyphenated compounds
+
+Stage A and Stage B now skip alphabetic fragments adjacent to an internal hyphen, hyphen (U+2010), nonbreaking hyphen (U+2011), or soft hyphen. This avoids treating fragments such as `bric` in `bric-a-brac`, `describ` in `describ-able`, and `handers` in `glad-handers` as independent misspellings. The complete compound is left unchanged; a compound-aware correction pass is a separate future experiment.
+
+## Audit of the excluded reference edits
+
+The Qwen Stage B score is restricted to lowercase, 3+ character, one-edit substitutions whose source is unknown to the current dictionary and whose reference target is in the candidate set. The remaining reference edits are not automatically model misses. Run the complete contextual audit with:
+
+    python experiments/typo_correction/audit_excluded_reference_edits.py \\
+      --source Working_files/Book/Chapter_Book.txt \\
+      --reference Working_files/Book/book.csv
+
+It writes `stage_b_excluded_reference_edits.csv` (every excluded substitution with context), `stage_b_complex_reference_alignments.csv`, and a category-count summary. On the current book/reference/dictionaries, the 947 exclusions comprise 472 short source tokens, 318 dictionary-known source words, 141 capitalized/mixed-case substitutions, 4 substitutions more than one edit apart, and 12 targets missing from the candidate set. Three additional token-count alignment regions are handled separately.
+
+The short-token group is dominated by `al` → `all` (298 occurrences) and `l` → `ll` (131 contraction suffix fragments). The dictionary-known group is dominated by `tel` → `tell` (141) and `cal` → `call` (76). These groups deserve separate expanded-scope evaluations; they should not be silently merged into the ordinary Stage B score. The 12 target-unavailable cases are 11 occurrences of `grosstopicaly` → `grosstopically` and one `unsmel` → `unsmell`. For those, candidate generation is the limitation; a diagnostic ranker trial would have to inject the reference target and label that as an oracle-candidate test.
+
+## Controlled position-sensitivity experiment
+
+The 14 v2 false-positive positions that do have a reference correction are tested across a 3 × 3 matrix. Each source offset receives nine otherwise identical Qwen requests: the expected correction is first, middle or last among correction candidates, while KEEP is independently first, middle or last in the full allowed-choice list.
+
+Run:
+
+    python experiments/typo_correction/position_sensitivity_experiment.py \\
+      --metrics experiments/typo_correction/results/book_reference/stage_b_qwen_qwen3_8b_metrics.json \\
+      --model qwen3:8b
+
+The experiment makes 126 requests. It writes per-request choices and ranks to `position_sensitivity_decisions.csv`, aggregate positional results to `position_sensitivity_summary.json`, and a checkpoint after each request. Use `--max-requests 9` for a small trial; resume an interrupted run with `--resume` and the same input/model/output directory. This is a position-order experiment only: it does not change the prompt wording, candidate membership, or context.
