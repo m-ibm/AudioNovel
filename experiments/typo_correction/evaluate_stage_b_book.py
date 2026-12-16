@@ -303,6 +303,23 @@ def evaluate(args) -> dict[str, Any]:
     )
     summary["candidate_enumeration_exclusions"] = len(candidate_enumeration_exclusions)
     summary["pos_filter"] = pos_filter_report
+    if args.pos_filter:
+        no_candidate_offsets = {
+            int(item["offset"]) for item in targets if not item["candidates"]
+        }
+        gold_skipped_by_pos = sum(
+            1 for item in gold if int(item["offset"]) in no_candidate_offsets
+        )
+        summary["eligible_gold_skipped_by_pos_filter"] = gold_skipped_by_pos
+        summary["eligible_gold_passed_to_ranker"] = (
+            summary["eligible_gold_passed_to_ranker"] - gold_skipped_by_pos
+        )
+        summary["candidate_positions_with_no_candidates_after_pos_filter"] = len(
+            no_candidate_offsets
+        )
+        summary["notes"].append(
+            "When lexical POS filtering removes every candidate at a position, the evaluator records an implicit KEEP without making a ranker request; gold positions at those offsets are counted separately from ranker-submitted gold."
+        )
     summary["ranker_error_offsets"] = len(ranker_errors)
     summary["ranker_errors"] = list(ranker_errors.values())
     output_dir.mkdir(parents=True, exist_ok=True)
