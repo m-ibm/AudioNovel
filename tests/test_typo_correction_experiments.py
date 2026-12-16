@@ -323,26 +323,35 @@ class ExperimentTests(unittest.TestCase):
         self.assertEqual(options["oddcoinage"], [])
 
     def test_wordnet_inventory_maps_locations_to_proper_nouns(self):
+        class Lemma:
+            def __init__(self, name):
+                self._name = name
+            def name(self):
+                return self._name
+
         class Synset:
-            def __init__(self, pos, lexname):
+            def __init__(self, pos, lexname, lemmas):
                 self._pos, self._lexname = pos, lexname
+                self._lemmas = [Lemma(name) for name in lemmas]
             def pos(self):
                 return self._pos
             def lexname(self):
                 return self._lexname
+            def lemmas(self):
+                return self._lemmas
 
         class FakeWordNet:
             values = {
-                "tell": [Synset("v", "verb.communication"), Synset("n", "noun.communication")],
-                "spoiled": [Synset("v", "verb.change"), Synset("a", "adj.all")],
-                "italy": [Synset("n", "noun.location")],
+                "tell": [Synset("v", "verb.communication", ["tell"]), Synset("n", "noun.communication", ["tell"])],
+                "spoiled": [Synset("v", "verb.change", ["spoil"]), Synset("a", "adj.all", ["spoiled"])],
+                "italy": [Synset("n", "noun.location", ["Italy"])],
             }
             def synsets(self, word):
                 return self.values.get(word, [])
 
         self.assertEqual(wordnet_pos_options("tell", FakeWordNet()), {"VERB", "NOUN"})
         self.assertEqual(wordnet_pos_options("spoiled", FakeWordNet()), {"VERB", "ADJ"})
-        self.assertEqual(wordnet_pos_options("italy", FakeWordNet()), {"NOUN", "PROPN"})
+        self.assertEqual(wordnet_pos_options("italy", FakeWordNet()), {"PROPN"})
 
     def test_short_word_validator_checks_one_word_dictionary_and_edit_distance(self):
         class FakeSpellChecker:
