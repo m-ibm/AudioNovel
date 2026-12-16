@@ -271,12 +271,18 @@ class BookTextPreprocessingTests(unittest.TestCase):
         spell = FakeSpellChecker(candidates={"folowed": {"followed"}})
         nlp = FakeNLP({"followed": "VERB"})
         original = "I folowed—“the route.”"
-        processed, report = preprocess_book_text(original, spellchecker=spell, pos_tagger=nlp)
+        processed, report = preprocess_book_text(
+            original, spellchecker=spell, pos_tagger=nlp,
+            correction_strategy="stage_a",
+        )
         self.assertEqual(processed, "I followed — “the route.”")
         self.assertEqual(report["dash_quote_spacing_changes"], 1)
         self.assertEqual(len(report["typo_corrections"]), 1)
         self.assertIn("valid_word_substitution_errors", report["limitations"])
-        repeated, report_again = preprocess_book_text(processed, spellchecker=spell, pos_tagger=nlp)
+        repeated, report_again = preprocess_book_text(
+            processed, spellchecker=spell, pos_tagger=nlp,
+            correction_strategy="stage_a",
+        )
         self.assertEqual(repeated, processed)
         self.assertEqual(report_again["typo_corrections"], [])
         self.assertEqual(report_again["dash_quote_spacing_changes"], 0)
@@ -288,7 +294,10 @@ class BookTextPreprocessingTests(unittest.TestCase):
             source = Path(directory) / "source.txt"
             output = Path(directory) / "Working_files" / "Book" / "Chapter_Book.txt"
             source.write_text("I folowed the path—“ahead.”", encoding="utf-8")
-            result = prepare_chapter_book_file(source, output, spellchecker=spell, pos_tagger=nlp)
+            result = prepare_chapter_book_file(
+                source, output, spellchecker=spell, pos_tagger=nlp,
+                correction_strategy="stage_a",
+            )
             self.assertEqual(Path(result), output)
             self.assertEqual(source.read_text(encoding="utf-8"),
                              "I folowed the path—“ahead.”")
@@ -300,6 +309,50 @@ class BookTextPreprocessingTests(unittest.TestCase):
             self.assertEqual(report["typo_corrections"][0]["replacement"], "followed")
             self.assertGreater(report["typo_correction_stats"]["tokens_scanned"], 0)
 
+
+
+    def test_production_qwen_strategy_uses_unfiltered_candidate_ranking(self):
+        spell = FakeSpellChecker(candidates={"folowed": {"followed"}})
+        class FakeRanker:
+            def __call__(self, case):
+                self.case = case
+                return "followed"
+
+        ranker = FakeRanker()
+        corrected, report = preprocess_book_text(
+            "I folowed the route; al waited.",
+            spellchecker=spell,
+            correction_strategy="qwen_unfiltered",
+            qwen_ranker=ranker,
+        )
+        self.assertEqual(corrected, "I followed the route; al waited.")
+        self.assertEqual(report["correction_strategy"], "qwen_unfiltered")
+        self.assertFalse(report["typo_correction_stats"]["pos_filter_applied"])
+        self.assertEqual(report["typo_correction_stats"]["candidate_positions"], 1)
+        self.assertGreater(report["typo_correction_stats"]["short_tokens_skipped"], 0)
+        self.assertEqual(report["typo_corrections"][0]["method"], "qwen3_unfiltered_stage_b")
+        self.assertEqual(ranker.case["candidates"], ["followed"])
+
+    def test_auto_strategy_falls_back_to_stage_a_when_ollama_model_is_unavailable(self):
+        from unittest.mock import patch
+        import contextlib
+        import io
+
+        spell = FakeSpellChecker(candidates={"folowed": {"followed"}})
+        nlp = FakeNLP({"followed": "VERB"})
+        stderr = io.StringIO()
+        with patch(
+            "local_qwen_correction.ollama_model_available",
+            return_value=(False, "Ollama server is offline"),
+        ), contextlib.redirect_stderr(stderr):
+            corrected, report = preprocess_book_text(
+                "I folowed him.", spellchecker=spell, pos_tagger=nlp,
+                correction_strategy="auto",
+            )
+        self.assertEqual(corrected, "I followed him.")
+        self.assertEqual(report["correction_strategy"], "stage_a")
+        self.assertEqual(report["correction_fallback_reason"], "Ollama server is offline")
+        self.assertIn("falling back", stderr.getvalue())
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
