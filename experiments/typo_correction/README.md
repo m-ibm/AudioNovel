@@ -251,3 +251,49 @@ The experiment makes 126 requests. It writes per-request choices and ranks to `p
 The Stage B book evaluator no longer aborts when an eligible reference correction is absent from the candidate-position list. It prints a warning for each such position, records the offset/source/target/context in the metrics JSON, and excludes it explicitly from ranker scoring. The metrics distinguish total eligible gold, positions passed to the ranker, and candidate-enumeration exclusions.
 
 A ranker exception for an individual token (for example, an Ollama timeout or malformed request) is also caught. The evaluator prints a warning to stderr, records the failed offset/context/error in the checkpoint and metrics JSON, and continues to the next token. Failed offsets are **not** marked completed, so `--resume` retries them. Successful entries and their predictions are checkpointed as usual. Input, reference, dictionary or checkpoint validation failures remain fatal because the evaluation cannot safely proceed without those prerequisites.
+
+
+## Stage B POS-filtered comparison (separate from baseline)
+
+The normal Stage B run remains unchanged: it sends every candidate-bearing token to the ranker without POS filtering. To compare a filtered candidate list, run the same evaluator with `--pos-filter`:
+
+```bash
+python -m nltk.downloader wordnet
+
+python experiments/typo_correction/evaluate_stage_b_book.py \
+  --pos-filter --ranker qwen --model qwen3:8b \
+  --source Working_files/Book/Chapter_Book.txt \
+  --reference Working_files/Book/book.csv
+```
+
+This is a separate experiment, not a change to Stage A or the default Stage B policy. It does **not** replace each candidate into the sentence and re-run POS tagging. Instead:
+
+1. spaCy tags each original sentence once and the existing contextual-POS heuristic estimates the grammatical categories required at the suspect position.
+2. WordNet supplies the lexical POS inventory for each distinct candidate spelling (cached, so each spelling is looked up once). For example, `tell` can be a verb or noun; `spoiled` can be a verb or adjective; a proper name such as `Italy` is distinguished from common nouns where WordNet's lemma metadata permits it.
+3. A candidate is removed only when both the context POS and lexical POS are known and do not intersect. Candidates with missing lexical information, or positions with no reliable contextual POS, are retained rather than rejected on incomplete evidence.
+
+The JSON metrics include candidate counts before/after filtering, removed candidates, positions with no contextual POS, and candidates with unknown lexical POS. The decision CSV records each position's expected POS and the lexical POS options for its candidates. If the POS filter removes every candidate, the position is recorded as an implicit KEEP and still included in scoring. POS and unfiltered Stage B use distinct output/checkpoint prefixes; do not reuse an unfiltered checkpoint with `--pos-filter`.
+
+The repository already depends on NLTK; the one-time WordNet data download above is required on the machine running the experiment. The filter is intentionally conservative: it measures the effect of lexical POS compatibility, not full word-sense disambiguation.
+
+## Expanded short-word Stage B experiments
+
+The normal Stage B evaluator continues to require 3+ character tokens. Shorter-than-three-character errors are evaluated separately with two independent Qwen paths:
+
+```bash
+python experiments/typo_correction/evaluate_stage_b_short_book.py \
+  --method both --model qwen3:8b \
+  --source Working_files/Book/Chapter_Book.txt \
+  --reference Working_files/Book/book.csv
+```
+
+- **Method A — minimum-edit completion:** Qwen sees the original marked token and completes it with the smallest plausible spelling change.
+- **Method B — contextual blank fill:** Qwen sees the same sentence with the token replaced by a marked blank and supplies the word that best fits the sentence.
+
+The methods have independent checkpoints, decisions, metrics and corrected-text outputs. Only a single alphabetic word that is present in the SCOWL US/British dictionary union and within the configured edit-distance limit is accepted. This constrains the returned correction without supplying a one-edit candidate list; Method B can therefore recover corrections such as `he` → `the` and `b` → `bad` where a one-edit candidate generator would not.
+
+The experiment derives the short source forms from the current reference's under-three-character errors and evaluates **all covered occurrences** of those forms, not only known error offsets. This deliberately includes clean uses as KEEP controls. Partial runs can use `--max-items 100`; resume each method with `--resume`. To tighten/loosen the accepted output length, use `--max-edit-distance` (default 2).
+
+### Contraction fragments
+
+The 131 reference cases of apostrophe-fragment `l` → `ll` do not go through either Qwen path. A predefined stem list is checked against a fixed `l` → `ll` repair, producing a corrected sentence that is POS-tagged once. The repair is accepted only when spaCy identifies the suffix as the `will` auxiliary and the preceding subject has a compatible subject POS/dependency. Every fragment's corrected context and POS decision is written to `stage_b_short_contraction_fragment_pos.csv`; accepted repairs are included in both methods' combined short-word metrics. This keeps contraction handling separate from ordinary short-word completion and avoids asking a language model to rediscover a deterministic suffix repair.
