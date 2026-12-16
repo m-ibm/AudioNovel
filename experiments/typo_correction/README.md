@@ -355,36 +355,51 @@ The short-word runner now inserts the repository root into `sys.path` before imp
 
 ## Production selection from the full-book experiments
 
-The current production preprocessor now supports three correction strategies:
+The production correction policy uses the best-performing measured ordinary-word setup:
+unfiltered Qwen3 8B Stage B. The POS-filtered variants performed materially worse and
+are not enabled.
 
-- `auto` (default): use the measured **unfiltered Qwen3 8B Stage B** policy when `qwen3:8b` is installed in the local Ollama server at `http://127.0.0.1:11434`; otherwise fall back to the existing deterministic Stage A path.
-- `qwen_unfiltered`: require local Qwen3 8B and use the unfiltered Stage B candidate-ranking policy. This is the best-performing tested normal-word configuration. No POS hard filter is applied.
-- `stage_a`: explicitly use the existing deterministic Stage A implementation.
-
-Set `VOXNOVEL_CORRECTION_STRATEGY=stage_a` to force the legacy fallback, or `VOXNOVEL_CORRECTION_STRATEGY=qwen_unfiltered` to require Qwen. The default auto mode records its selected strategy and any fallback reason in the preprocessing JSON report. Qwen request errors are recorded per token; the affected word is left unchanged and processing continues.
-
-The two book-reference Stage B runs used the 1,214 candidate-bearing positions. Unfiltered Stage B achieved 94.48% F1 after reclassifying the nine newly corrected reference entries. The first POS-filter run scored 81.56% F1 after corrected-reference rescoring. The later parser-POS v5 run reported 82.75% precision, 75.70% recall, and 79.07% F1 against the earlier reference; its corrected-reference score should be recalculated from that run's own prediction/false-positive files before quoting a revised figure. Both POS-filtered runs performed substantially worse, so POS filtering is not enabled in production.
-
-### Why the short-word model is not automatically enabled in production yet
-
-Method A (minimum-edit completion) was the clear short-word winner. On the 342 non-contraction short-word gold cases it achieved 302 TP, 5 FP and 40 FN (98.37% precision, 88.30% recall, 93.07% F1). Method B (blank fill) achieved only 92 TP, 40 FP and 250 FN on the same non-contraction subset (69.70% precision, 26.90% recall).
-
-However, that evaluation used a reference-derived target set of five particular short source forms across 1,515 covered positions. The same source book has **26,592** alphabetic tokens of one or two characters. Blindly running Method A over every short token would mean roughly 18 times as many short-word requests as the measured experiment, and the tested forms do not define a validated general-purpose selector for a new book. Some test errors are also valid dictionary words (for example `he` → `the`), so filtering short tokens by dictionary membership alone would miss them.
-
-For that reason the production Qwen path currently corrects only the tested 3+ character, dictionary-candidate scope. It records the number of short tokens skipped, but does not automatically apply Method A to arbitrary short tokens. The 131 apostrophe-fragment `l` → `ll` cases also remain unchanged: the tested contraction/POS routine accepted zero repairs. These are explicit follow-up items rather than silently extrapolating the short experiment beyond its measured scope.
-
-### Production use
-
-The existing `preprocess_book_file()`, `prepare_chapter_book_file()`, and `prepare_chapter_book_text()` entry points use `auto` by default, so the GUI, headless and auto-run entry points select Qwen when the local model exists. For an explicit run:
+Book error checking is **off by default**. Enable it explicitly for a run by setting:
 
 ```bash
-VOXNOVEL_CORRECTION_STRATEGY=qwen_unfiltered python gui_run.py
+VOXNOVEL_ERROR_CHECKING=1 python gui_run.py
 ```
 
-To keep the existing deterministic route:
+The same setting is read by the canonical preprocessing entry points. It can also
+be set in the launching shell before starting the application. With the flag off,
+preprocessing performs the existing em-dash/quote spacing normalization only and
+does not invoke Stage A, Ollama, or any typo-correction model.
+
+When enabled, local Qwen3 8B is required. If Ollama or the model is unavailable,
+the preprocessor warns, leaves the text unchanged, and explains how to install/start
+Ollama and run `ollama pull qwen3:8b`. It does **not** fall back to Stage A because
+the full-book Stage A result was poor. The legacy Stage A routine remains callable
+explicitly for experiments, but is not an automatic fallback.
+
+With error checking enabled:
+- Ordinary 3+ character words use unfiltered candidate-ranking Stage B.
+- Standalone 1-2 character tokens are sent through Method A (minimum-edit completion)
+  only when neither `en_US.txt` nor `en_GB-large.txt` recognizes the original token.
+- Dictionary-known short words are skipped, so real-word substitutions such as
+  `he` → `the` are outside this policy.
+- Apostrophe and hyphen fragments remain excluded from these two lexical paths.
+- Candidate ranking remains unfiltered by POS.
+
+The short-word Method A experiment was strongest on its tested forms, but its
+production expansion to every dictionary-unknown short token is an extrapolation
+beyond that reference-derived test set. The runtime report records how many
+short tokens were dictionary-known/skipped and how many were sent to Qwen. The
+maximum accepted change is two character edits, and the proposed replacement must
+be in the combined SCOWL dictionary.
+
+To disable checking again:
 
 ```bash
-VOXNOVEL_CORRECTION_STRATEGY=stage_a python gui_run.py
+unset VOXNOVEL_ERROR_CHECKING
+# or explicitly:
+VOXNOVEL_ERROR_CHECKING=0 python gui_run.py
 ```
 
-The Qwen path uses only the Python standard library for its Ollama HTTP requests; it reuses the repository's existing US/British SCOWL dictionaries and PySpellChecker candidate generator. It does not introduce a new Python environment or call a remote API.
+The earlier `VOXNOVEL_CORRECTION_STRATEGY=auto` behaviour is retired: automatic
+fallback to Stage A no longer occurs. Passing `correction_strategy="stage_a"`
+programmatically remains an explicit, non-default testing override only.
