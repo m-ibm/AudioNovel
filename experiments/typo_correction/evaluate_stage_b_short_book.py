@@ -409,12 +409,31 @@ def evaluate_method(args, method: str, source_text: str, source_path: Path,
         "decisions": decisions, "predictions": predictions, "errors": errors,
     })
     combined_predictions = predictions + contraction_predictions
-    metrics = score(short_gold, combined_predictions)
+    evaluated_offsets = set(completed) | {
+        int(item["offset"]) for item in args.contraction_decisions
+    }
+    scoped_gold = [
+        item for item in short_gold if int(item["offset"]) in evaluated_offsets
+    ]
+    metrics = score(scoped_gold, combined_predictions)
+    all_target_offsets = {
+        int(item["offset"]) for item in short_targets
+    } | {int(item["offset"]) for item in args.contraction_decisions}
     report = {
         "summary": {
             "method": method,
             "model": args.model,
             "short_gold_corrections": len(short_gold),
+            "short_gold_scored_this_run": len(scoped_gold),
+            "short_gold_not_yet_evaluated": len([
+                item for item in short_gold
+                if int(item["offset"]) not in evaluated_offsets
+                and int(item["offset"]) in all_target_offsets
+            ]),
+            "short_gold_outside_target_scope": len([
+                item for item in short_gold
+                if int(item["offset"]) not in all_target_offsets
+            ]),
             "short_word_positions_in_scope": len(short_targets),
             "completed_short_word_positions": len(completed),
             "contraction_fragment_gold_corrections": sum(
@@ -436,7 +455,7 @@ def evaluate_method(args, method: str, source_text: str, source_path: Path,
                 "Only one-word outputs found in the SCOWL dictionary union and within the configured edit-distance limit are accepted.",
                 "The short-word source forms are drawn from the current short-reference error types; all covered occurrences of those forms are evaluated as clean/error controls.",
                 "A predefined apostrophe + l -> ll contraction path is evaluated separately using an expanded-sentence spaCy AUX/subject POS check; it is included in the combined short-word metrics.",
-                "Partial runs score all completed positions only when comparing predictions; resume with --resume.",
+                "Partial-run precision/recall/F1 score only completed normal positions plus all contraction positions examined in this invocation; unprocessed gold remains unscored.",
             ],
         },
         "predictions": combined_predictions,
