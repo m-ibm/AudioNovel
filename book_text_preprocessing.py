@@ -364,7 +364,8 @@ def _run_selected_correction_strategy(
             warning = (
                 "WARNING: book error checking is enabled, but the local Qwen "
                 f"model {qwen_model!r} is unavailable ({reason}). No typo "
-                "correction will be attempted; the text is being left unchanged. "
+                "correction will be attempted; dash/quote spacing normalization is retained, " 
+                "and all other text is left unchanged. "
                 "There is no Stage A fallback. Install Ollama from "
                 "https://ollama.com/download, start Ollama, then run "
                 f"'ollama pull {qwen_model}'."
