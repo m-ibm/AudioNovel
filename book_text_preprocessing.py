@@ -10,6 +10,7 @@ MIN_CORRECTABLE_WORD_LENGTH = 3
 _OPEN_QUOTES = '“‘"\''
 _CLOSE_QUOTES = '”’"\''
 _APOSTROPHES = frozenset(("'", "’", "‘"))
+_HYPHENS = frozenset(("-", "‐", "‑", "\u00ad"))
 _OPEN = re.compile(r'(?<=\S)—(?=[' + re.escape(_OPEN_QUOTES) + r'])')
 _CLOSE_TEXT = re.compile(r'(?<=[' + re.escape(_CLOSE_QUOTES) + r'])—(?=\S)')
 _CLOSE_SPACE = re.compile(r'(?<=[' + re.escape(_CLOSE_QUOTES) + r'])—(?=\s)')
@@ -113,6 +114,19 @@ def _is_apostrophe_fragment(text, start, end):
         return True
     return False
 
+
+def _is_hyphen_fragment(text, start, end):
+    """Identify alphabetic pieces of a hyphenated compound.
+
+    Candidate correction of one fragment in a compound can destroy a valid
+    expression (bric-a-brac, describ-able, glad-handers). Leave the entire
+    compound unchanged for a later compound-aware pass.
+    """
+    return (
+        (start > 0 and text[start - 1] in _HYPHENS)
+        or (end < len(text) and text[end] in _HYPHENS)
+    )
+
 def _pos_tagger(injected=None, model=DEFAULT_SPACY_MODEL):
     if injected is not None: return injected
     try:
@@ -182,12 +196,15 @@ def _correct_stage_a(text, vocabulary=None, vocabulary_path=None, spellchecker=N
         "short_unknown_tokens_considered": 0, "candidate_words_generated": 0,
         "tokens_with_context_pos": 0, "tokens_with_one_pos_candidate": 0,
         "ambiguous_after_pos_filter": 0, "no_context_pos": 0,
-        "apostrophe_fragments_skipped": 0}
+        "apostrophe_fragments_skipped": 0, "hyphenated_fragments_skipped": 0}
     for m in _WORD.finditer(text):
         stats["tokens_scanned"] += 1
         word = m.group()
         if _is_apostrophe_fragment(text, m.start(), m.end()):
             stats["apostrophe_fragments_skipped"] += 1
+            continue
+        if _is_hyphen_fragment(text, m.start(), m.end()):
+            stats["hyphenated_fragments_skipped"] += 1
             continue
         if word != word.lower() or word.casefold() in protected: continue
         candidates = _candidates(word, spell)
