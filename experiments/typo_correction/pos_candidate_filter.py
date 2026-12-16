@@ -93,6 +93,13 @@ def filter_candidate_targets_by_pos(
     sentences = list(dict.fromkeys(item["sentence"] for item in targets))
     docs = dict(zip(sentences, nlp.pipe(sentences, batch_size=64)))
     lexical_cache: dict[str, set[str]] = {}
+
+    def cached_pos(word: str) -> set[str]:
+        key = word.casefold()
+        if key not in lexical_cache:
+            lexical_cache[key] = set(pos_provider(word))
+        return lexical_cache[key]
+
     stats = Counter()
     for target in targets:
         doc = docs[target["sentence"]]
@@ -102,9 +109,7 @@ def filter_candidate_targets_by_pos(
         filtered, options = filter_candidate_words(
             original_candidates,
             expected,
-            lambda word: lexical_cache.setdefault(
-                word.casefold(), set(pos_provider(word))
-            ),
+            cached_pos,
         )
         target["candidates_before_pos_filter"] = original_candidates
         target["expected_pos"] = sorted(expected)
