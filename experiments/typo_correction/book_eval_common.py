@@ -98,7 +98,7 @@ def build_candidate_targets(source_text: str, spans: list[tuple[int, int]],
     side of an internal straight/curly apostrophe are excluded before dictionary
     lookup, so pieces of contractions such as "isn't" are never sent to a ranker.
     """
-    from book_text_preprocessing import _bounds, _candidates, _is_apostrophe_fragment
+    from book_text_preprocessing import _bounds, _candidates, _is_apostrophe_fragment, _is_hyphen_fragment
 
     targets = []
     occurrence_contexts: dict[str, list[str]] = {}
@@ -108,6 +108,8 @@ def build_candidate_targets(source_text: str, spans: list[tuple[int, int]],
         if not inside_spans(offset, spans):
             continue
         if _is_apostrophe_fragment(source_text, match.start(), match.end()):
+            continue
+        if _is_hyphen_fragment(source_text, match.start(), match.end()):
             continue
         if word != word.lower() or word.casefold() in protected:
             continue
