@@ -25,7 +25,7 @@ REPO_ROOT = HERE.parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(HERE))
 
-from book_eval_common import inside_spans, load_book_reference
+from book_eval_common import inside_spans, load_book_reference, get_dictionary_paths
 from evaluate_stage_a_book import WORD, score, _write_csv
 from book_text_preprocessing import (
     _bounds, _is_apostrophe_fragment, _pos_tagger, _token_at,
@@ -327,11 +327,7 @@ def evaluate_method(args, method: str, source_text: str, source_path: Path,
                     spellchecker) -> dict:
     output_dir = args.output_dir.resolve()
     prefix = f"stage_b_short_{method}_{_safe_name(args.model)}"
-    repo_root = HERE.parents[2]
-    dictionary_paths = (
-        repo_root / "dictionaries" / "en_US.txt",
-        repo_root / "dictionaries" / "en_GB-large.txt",
-    )
+    dictionary_paths = get_dictionary_paths(REPO_ROOT)
     metadata = {
         "method": method,
         "model": args.model,
