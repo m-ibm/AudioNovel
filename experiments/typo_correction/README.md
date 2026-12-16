@@ -266,15 +266,18 @@ python experiments/typo_correction/evaluate_stage_b_book.py \
   --reference Working_files/Book/book.csv
 ```
 
-This is a separate experiment, not a change to Stage A or the default Stage B policy. It does **not** replace each candidate into the sentence and re-run POS tagging. Instead:
+This is a separate experiment, not a change to Stage A or the default Stage B policy. It does **not** replace each candidate into the sentence and re-run POS tagging. The current implementation (Stage B POS parser variant v5) works as follows:
 
-1. spaCy tags each original sentence once and the existing contextual-POS heuristic estimates the grammatical categories required at the suspect position.
-2. WordNet supplies the lexical POS inventory for each distinct candidate spelling (cached, so each spelling is looked up once). For example, `tell` can be a verb or noun; `spoiled` can be a verb or adjective; a proper name such as `Italy` is distinguished from common nouns where WordNet's lemma metadata permits it.
-3. A candidate is removed only when both the context POS and lexical POS are known and do not intersect. Candidates with missing lexical information, or positions with no reliable contextual POS, are retained rather than rejected on incomplete evidence.
+1. spaCy parses each original sentence once. The contextual POS set is inferred from the suspect token's own coarse POS and fine-grained tag, morphology, dependency role, and syntactic dependents. For example, an `advmod` dependency contributes ADV even when the OCR-damaged token itself was tagged as a verb; an adjective tag and predicative-complement dependency contribute ADJ; a root with an explicit subject dependent contributes VERB; and a copular complement admits nominal and adjective categories.
+2. Contradictory POS evidence is **combined rather than arbitrarily resolved**. This makes the filter more permissive than the previous Stage A preceding-word heuristic. If the parse provides no useful evidence, the context POS set is empty and no candidates are removed at that position.
+3. WordNet supplies the lexical POS inventory for each distinct candidate spelling (cached, so each spelling is looked up once). For example, `tell` can be a verb or noun; `spoiled` can be a verb or adjective; a proper name such as `Italy` is distinguished from common nouns where WordNet's lemma metadata permits it.
+4. A candidate is removed only when both the contextual POS set and lexical POS are known and do not intersect. Candidates with missing lexical information are retained.
 
-The JSON metrics include candidate counts before/after filtering, removed candidates, positions with no contextual POS, and candidates with unknown lexical POS. The decision CSV records each position's expected POS and the lexical POS options for its candidates. If the POS filter removes every candidate, the position is recorded as an implicit KEEP and still included in scoring. POS and unfiltered Stage B use distinct output/checkpoint prefixes; do not reuse an unfiltered checkpoint with `--pos-filter`.
+The JSON metrics include candidate counts before/after filtering, removed candidates, positions with no contextual POS, and candidates with unknown lexical POS. The decision CSV also records the evidence used for contextual POS (tag, morphology and dependency role), alongside expected POS and each candidate's lexical POS options. If the POS filter removes every candidate, the position is recorded as an implicit KEEP and still included in scoring.
 
-The repository already depends on NLTK; the one-time WordNet data download above is required on the machine running the experiment. The filter is intentionally conservative: it measures the effect of lexical POS compatibility, not full word-sense disambiguation.
+The previous POS-filter run and its negative result used the old, narrower Stage A expected-POS heuristic. The new parser-based run writes to the separate `stage_b_pos_parser_qwen_qwen3_8b_*` prefix so the previous `stage_b_pos_qwen_qwen3_8b_*` results are preserved. Its runner/checkpoint version is bumped; do not resume the old POS checkpoint with this implementation.
+
+The repository already depends on NLTK; the one-time WordNet data download above is required on the machine running the experiment. This remains an experimental filter, not a full word-sense disambiguator; its new full-book metrics must be compared with the unfiltered baseline before deciding whether it is useful.
 
 ## Expanded short-word Stage B experiments
 
@@ -291,6 +294,8 @@ python experiments/typo_correction/evaluate_stage_b_short_book.py \
 - **Method B — contextual blank fill:** Qwen sees the same sentence with the token replaced by a marked blank and supplies the word that best fits the sentence.
 
 The methods have independent checkpoints, decisions, metrics and corrected-text outputs. Only a single alphabetic word that is present in the SCOWL US/British dictionary union and within the configured edit-distance limit is accepted. This constrains the returned correction without supplying a one-edit candidate list; Method B can therefore recover corrections such as `he` → `the` and `b` → `bad` where a one-edit candidate generator would not.
+
+The runner resolves these same two SCOWL lists from the repository root (`dictionaries/en_US.txt` and `dictionaries/en_GB-large.txt`) through the shared `get_dictionary_paths()` helper. Do not copy the wordlists to a home-directory-level `~/dictionaries` folder; the old runner had an incorrect parent-directory calculation which pointed there by mistake.
 
 The current reference contains **473** under-three-character corrections: 342 non-contraction cases from the forms `al`, `Al`/`AL`, `he`, and `b`, plus 131 apostrophe-fragment `l` → `ll` cases. The normal short-word path evaluates all **1,515** covered occurrences of the non-contraction forms, not only known error offsets. This deliberately includes clean uses as KEEP controls. The `b` → `bad` case is included even though it is two edits away and therefore absent from the ordinary one-edit candidate generator. Partial runs can use `--max-items 100`; resume each method with `--resume`. To tighten/loosen the accepted output length, use `--max-edit-distance` (default 2).
 
