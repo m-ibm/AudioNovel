@@ -159,6 +159,8 @@ def evaluate(args) -> dict[str, Any]:
     gold_by_offset = {int(item["offset"]): item for item in gold}
     pending = targets[max(0, args.start_index):]
     run_count = 0
+    attempt_count = 0
+    failed_this_invocation = 0
     try:
         for target in pending:
             offset = int(target["offset"])
@@ -173,8 +175,10 @@ def evaluate(args) -> dict[str, Any]:
                 "source_occurrence_count": target.get("source_occurrence_count", 1),
                 "other_occurrences": target.get("other_occurrences", []),
             }
+            attempt_count += 1
             choice, rank_error = _try_rank(ranker, case)
             if rank_error is not None:
+                failed_this_invocation += 1
                 ranker_errors[offset] = {
                     "offset": offset,
                     "original": target["original"],
@@ -190,6 +194,8 @@ def evaluate(args) -> dict[str, Any]:
                     "decisions": decisions,
                     "ranker_errors": list(ranker_errors.values()),
                 })
+                if args.max_items is not None and attempt_count >= args.max_items:
+                    break
                 continue
             ranker_errors.pop(offset, None)
             prompt_candidates = sorted(
@@ -233,7 +239,7 @@ def evaluate(args) -> dict[str, Any]:
                 })
             completed.add(offset)
             run_count += 1
-            if run_count % args.checkpoint_every == 0:
+            if attempt_count % args.checkpoint_every == 0:
                 _save_checkpoint(checkpoint, {
                     "metadata": metadata,
                     "completed_offsets": sorted(completed),
@@ -241,7 +247,7 @@ def evaluate(args) -> dict[str, Any]:
                     "decisions": decisions,
                     "ranker_errors": list(ranker_errors.values()),
                 })
-            if args.max_items is not None and run_count >= args.max_items:
+            if args.max_items is not None and attempt_count >= args.max_items:
                 break
     finally:
         _save_checkpoint(checkpoint, {
@@ -263,7 +269,8 @@ def evaluate(args) -> dict[str, Any]:
             "ollama_host": args.host if args.ranker == "qwen" else None,
             "requested_start_index": args.start_index,
             "processed_this_invocation": run_count,
-            "ranker_errors_this_invocation": len(ranker_errors),
+            "ranker_attempts_this_invocation": attempt_count,
+            "ranker_errors_this_invocation": failed_this_invocation,
             "resumable": True,
             "checkpoint": str(checkpoint),
         },
