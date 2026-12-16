@@ -126,7 +126,7 @@ def evaluate(args) -> dict[str, Any]:
         "candidate_policy": "SCOWL en_US union en_GB-large; apostrophe and hyphen fragments excluded; no POS filtering",
         "candidate_order": args.candidate_order if args.ranker == "qwen" else None,
         "keep_first": args.keep_first if args.ranker == "qwen" else None,
-        "runner_version": "stage-b-book-v2-dictionary-context-decisions",
+        "runner_version": "stage-b-book-v3-resilient-entry-errors",
         "timeout": args.timeout if args.ranker == "qwen" else None,
     }
     checkpoint = args.checkpoint or (
