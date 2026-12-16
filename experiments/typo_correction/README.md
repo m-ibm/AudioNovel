@@ -201,3 +201,10 @@ Run:
       --model qwen3:8b
 
 The experiment makes 126 requests. It writes per-request choices and ranks to `position_sensitivity_decisions.csv`, aggregate positional results to `position_sensitivity_summary.json`, and a checkpoint after each request. Use `--max-requests 9` for a small trial; resume an interrupted run with `--resume` and the same input/model/output directory. This is a position-order experiment only: it does not change the prompt wording, candidate membership, or context.
+
+
+## Per-token failure handling
+
+The Stage B book evaluator no longer aborts when an eligible reference correction is absent from the candidate-position list. It prints a warning for each such position, records the offset/source/target/context in the metrics JSON, and excludes it explicitly from ranker scoring. The metrics distinguish total eligible gold, positions passed to the ranker, and candidate-enumeration exclusions.
+
+A ranker exception for an individual token (for example, an Ollama timeout or malformed request) is also caught. The evaluator prints a warning to stderr, records the failed offset/context/error in the checkpoint and metrics JSON, and continues to the next token. Failed offsets are **not** marked completed, so `--resume` retries them. Successful entries and their predictions are checkpointed as usual. Input, reference, dictionary or checkpoint validation failures remain fatal because the evaluation cannot safely proceed without those prerequisites.
