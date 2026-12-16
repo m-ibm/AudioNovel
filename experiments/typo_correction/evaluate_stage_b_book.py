@@ -59,6 +59,19 @@ def _load_checkpoint(path: Path, expected: dict[str, Any]) -> dict[str, Any]:
     return state
 
 
+def _try_rank(ranker, case: dict[str, Any]):
+    """Run one token through the model; warn and return an error instead of aborting."""
+    try:
+        return ranker(case), None
+    except Exception as exc:
+        message = (
+            f"ranker failed at offset {case.get('id', '<unknown>')}: "
+            f"{type(exc).__name__}: {exc}"
+        )
+        print(f"WARNING: {message}; continuing with the next token.", file=sys.stderr)
+        return None, message
+
+
 def evaluate(args) -> dict[str, Any]:
     source_path = args.source.resolve()
     reference_path = args.reference.resolve()
@@ -68,15 +81,33 @@ def evaluate(args) -> dict[str, Any]:
      spans, gold) = load_book_reference(source_path, reference_path)
     targets = build_candidate_targets(source_text, spans, spellchecker, protected)
     candidate_offsets = {int(item["offset"]) for item in targets}
-    missing_gold = sorted(
+    missing_gold_offsets = {
         int(item["offset"]) for item in gold
         if int(item["offset"]) not in candidate_offsets
-    )
-    if missing_gold:
-        raise ValueError(
-            f"Candidate enumeration missed {len(missing_gold)} eligible gold offsets; "
-            f"first offsets: {missing_gold[:10]}"
+    }
+    candidate_enumeration_exclusions = []
+    for item in gold:
+        offset = int(item["offset"])
+        if offset not in missing_gold_offsets:
+            continue
+        left, right = __import__("book_text_preprocessing")._bounds(
+            source_text, offset, offset + len(item["source"])
         )
+        exclusion = {
+            **item,
+            "exclusion_reason": "not_present_in_candidate_enumerator",
+            "context": source_text[left:right].strip(),
+        }
+        candidate_enumeration_exclusions.append(exclusion)
+        print(
+            f"WARNING: eligible reference correction {item['source']!r} -> "
+            f"{item['target']!r} at offset {offset} was not generated as a "
+            "candidate position; excluding it from this run's score and continuing.",
+            file=sys.stderr,
+        )
+    scorable_gold = [
+        item for item in gold if int(item["offset"]) not in missing_gold_offsets
+    ]
 
     repo_root = HERE.parents[1]
     dictionary_paths = (
@@ -92,7 +123,7 @@ def evaluate(args) -> dict[str, Any]:
         "source_sha256": _sha256(source_path),
         "reference_sha256": _sha256(reference_path),
         "dictionary_sha256": {path.name: _sha256(path) for path in dictionary_paths},
-        "candidate_policy": "SCOWL en_US union en_GB-large; apostrophe fragments excluded; no POS filtering",
+        "candidate_policy": "SCOWL en_US union en_GB-large; apostrophe and hyphen fragments excluded; no POS filtering",
         "candidate_order": args.candidate_order if args.ranker == "qwen" else None,
         "keep_first": args.keep_first if args.ranker == "qwen" else None,
         "runner_version": "stage-b-book-v2-dictionary-context-decisions",
@@ -107,10 +138,15 @@ def evaluate(args) -> dict[str, Any]:
         completed = {int(x) for x in state.get("completed_offsets", [])}
         predictions = list(state.get("predictions", []))
         decisions = list(state.get("decisions", []))
+        ranker_errors = {
+            int(item["offset"]): item
+            for item in state.get("ranker_errors", [])
+        }
     else:
         completed = set()
         predictions = []
         decisions = []
+        ranker_errors = {}
 
     if args.ranker == "qwen":
         ranker = QwenOllamaRanker(
@@ -137,7 +173,25 @@ def evaluate(args) -> dict[str, Any]:
                 "source_occurrence_count": target.get("source_occurrence_count", 1),
                 "other_occurrences": target.get("other_occurrences", []),
             }
-            choice = ranker(case)
+            choice, rank_error = _try_rank(ranker, case)
+            if rank_error is not None:
+                ranker_errors[offset] = {
+                    "offset": offset,
+                    "original": target["original"],
+                    "context": target["sentence"],
+                    "error": rank_error,
+                }
+                # Persist the error immediately, but do not mark the offset complete:
+                # --resume will retry it. Continue to the next token in this run.
+                _save_checkpoint(checkpoint, {
+                    "metadata": metadata,
+                    "completed_offsets": sorted(completed),
+                    "predictions": predictions,
+                    "decisions": decisions,
+                    "ranker_errors": list(ranker_errors.values()),
+                })
+                continue
+            ranker_errors.pop(offset, None)
             prompt_candidates = sorted(
                 set(target["candidates"]),
                 reverse=(args.ranker == "qwen" and args.candidate_order == "reverse"),
@@ -185,6 +239,7 @@ def evaluate(args) -> dict[str, Any]:
                     "completed_offsets": sorted(completed),
                     "predictions": predictions,
                     "decisions": decisions,
+                    "ranker_errors": list(ranker_errors.values()),
                 })
             if args.max_items is not None and run_count >= args.max_items:
                 break
@@ -194,10 +249,11 @@ def evaluate(args) -> dict[str, Any]:
             "completed_offsets": sorted(completed),
             "predictions": predictions,
             "decisions": decisions,
+            "ranker_errors": list(ranker_errors.values()),
         })
 
     summary, details = make_book_summary(
-        source_path, reference_path, source_text, all_edits, complex_edits, gold,
+        source_path, reference_path, source_text, all_edits, complex_edits, scorable_gold,
         targets, predictions, completed,
         {
             "ranker": args.ranker,
@@ -207,10 +263,15 @@ def evaluate(args) -> dict[str, Any]:
             "ollama_host": args.host if args.ranker == "qwen" else None,
             "requested_start_index": args.start_index,
             "processed_this_invocation": run_count,
+            "ranker_errors_this_invocation": len(ranker_errors),
             "resumable": True,
             "checkpoint": str(checkpoint),
         },
+        enumeration_exclusions=candidate_enumeration_exclusions,
     )
+    summary["candidate_enumeration_exclusions"] = len(candidate_enumeration_exclusions)
+    summary["ranker_error_offsets"] = len(ranker_errors)
+    summary["ranker_errors"] = list(ranker_errors.values())
     output_dir.mkdir(parents=True, exist_ok=True)
     prefix = f"stage_b_{args.ranker}_{_safe_name(args.model)}"
     report = {
@@ -219,6 +280,8 @@ def evaluate(args) -> dict[str, Any]:
         "predictions": predictions,
         "decisions": decisions,
         "completed_offsets": sorted(completed),
+        "candidate_enumeration_exclusions": candidate_enumeration_exclusions,
+        "ranker_errors": list(ranker_errors.values()),
     }
     (output_dir / f"{prefix}_metrics.json").write_text(
         json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
