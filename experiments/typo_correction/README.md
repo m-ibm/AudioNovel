@@ -351,3 +351,40 @@ These are re-scored figures for the existing prediction sets, not new model runs
 ### Short-word evaluator import fix
 
 The short-word runner now inserts the repository root into `sys.path` before importing `book_text_preprocessing.py`. A subprocess smoke test invokes the script by filename with `--help`, reproducing the script-entrypoint import path rather than relying on the test runner's current `sys.path`.
+
+
+## Production selection from the full-book experiments
+
+The current production preprocessor now supports three correction strategies:
+
+- `auto` (default): use the measured **unfiltered Qwen3 8B Stage B** policy when `qwen3:8b` is installed in the local Ollama server at `http://127.0.0.1:11434`; otherwise fall back to the existing deterministic Stage A path.
+- `qwen_unfiltered`: require local Qwen3 8B and use the unfiltered Stage B candidate-ranking policy. This is the best-performing tested normal-word configuration. No POS hard filter is applied.
+- `stage_a`: explicitly use the existing deterministic Stage A implementation.
+
+Set `VOXNOVEL_CORRECTION_STRATEGY=stage_a` to force the legacy fallback, or `VOXNOVEL_CORRECTION_STRATEGY=qwen_unfiltered` to require Qwen. The default auto mode records its selected strategy and any fallback reason in the preprocessing JSON report. Qwen request errors are recorded per token; the affected word is left unchanged and processing continues.
+
+The two book-reference Stage B runs used the 1,214 candidate-bearing positions. Unfiltered Stage B achieved 94.48% F1 after reclassifying the nine newly corrected reference entries. Both POS-filtered runs performed substantially worse (81.56% F1 for the corrected-reference rescoring of the first filter and approximately 79.6% after correcting the reference for parser-POS v5). The parser-POS filter is therefore not enabled in production.
+
+### Why the short-word model is not automatically enabled in production yet
+
+Method A (minimum-edit completion) was the clear short-word winner. On the 342 non-contraction short-word gold cases it achieved 302 TP, 5 FP and 40 FN (98.37% precision, 88.30% recall, 93.07% F1). Method B (blank fill) achieved only 92 TP, 40 FP and 250 FN on the same non-contraction subset (69.70% precision, 26.90% recall).
+
+However, that evaluation used a reference-derived target set of five particular short source forms across 1,515 covered positions. The same source book has **26,592** alphabetic tokens of one or two characters. Blindly running Method A over every short token would mean roughly 18 times as many short-word requests as the measured experiment, and the tested forms do not define a validated general-purpose selector for a new book. Some test errors are also valid dictionary words (for example `he` → `the`), so filtering short tokens by dictionary membership alone would miss them.
+
+For that reason the production Qwen path currently corrects only the tested 3+ character, dictionary-candidate scope. It records the number of short tokens skipped, but does not automatically apply Method A to arbitrary short tokens. The 131 apostrophe-fragment `l` → `ll` cases also remain unchanged: the tested contraction/POS routine accepted zero repairs. These are explicit follow-up items rather than silently extrapolating the short experiment beyond its measured scope.
+
+### Production use
+
+The existing `preprocess_book_file()`, `prepare_chapter_book_file()`, and `prepare_chapter_book_text()` entry points use `auto` by default, so the GUI, headless and auto-run entry points select Qwen when the local model exists. For an explicit run:
+
+```bash
+VOXNOVEL_CORRECTION_STRATEGY=qwen_unfiltered python gui_run.py
+```
+
+To keep the existing deterministic route:
+
+```bash
+VOXNOVEL_CORRECTION_STRATEGY=stage_a python gui_run.py
+```
+
+The Qwen path uses only the Python standard library for its Ollama HTTP requests; it reuses the repository's existing US/British SCOWL dictionaries and PySpellChecker candidate generator. It does not introduce a new Python environment or call a remote API.
