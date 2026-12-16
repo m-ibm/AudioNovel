@@ -313,6 +313,12 @@ class ExperimentTests(unittest.TestCase):
         )
         self.assertEqual(retained, ["literally", "tell", "spoiled", "oddcoinage"])
         self.assertEqual(options["tell"], ["NOUN", "VERB"])
+        proper_filtered, _ = filter_candidate_words(
+            ["tally", "italy"], {"VERB"},
+            lambda word: {"tally": {"NOUN", "VERB"},
+                          "italy": {"NOUN", "PROPN"}}[word],
+        )
+        self.assertEqual(proper_filtered, ["tally"])
         # Words without lexical evidence are retained, not falsely rejected.
         self.assertEqual(options["oddcoinage"], [])
 
