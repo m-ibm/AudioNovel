@@ -143,7 +143,9 @@ def make_book_summary(source_path: Path, reference_csv: Path,
                       complex_edits: list[dict[str, Any]], gold: list[dict[str, Any]],
                       targets: list[dict[str, Any]], predictions: list[dict[str, Any]],
                       completed_offsets: set[int], run_metadata: dict[str, Any],
-                      include_unscored_counts: bool = True):
+                      include_unscored_counts: bool = True,
+                      enumeration_exclusions: list[dict[str, Any]] | None = None):
+    enumeration_exclusions = enumeration_exclusions or []
     scoped_gold = [item for item in gold if int(item["offset"]) in completed_offsets]
     overall = score(scoped_gold, predictions)
     by_length = {}
@@ -166,7 +168,9 @@ def make_book_summary(source_path: Path, reference_csv: Path,
         "reference_csv": str(reference_csv),
         "source_characters": len(source_text),
         "raw_one_word_reference_substitutions": len(all_edits),
-        "eligible_gold_corrections": len(gold),
+        "eligible_gold_corrections": len(gold) + len(enumeration_exclusions),
+        "eligible_gold_passed_to_ranker": len(gold),
+        "eligible_gold_excluded_by_candidate_enumeration": len(enumeration_exclusions),
         "excluded_reference_edits": exclusions,
         "complex_alignment_regions_excluded": len(complex_edits),
         "candidate_bearing_source_tokens": len(targets),
@@ -177,7 +181,8 @@ def make_book_summary(source_path: Path, reference_csv: Path,
         "run": run_metadata,
         "notes": [
             "Every covered lowercase unknown word with one-edit dictionary candidates is sent to the ranker; Stage A contextual POS filtering is not applied.",
-            "Gold is restricted to one-word lowercase 3+ character substitutions where the actual PySpellChecker dictionary offers the reference target.",
+            "Gold is restricted to one-word lowercase 3+ character substitutions where the actual PySpellChecker dictionary offers the reference target and the candidate enumerator emits a position.",
+            "Eligible reference positions omitted by candidate enumeration are reported separately and excluded from ranker scoring; they do not abort the run.",
             "Partial runs score only completed source offsets; resume with --resume to continue the same run.",
             "Predictions are corrections only; KEEP decisions are represented by absence of a prediction.",
         ],
