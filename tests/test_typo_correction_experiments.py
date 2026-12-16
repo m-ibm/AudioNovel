@@ -9,13 +9,13 @@ from benchmark import KEEP, evaluate, load_cases
 from distilroberta_ranker import resolve_target_start as distil_target_start
 from qwen_ollama_ranker import parse_choice, resolve_target_start as qwen_target_start, build_allowed_choices
 from evaluate_naive_book import _aligned_sentence_predictions, _apply_predictions, _parse_corrected_text, QwenSentenceCorrector
-from book_eval_common import build_candidate_targets, make_book_summary
+from book_eval_common import build_candidate_targets, make_book_summary, get_dictionary_paths
 from position_sensitivity_experiment import build_positioned_choices
 from evaluate_stage_b_book import _try_rank
-from pos_candidate_filter import filter_candidate_words, wordnet_pos_options
+from pos_candidate_filter import filter_candidate_words, wordnet_pos_options, infer_context_pos
 from evaluate_stage_b_short_book import (
     validate_replacement, build_short_targets, build_contraction_targets,
-    check_contraction_fragment_pos,
+    check_contraction_fragment_pos, REPO_ROOT as SHORT_WORD_REPO_ROOT,
 )
 
 
@@ -415,6 +415,87 @@ class ExperimentTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, msg=result.stderr)
         self.assertIn("--method", result.stdout)
+
+
+    def test_context_pos_inference_uses_original_token_and_dependency_evidence(self):
+        class Morph:
+            def __init__(self, values=None):
+                self.values = values or {}
+            def get(self, name):
+                return self.values.get(name, [])
+
+        class Token:
+            def __init__(self, text, pos, tag, dep, lemma=None, morph=None):
+                self.text, self.pos_, self.tag_, self.dep_ = text, pos, tag, dep
+                self.lemma_ = lemma or text.lower()
+                self.morph = Morph(morph)
+                self.children = []
+                self.head = self
+
+        # Adverbial dependency is enough to retain ADV even when the misspelt
+        # source token is tagged incorrectly as a verb.
+        initially = Token("initialy", "VERB", "VB", "advmod")
+        expected, evidence = infer_context_pos([initially], 0)
+        self.assertIn("ADV", expected)
+        self.assertIn("VERB", expected)  # contradictory tag is preserved, not hidden
+        self.assertIn("dependency advmod", evidence)
+
+        # The token's own adjective tag plus predicative dependency captures
+        # "She was excellent", unlike the previous preceding-word heuristic.
+        excellent = Token("excelent", "ADJ", "JJ", "acomp")
+        expected, evidence = infer_context_pos([excellent], 0)
+        self.assertIn("ADJ", expected)
+        self.assertIn("dependency acomp permits adjective/participial complement", evidence)
+
+        # A root with a subject dependent is a verbal predicate: "Their stories tally."
+        tally = Token("taly", "NOUN", "NN", "ROOT")
+        subject = Token("stories", "NOUN", "NNS", "nsubj")
+        tally.children = [subject]
+        expected, evidence = infer_context_pos([tally], 0)
+        self.assertIn("VERB", expected)
+        self.assertIn("predicate with an explicit subject dependent", evidence)
+
+        # Infinitival "to" is represented as a dependent of the infinitive.
+        follow = Token("folow", "VERB", "VB", "ROOT")
+        to = Token("to", "PART", "TO", "aux")
+        follow.children = [to]
+        expected, evidence = infer_context_pos([follow], 0)
+        self.assertIn("VERB", expected)
+        self.assertIn("infinitival-to dependent", evidence)
+
+    def test_context_pos_inference_falls_back_to_no_filter_when_uncertain(self):
+        class Morph:
+            def get(self, name):
+                return []
+        class Token:
+            text = "oddword"
+            pos_ = "X"
+            tag_ = ""
+            dep_ = "dep"
+            morph = Morph()
+            children = []
+            head = None
+        expected, evidence = infer_context_pos([Token()], 0)
+        self.assertEqual(expected, set())
+        self.assertEqual(evidence, [])
+
+    def test_short_word_dictionary_paths_resolve_from_repository_root(self):
+        root = ROOT.resolve()
+        self.assertEqual(SHORT_WORD_REPO_ROOT.resolve(), root)
+        us, gb = get_dictionary_paths(SHORT_WORD_REPO_ROOT)
+        self.assertEqual(us, root / "dictionaries" / "en_US.txt")
+        self.assertEqual(gb, root / "dictionaries" / "en_GB-large.txt")
+        self.assertTrue(us.is_file())
+        self.assertTrue(gb.is_file())
+
+    def test_dictionary_path_helper_rejects_missing_files_at_expected_root(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "dictionaries").mkdir()
+            (root / "dictionaries" / "en_US.txt").write_text("hello\\n", encoding="utf-8")
+            with self.assertRaisesRegex(FileNotFoundError, "en_GB-large.txt"):
+                get_dictionary_paths(root)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
