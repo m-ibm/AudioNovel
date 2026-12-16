@@ -332,9 +332,14 @@ def evaluate_method(args, method: str, source_text: str, source_path: Path,
         "runner_version": "stage-b-short-v1-two-paths-contraction-pos",
         "max_edit_distance": args.max_edit_distance,
     }
-    checkpoint = args.checkpoint or (
-        output_dir / f"{prefix}.checkpoint.json"
-    )
+    if args.checkpoint is not None and args.method == "both":
+        # Treat an explicitly supplied path as a base name when both independent
+        # methods are selected, so their checkpoint state can never collide.
+        checkpoint = Path(str(args.checkpoint) + f".{method}")
+    else:
+        checkpoint = args.checkpoint or (
+            output_dir / f"{prefix}.checkpoint.json"
+        )
     checkpoint = checkpoint.resolve()
     if args.resume:
         state = _load_checkpoint(checkpoint, metadata)
