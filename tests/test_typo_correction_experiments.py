@@ -439,6 +439,11 @@ class ExperimentTests(unittest.TestCase):
         self.assertIn("ADV", expected)
         self.assertIn("VERB", expected)  # contradictory tag is preserved, not hidden
         self.assertIn("dependency advmod", evidence)
+        filtered, _ = filter_candidate_words(
+            ["initial", "initially"], expected,
+            lambda word: {"initial": {"ADJ"}, "initially": {"ADV"}}[word],
+        )
+        self.assertEqual(filtered, ["initially"])
 
         # The token's own adjective tag plus predicative dependency captures
         # "She was excellent", unlike the previous preceding-word heuristic.
@@ -446,6 +451,11 @@ class ExperimentTests(unittest.TestCase):
         expected, evidence = infer_context_pos([excellent], 0)
         self.assertIn("ADJ", expected)
         self.assertIn("dependency acomp permits adjective/participial complement", evidence)
+        filtered, _ = filter_candidate_words(
+            ["excellence", "excellent"], expected,
+            lambda word: {"excellence": {"NOUN"}, "excellent": {"ADJ"}}[word],
+        )
+        self.assertEqual(filtered, ["excellent"])
 
         # A root with a subject dependent is a verbal predicate: "Their stories tally."
         tally = Token("taly", "NOUN", "NN", "ROOT")
@@ -454,6 +464,11 @@ class ExperimentTests(unittest.TestCase):
         expected, evidence = infer_context_pos([tally], 0)
         self.assertIn("VERB", expected)
         self.assertIn("predicate with an explicit subject dependent", evidence)
+        filtered, _ = filter_candidate_words(
+            ["tally", "italy"], expected,
+            lambda word: {"tally": {"NOUN", "VERB"}, "italy": {"PROPN"}}[word],
+        )
+        self.assertEqual(filtered, ["tally"])
 
         # Infinitival "to" is represented as a dependent of the infinitive.
         follow = Token("folow", "VERB", "VB", "ROOT")
