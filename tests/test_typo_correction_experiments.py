@@ -12,6 +12,11 @@ from evaluate_naive_book import _aligned_sentence_predictions, _apply_prediction
 from book_eval_common import build_candidate_targets, make_book_summary
 from position_sensitivity_experiment import build_positioned_choices
 from evaluate_stage_b_book import _try_rank
+from pos_candidate_filter import filter_candidate_words, wordnet_pos_options
+from evaluate_stage_b_short_book import (
+    validate_replacement, build_short_targets, build_contraction_targets,
+    check_contraction_fragment_pos,
+)
 
 
 class ExperimentTests(unittest.TestCase):
@@ -289,6 +294,98 @@ class ExperimentTests(unittest.TestCase):
         self.assertEqual(schema["properties"]["corrected_text"]["type"], "string")
 
 
+
+
+    def test_pos_filter_uses_lexical_options_not_candidate_sentence_retagging(self):
+        lexical = {
+            "literally": {"ADV"},
+            "literal": {"ADJ"},
+            "tell": {"VERB", "NOUN"},
+            "spoiled": {"VERB", "ADJ"},
+            "tally": {"VERB", "NOUN"},
+            "italy": {"PROPN"},
+            "oddcoinage": set(),
+        }
+        retained, options = filter_candidate_words(
+            ["literally", "literal", "tell", "spoiled", "oddcoinage"],
+            {"ADV", "VERB"},
+            lambda word: lexical[word],
+        )
+        self.assertEqual(retained, ["literally", "tell", "spoiled", "oddcoinage"])
+        self.assertEqual(options["tell"], ["NOUN", "VERB"])
+        # Words without lexical evidence are retained, not falsely rejected.
+        self.assertEqual(options["oddcoinage"], [])
+
+    def test_wordnet_inventory_maps_locations_to_proper_nouns(self):
+        class Synset:
+            def __init__(self, pos, lexname):
+                self._pos, self._lexname = pos, lexname
+            def pos(self):
+                return self._pos
+            def lexname(self):
+                return self._lexname
+
+        class FakeWordNet:
+            values = {
+                "tell": [Synset("v", "verb.communication"), Synset("n", "noun.communication")],
+                "spoiled": [Synset("v", "verb.change"), Synset("a", "adj.all")],
+                "italy": [Synset("n", "noun.location")],
+            }
+            def synsets(self, word):
+                return self.values.get(word, [])
+
+        self.assertEqual(wordnet_pos_options("tell", FakeWordNet()), {"VERB", "NOUN"})
+        self.assertEqual(wordnet_pos_options("spoiled", FakeWordNet()), {"VERB", "ADJ"})
+        self.assertEqual(wordnet_pos_options("italy", FakeWordNet()), {"PROPN"})
+
+    def test_short_word_validator_checks_one_word_dictionary_and_edit_distance(self):
+        class FakeSpellChecker:
+            def known(self, words):
+                return set(words) & {"all", "the", "bad"}
+
+        spell = FakeSpellChecker()
+        self.assertEqual(validate_replacement("al", "all", spell), ("all", None, 1))
+        self.assertEqual(validate_replacement("Al", "all", spell), ("All", None, 1))
+        self.assertEqual(validate_replacement("b", "bad", spell), ("bad", None, 2))
+        self.assertEqual(validate_replacement("al", "all of", spell)[1], "not_exactly_one_word")
+        self.assertEqual(validate_replacement("al", "ally", spell)[1], "replacement_not_in_scowl_dictionary_union")
+
+    def test_short_scope_includes_clean_occurrences_of_reference_short_forms(self):
+        source = "Al said he was al. I’l go."
+        edits = [
+            {"source": "al", "target": "all", "offset": source.index("Al"), "length": 2},
+            {"source": "he", "target": "the", "offset": source.index("he"), "length": 2},
+        ]
+        targets, forms = build_short_targets(source, [(0, len(source))], edits)
+        self.assertEqual(forms, {"al", "he"})
+        self.assertEqual([item["original"] for item in targets], ["Al", "he", "al"])
+
+    def test_predefined_contraction_fragment_is_checked_as_will_auxiliary(self):
+        source = "I’l go."
+        targets = build_contraction_targets(source, [(0, len(source))])
+        self.assertEqual(len(targets), 1)
+        target = targets[0]
+        self.assertEqual(target["contraction_stem"], "i")
+
+        class Token:
+            def __init__(self, text, idx, lemma, pos, dep, i):
+                self.text, self.idx = text, idx
+                self.lemma_, self.pos_, self.dep_, self.i = lemma, pos, dep, i
+
+        class FakeNLP:
+            def __call__(self, text):
+                self.text = text
+                return [
+                    Token("I", 0, "I", "PRON", "nsubj", 0),
+                    Token("’ll", 1, "will", "AUX", "aux", 1),
+                    Token("go", 5, "go", "VERB", "ROOT", 2),
+                    Token(".", 7, ".", "PUNCT", "punct", 3),
+                ]
+
+        result = check_contraction_fragment_pos(target, FakeNLP())
+        self.assertTrue(result["accepted"])
+        self.assertEqual(result["suffix_lemma"], "will")
+        self.assertEqual(result["subject_token"], "I")
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
