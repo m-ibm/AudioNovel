@@ -59,9 +59,19 @@ class QwenOllamaRanker:
         start = resolve_target_start(case["sentence"], observed, case.get("target_start"))
         end = start + len(observed)
         marked = case["sentence"][:start] + "⟦" + observed + "⟧" + case["sentence"][end:]
-        allowed = build_allowed_choices(
-            case["candidates"], self.candidate_order, self.keep_first
-        )
+        requested_order = case.get("allowed_choices")
+        if requested_order is None:
+            allowed = build_allowed_choices(
+                case["candidates"], self.candidate_order, self.keep_first
+            )
+        else:
+            # Explicit order is reserved for controlled position-sensitivity tests.
+            allowed = list(requested_order)
+            expected = set(case["candidates"]) | {KEEP}
+            if len(allowed) != len(set(allowed)) or set(allowed) != expected:
+                raise ValueError(
+                    "case.allowed_choices must contain every candidate and KEEP exactly once"
+                )
         payload = {
             "model": self.model, "stream": False, "format": "json", "think": False,
             "messages": [
