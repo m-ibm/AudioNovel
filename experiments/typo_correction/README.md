@@ -297,3 +297,52 @@ The current reference contains **473** under-three-character corrections: 342 no
 ### Contraction fragments
 
 The 131 reference cases of apostrophe-fragment `l` → `ll` do not go through either Qwen path. A predefined stem list is checked against a fixed `l` → `ll` repair, producing a corrected sentence that is POS-tagged once. The repair is accepted only when spaCy identifies the suffix as the `will` auxiliary and the preceding subject has a compatible subject POS/dependency. Every fragment's corrected context and POS decision is written to `stage_b_short_contraction_fragment_pos.csv`; accepted repairs are included in both methods' combined short-word metrics. This keeps contraction handling separate from ordinary short-word completion and avoids asking a language model to rediscover a deterministic suffix repair.
+
+
+## POS-filtered Stage B result (16 December 2026)
+
+The owner completed the full Qwen3 8B run with `--pos-filter`. On the 1,033 gold edits passed to the original candidate enumerator:
+
+| Metric | Unfiltered baseline | WordNet POS filter |
+|---|---:|---:|
+| Candidate positions | 1,214 | 1,214 |
+| Model requests | 1,214 | 1,126 |
+| Candidate words shown to Qwen | 11,475 | 9,302 |
+| Gold | 1,033 | 1,033 |
+| Predictions | 1,079 | 937 |
+| True positives | 993 | 798 |
+| False positives | 86 | 139 |
+| False negatives | 40 | 235 |
+| Precision | 92.03% | 85.17% |
+| Recall | 96.13% | 77.25% |
+| F1 | **94.03%** | **81.02%** |
+
+The filter removed 2,173 candidate words (18.9%), but saved only 88 model requests (7.2%). It produced 70 gold positions with no candidates remaining; all were implicit KEEP decisions.
+
+An audit of the POS-filtered decisions shows that the correct reference candidate was removed in **194 of the 235 false-negative cases**. In 70 of those cases all candidates were removed; in another 124 cases some alternatives remained but the correct word had been discarded. The remaining 41 false negatives retained the correct candidate: 19 were KEEP decisions, 17 selected a different candidate, and five had no contextual POS assigned.
+
+The primary failure is the contextual POS heuristic reused from Stage A, not simply missing WordNet entries. It assigns the wrong expected category in many clear contexts. Examples include `initially` being treated as a VERB after “had”, `dutifully` as a VERB after infinitival “to”, and `excellent` as a VERB after “was”. In other cases it returns NOUN for adverbs ending in `-ly`. The narrow expected-POS set therefore rejects valid adverbial and predicative candidates.
+
+**Conclusion:** this specific POS-filtered Stage B variant performed materially worse and should not be used as a default. Keep its output as a negative experiment. A further POS experiment would need a more reliable, ambiguity-preserving contextual-role inference layer; simply reusing Stage A's `_expected_pos` heuristic is not viable.
+
+### Reference version caveat
+
+The committed full-book run files were generated against the earlier 1,997-substitution reference. The corrected Library `book.csv` now adds nine known corrections: six `sel` → `sell`, two `aleys` → `alleys`, and one `tal` → `tall`. All nine were already predicted by **both** runs and therefore appear as false positives in their old-reference CSVs.
+
+Reclassifying those nine existing predictions against the corrected reference (without rerunning either model) gives:
+
+| Metric | Unfiltered baseline | WordNet POS filter |
+|---|---:|---:|
+| Gold | 1,042 | 1,042 |
+| True positives | 1,002 | 807 |
+| False positives | 77 | 130 |
+| False negatives | 40 | 235 |
+| Precision | 92.86% | 86.13% |
+| Recall | 96.16% | 77.45% |
+| F1 | **94.48%** | **81.56%** |
+
+These are re-scored figures for the existing prediction sets, not new model runs. The archived JSON/CSV files preserve their original reference-version metrics.
+
+### Short-word evaluator import fix
+
+The short-word runner now inserts the repository root into `sys.path` before importing `book_text_preprocessing.py`. A subprocess smoke test invokes the script by filename with `--help`, reproducing the script-entrypoint import path rather than relying on the test runner's current `sys.path`.
