@@ -36,7 +36,7 @@ import re
 
 def process_large_numbers_in_txt(file_path):
     # Read the contents of the file
-    with open(file_path, 'r') as file:
+    with open(file_path, 'r', encoding='utf-8') as file:
         content = file.read()
 
     # Regular expression to match numbers with commas
@@ -46,7 +46,7 @@ def process_large_numbers_in_txt(file_path):
     modified_content = re.sub(pattern, lambda m: m.group().replace(',', ''), content)
 
     # Write the modified content back to the file
-    with open(file_path, 'w') as file:
+    with open(file_path, 'w', encoding='utf-8', newline='') as file:
         file.write(modified_content)
 
 # Usage example
@@ -139,6 +139,11 @@ import re
 import csv
 import nltk
 import shutil
+from book_text_preprocessing import (
+    preprocess_book_file,
+    prepare_chapter_book_file,
+    prepare_chapter_book_text,
+)
 
 # Only run the main script if Value is True
 def create_chapter_labeled_book(ebook_file_path):
@@ -306,9 +311,9 @@ def create_chapter_labeled_book(ebook_file_path):
         files = [f for f in os.listdir(input_folder) if f.endswith('.txt')]
         sorted_files = sorted(files, key=sort_key)
 
-        with open(output_file, 'w') as outfile:
+        with open(output_file, 'w', encoding='utf-8', newline='') as outfile:
             for i, filename in enumerate(sorted_files):
-                with open(os.path.join(input_folder, filename), 'r') as infile:
+                with open(os.path.join(input_folder, filename), 'r', encoding='utf-8') as infile:
                     outfile.write(infile.read())
                     # Add the marker unless it's the last file
                     if i < len(sorted_files) - 1:
@@ -320,6 +325,7 @@ def create_chapter_labeled_book(ebook_file_path):
 
     # Combine the chapters
     combine_chapters(input_folder, output_file)
+    preprocess_book_file(output_file)
 
     ensure_directory('Working_files/Book')
 
@@ -441,11 +447,9 @@ def process_file_headless():
         file_path = convert_with_calibre(file_path)
     elif file_path.lower().endswith('.epub') and not calibre_installed():
         content = epub2txt(file_path)
-        if not os.path.exists('Working_files'):
-            os.makedirs('Working_files')
-        file_path = os.path.join('Working_files', 'Book.txt')
-        with open(file_path, 'w', encoding='utf-8') as f:
-            f.write(content)
+        file_path = prepare_chapter_book_text(
+            content, 'Working_files/Book/Chapter_Book.txt'
+        )
     elif not file_path.lower().endswith('.txt'):
         print("Selected file format is not supported or Calibre is not installed.")
         return
@@ -460,6 +464,17 @@ def process_file_headless():
     }
 
     # Process large numbers in text file to prevent tokenization errors
+    # Preserve the selected/converted source and standardize on one NLP/TTS input.
+    input_text_path_to_cleanup = file_path
+    canonical_book_path = os.path.abspath('Working_files/Book/Chapter_Book.txt')
+    if file_path.lower().endswith('.txt') and os.path.abspath(file_path) != canonical_book_path:
+        if calibre_installed():
+            os.makedirs(os.path.dirname(canonical_book_path), exist_ok=True)
+            shutil.copyfile(file_path, canonical_book_path)
+            file_path = canonical_book_path
+        else:
+            file_path = prepare_chapter_book_file(file_path, canonical_book_path)
+
     process_large_numbers_in_txt(file_path)
     booknlp = BookNLP("en", model_params)
 
@@ -467,9 +482,11 @@ def process_file_headless():
         create_chapter_labeled_book(file_path)
         booknlp.process('Working_files/Book/Chapter_Book.txt', output_directory, book_id)
         # Clean up temporary files
-        if not input_file_is_txt:
-            os.remove(file_path)
-            print(f"Deleted file: {file_path} because it's not needed anymore after the ebook conversion to txt")
+        if (not input_file_is_txt
+                and os.path.abspath(input_text_path_to_cleanup) != canonical_book_path
+                and os.path.exists(input_text_path_to_cleanup)):
+            os.remove(input_text_path_to_cleanup)
+            print(f"Deleted file: {input_text_path_to_cleanup} because it's not needed anymore after the ebook conversion to txt")
     else:
         booknlp.process(file_path, output_directory, book_id)
 

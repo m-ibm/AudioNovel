@@ -1,0 +1,20 @@
+{"id":"short-tel","sentence":"I tel him the story.","observed":"tel","candidates":["tell","ten"],"gold":"tell","candidate_pos":{"tell":"VERB","ten":"NUM"}}
+{"id":"short-cal","sentence":"They cal the guard.","observed":"cal","candidates":["call","can"],"gold":"call","candidate_pos":{"call":"VERB","can":"AUX"}}
+{"id":"short-cam","sentence":"I cam home before midnight.","observed":"cam","candidates":["came","can"],"gold":"came","candidate_pos":{"came":"VERB","can":"AUX"}}
+{"id":"short-wnt-ambiguous","sentence":"They wnt to town.","observed":"wnt","candidates":["went","want"],"gold":"went","candidate_pos":{"went":"VERB","want":"VERB"}}
+{"id":"short-dor-ambiguous","sentence":"The dor was open.","observed":"dor","candidates":["door","dot"],"gold":"door","candidate_pos":{"door":"NOUN","dot":"NOUN"}}
+{"id":"short-rom-ambiguous","sentence":"The rom was empty.","observed":"rom","candidates":["room","ram"],"gold":"room","candidate_pos":{"room":"NOUN","ram":"NOUN"}}
+{"id":"long-remembred","sentence":"I remembred the station.","observed":"remembred","candidates":["remembered"],"gold":"remembered","candidate_pos":{"remembered":"VERB"}}
+{"id":"long-recived","sentence":"They recived the letter.","observed":"recived","candidates":["received"],"gold":"received","candidate_pos":{"received":"VERB"}}
+{"id":"long-thoght","sentence":"I thoght about it.","observed":"thoght","candidates":["thought"],"gold":"thought","candidate_pos":{"thought":"VERB"}}
+{"id":"long-answred","sentence":"He answred quickly.","observed":"answred","candidates":["answered"],"gold":"answered","candidate_pos":{"answered":"VERB"}}
+{"id":"long-lookd","sentence":"She lookd away.","observed":"lookd","candidates":["looked"],"gold":"looked","candidate_pos":{"looked":"VERB"}}
+{"id":"long-belived","sentence":"I belived him.","observed":"belived","candidates":["believed"],"gold":"believed","candidate_pos":{"believed":"VERB"}}
+{"id":"long-considred","sentence":"They considred the offer.","observed":"considred","candidates":["considered"],"gold":"considered","candidate_pos":{"considered":"VERB"}}
+{"id":"long-arrivd","sentence":"We arrivd late.","observed":"arrivd","candidates":["arrived"],"gold":"arrived","candidate_pos":{"arrived":"VERB"}}
+{"id":"long-folowed-ambiguous","sentence":"He folowed the signal.","observed":"folowed","candidates":["followed","flowed"],"gold":"followed","candidate_pos":{"followed":"VERB","flowed":"VERB"}}
+{"id":"long-throuh-no-frame","sentence":"I read throuh the book.","observed":"throuh","candidates":["through"],"gold":"through","candidate_pos":{"through":"ADP"}}
+{"id":"clean-form","sentence":"I form the committee.","observed":"form","candidates":["from"],"gold":"form","candidate_pos":{"from":"ADP"},"known":true}
+{"id":"clean-can","sentence":"They can leave now.","observed":"can","candidates":["call","came"],"gold":"can","candidate_pos":{"call":"VERB","came":"VERB"},"known":true}
+{"id":"clean-room","sentence":"The room was quiet.","observed":"room","candidates":["ram"],"gold":"room","candidate_pos":{"ram":"NOUN"},"known":true}
+{"id":"clean-man","sentence":"I saw the man.","observed":"man","candidates":["men"],"gold":"man","candidate_pos":{"men":"NOUN"},"known":true}

@@ -29,6 +29,32 @@ The README filename in this repository is lowercase: [readme.md](readme.md).
 
 Run the project's book-processing workflow to create `Working_files/Book/book.csv` with text, speaker attribution, row IDs, chapter metadata and language. The ModernBookNLP processing/export step belongs here; it must finish before voice assignment.
 
+### Canonical book text preprocessing
+
+All supported book-processing entry points now stage text in
+`Working_files/Book/Chapter_Book.txt`. Before ModernBookNLP runs, preprocessing
+separates an em dash from an immediately adjacent straight or curly quotation
+mark and performs conservative offline English spelling correction. The same
+canonical text is used to generate the text rows consumed by TTS. This stage
+does not classify quotations as dialogue or change speaker attribution.
+
+Stage A considers lowercase dictionary-unknown words from three
+characters upward. It generates one-edit candidates and uses local grammatical
+context to identify an expected part of speech. A correction is made only when
+exactly one candidate receives that POS; ambiguous and context-free cases are
+left unchanged. Capitalized/mixed-case words and protected vocabulary are
+skipped. Dictionary-known real-word substitutions (such as `form` for
+`from`) are deliberately not attempted and are recorded as a limitation in
+the audit report. The audit log is written to
+`Working_files/Book/Chapter_Book.txt.preprocessing.json`.
+
+An optional protected vocabulary can be placed at
+`Working_files/Book/protected_vocabulary.txt`, one name or invented term per
+line. Multi-word entries protect each component word; lines may include
+comments after `#`. The preprocessing functions also accept an in-memory
+vocabulary or an explicit vocabulary-file path. The ModernBookNLP CLI supports
+`--vocabulary PATH`. A vocabulary is optional.
+
 The legacy entry points documented by `readme.md` are:
 
 | Stage / mode | Command | Notes |

@@ -181,3 +181,4 @@ wcwidth==0.2.9
 weasel==0.3.4
 Werkzeug==3.0.1
 yarl==1.9.2
+pyspellchecker==0.8.4

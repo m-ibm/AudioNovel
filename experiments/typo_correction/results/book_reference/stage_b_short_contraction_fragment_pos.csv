@@ -1,0 +1,314 @@
+id,offset,original,sentence,target_start,kind,contraction_stem,accepted,reason,stem,corrected_sentence,suffix_token,suffix_lemma,suffix_pos,suffix_dependency,subject_token,subject_pos,subject_dependency,expected
+9613,9613,l,"
+ 
+“I’l get going this afternoon,” he said.",6,contraction_fragment,i,False,contextual_pos_check_failed,i,"
+ 
+“I’ll get going this afternoon,” he said.",’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+11354,11354,l,"
+ 
+“I doubt Naustin’s delighted to be on streetwalker duty, but you’l notice he’s not complaining,” I said.",68,contraction_fragment,you,False,contextual_pos_check_failed,you,"
+ 
+“I doubt Naustin’s delighted to be on streetwalker duty, but you’ll notice he’s not complaining,” I said.",’ll,’ll,AUX,aux,you,PRON,nsubj,ll
+14221,14221,l,"
+ 
+“I’l deal with him.",6,contraction_fragment,i,False,contextual_pos_check_failed,i,"
+ 
+“I’ll deal with him.",’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+14268,14268,l,"
+ 
+“You’l square it?",8,contraction_fragment,you,False,contextual_pos_check_failed,you,"
+ 
+“You’ll square it?",’ll,’ll,AUX,aux,You,PRON,nsubj,ll
+17270,17270,l," “There’l be a press conference this afternoon, at ECS
+ 
+Centre.”",8,contraction_fragment,there,False,contextual_pos_check_failed,there," “There’ll be a press conference this afternoon, at ECS
+ 
+Centre.”",’ll,’ll,AUX,aux,There,PRON,expl,ll
+17381,17381,l,"
+ 
+“You’l be informed, Petrus.”",8,contraction_fragment,you,False,contextual_pos_check_failed,you,"
+ 
+“You’ll be informed, Petrus.”",’ll,’ll,AUX,aux,You,PRON,nsubjpass,ll
+21493,21493,l, I’l check in soon.”,3,contraction_fragment,i,False,contextual_pos_check_failed,i, I’ll check in soon.”,’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+24021,24021,l, I’l let you know.,3,contraction_fragment,i,False,contextual_pos_check_failed,i, I’ll let you know.,’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+30818,30818,l,"
+ 
+After I paused Corwi said, “We’l tel you if we think you do, Sayra.”",34,contraction_fragment,we,False,contextual_pos_check_failed,we,"
+ 
+After I paused Corwi said, “We’ll tel you if we think you do, Sayra.”",’ll,’ll,AUX,aux,We,PRON,nsubj,ll
+32166,32166,l,"
+ 
+“I’l arrange to have the posters put around the area.”",6,contraction_fragment,i,False,contextual_pos_check_failed,i,"
+ 
+“I’ll arrange to have the posters put around the area.”",’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+32397,32397,l, “He’l rol over.,5,contraction_fragment,he,False,contextual_pos_check_failed,he, “He’ll rol over.,’ll,’ll,AUX,aux,He,PRON,nsubj,ll
+32549,32549,l," Fuck it, I’l put them up myself.”",12,contraction_fragment,i,False,contextual_pos_check_failed,i," Fuck it, I’ll put them up myself.”",’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+32945,32945,l,"
+ 
+“I’l walk it to a tram.”",6,contraction_fragment,i,False,contextual_pos_check_failed,i,"
+ 
+“I’ll walk it to a tram.”",’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+32992,32992,l," Come on, you’l be hours.”",14,contraction_fragment,you,False,contextual_pos_check_failed,you," Come on, you’ll be hours.”",’ll,’ll,AUX,aux,you,PRON,nsubj,ll
+45080,45080,l," We’re verifying, but it looks like it’s Fulana’s blood type, and we’l have a definite match soon.”",69,contraction_fragment,we,False,contextual_pos_check_failed,we," We’re verifying, but it looks like it’s Fulana’s blood type, and we’ll have a definite match soon.”",’ll,’ll,AUX,aux,we,PRON,nsubj,ll
+45690,45690,l, We’l get results in a day or two.”,4,contraction_fragment,we,False,contextual_pos_check_failed,we, We’ll get results in a day or two.”,’ll,’ll,AUX,aux,We,PRON,nsubj,ll
+53053,53053,l,"
+ 
+There’s a woman in my group … They’l al tel you.”",38,contraction_fragment,they,False,contextual_pos_check_failed,they,"
+ 
+There’s a woman in my group … They’ll al tel you.”",’ll,’ll,VERB,ROOT,They,PRON,nsubj,ll
+54782,54782,l, You’l get it when I’m ready.,5,contraction_fragment,you,False,contextual_pos_check_failed,you, You’ll get it when I’m ready.,’ll,’ll,AUX,aux,You,PRON,nsubj,ll
+61042,61042,l,"
+ 
+Someone’l know who she is.",11,contraction_fragment,someone,False,contextual_pos_check_failed,someone,"
+ 
+Someone’ll know who she is.",Someone’ll,Someone’ll,PROPN,compound,"
+ 
+",SPACE,dep,ll
+68046,68046,l," We’ve got the picture out to al the precincts, so if she’s a street girl off her patch maybe we’l get lucky.",97,contraction_fragment,we,False,contextual_pos_check_failed,we," We’ve got the picture out to al the precincts, so if she’s a street girl off her patch maybe we’ll get lucky.",’ll,’ll,AUX,aux,we,PRON,nsubj,ll
+69016,69016,l," Keep in touch, I’l be on the mobile.",18,contraction_fragment,i,False,contextual_pos_check_failed,i," Keep in touch, I’ll be on the mobile.",’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+81264,81264,l," We’l be in in a second,” Corwi said.",4,contraction_fragment,we,False,contextual_pos_check_failed,we," We’ll be in in a second,” Corwi said.",’ll,’ll,AUX,aux,We,PRON,nsubj,ll
+83531,83531,l," Your map, for a start—You reckon it’s careful, but it wouldn’t take a particularly patriotic prosecutor to interpret it in a way that’l leave you inside.",135,contraction_fragment,that,False,contextual_pos_check_failed,that," Your map, for a start—You reckon it’s careful, but it wouldn’t take a particularly patriotic prosecutor to interpret it in a way that’ll leave you inside.",’ll,’ll,AUX,aux,that,PRON,nsubj,ll
+101370,101370,l, Maybe I’l get that started.”,9,contraction_fragment,i,False,contextual_pos_check_failed,i, Maybe I’ll get that started.”,’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+101413,101413,l, “They’l give you shit.,7,contraction_fragment,they,False,contextual_pos_check_failed,they, “They’ll give you shit.,’ll,’ll,AUX,aux,They,PRON,nsubj,ll
+101464,101464,l," I heard they were getting—”
+ 
+“We’l have to present our evidence.",35,contraction_fragment,we,False,contextual_pos_check_failed,we," I heard they were getting—”
+ 
+“We’ll have to present our evidence.",’ll,’ll,AUX,aux,We,PRON,nsubj,ll
+103428,103428,l," I know you think they’l have to invoke”—her voice grew serious—“instantly I mean, but they won’t.",23,contraction_fragment,they,False,contextual_pos_check_failed,they," I know you think they’ll have to invoke”—her voice grew serious—“instantly I mean, but they won’t.",’ll,’ll,AUX,aux,they,PRON,nsubj,ll
+103508,103508,l," You’l have to wait your turn, and it could be a few days.”",5,contraction_fragment,you,False,contextual_pos_check_failed,you," You’ll have to wait your turn, and it could be a few days.”",’ll,’ll,AUX,aux,You,PRON,nsubj,ll
+104852,104852,l, If they’re getting the Yankee dolar here that’l do me.,47,contraction_fragment,that,False,contextual_pos_check_failed,that, If they’re getting the Yankee dolar here that’ll do me.,’ll,’ll,AUX,aux,that,PRON,nsubj,ll
+125782,125782,l, Of course we’l be endorsing the surrender of this to Breach.”,14,contraction_fragment,we,False,contextual_pos_check_failed,we, Of course we’ll be endorsing the surrender of this to Breach.”,’ll,’ll,AUX,aux,we,PRON,nsubj,ll
+126098,126098,l,"
+ 
+“I think that’l be al, Inspector,” he said, over the major’s raised voice.",17,contraction_fragment,that,False,contextual_pos_check_failed,that,"
+ 
+“I think that’ll be al, Inspector,” he said, over the major’s raised voice.",’ll,’ll,AUX,aux,that,PRON,nsubj,ll
+126228,126228,l, You’l be hearing from us shortly.”,5,contraction_fragment,you,False,contextual_pos_check_failed,you, You’ll be hearing from us shortly.”,’ll,’ll,AUX,aux,You,PRON,nsubj,ll
+129870,129870,l, They’l vote on al the motions put in front of them today.,6,contraction_fragment,they,False,contextual_pos_check_failed,they, They’ll vote on al the motions put in front of them today.,’ll,’ll,AUX,aux,They,PRON,nsubj,ll
+140138,140138,l, “We’l see about phone cals.,5,contraction_fragment,we,False,contextual_pos_check_failed,we, “We’ll see about phone cals.,’ll,’ll,AUX,aux,We,PRON,nsubj,ll
+140221,140221,l, “We’l have to get you escorted into Ul Qoma.,5,contraction_fragment,we,False,contextual_pos_check_failed,we, “We’ll have to get you escorted into Ul Qoma.,’ll,’ll,AUX,aux,We,PRON,nsubj,ll
+145893,145893,l," “You said it won’t be the Ul Qomans investigating it but it’l be with this Breach, yes?”",61,contraction_fragment,it,False,contextual_pos_check_failed,it," “You said it won’t be the Ul Qomans investigating it but it’ll be with this Breach, yes?”",’ll,’ll,AUX,aux,it,PRON,nsubj,ll
+146308,146308,l,"
+ 
+“I don’t—”
+ 
+“Inspector Borlú, I’l be happy to explain this,” Thacker said.",36,contraction_fragment,i,False,contextual_pos_check_failed,i,"
+ 
+“I don’t—”
+ 
+“Inspector Borlú, I’ll be happy to explain this,” Thacker said.",’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+155717,155717,l, Maybe I’l do that.”,9,contraction_fragment,i,False,contextual_pos_check_failed,i, Maybe I’ll do that.”,’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+156545,156545,l, And she’l get them.”,9,contraction_fragment,she,False,contextual_pos_check_failed,she, And she’ll get them.”,’ll,’ll,AUX,aux,she,PRON,nsubj,ll
+167040,167040,l," Google it, you’l see.",16,contraction_fragment,you,False,contextual_pos_check_failed,you," Google it, you’ll see.",’ll,’ll,AUX,aux,you,PRON,nsubj,ll
+168436,168436,l,"
+ 
+There is nowhere else in the world that you’l dig up what looks like cutting-edge late antiquity, realy beautiful complicated bronzework mixed right up with frankly neolithic stuff.",47,contraction_fragment,you,False,contextual_pos_check_failed,you,"
+ 
+There is nowhere else in the world that you’ll dig up what looks like cutting-edge late antiquity, realy beautiful complicated bronzework mixed right up with frankly neolithic stuff.",’ll,’ll,AUX,aux,you,PRON,nsubj,ll
+169537,169537,l, He’l tel you this himself if you ask him.”,4,contraction_fragment,he,False,contextual_pos_check_failed,he, He’ll tel you this himself if you ask him.”,’ll,’ll,AUX,aux,He,PRON,nsubj,ll
+175919,175919,l," He’l probably be okay, wake up in a bit.",4,contraction_fragment,he,False,contextual_pos_check_failed,he," He’ll probably be okay, wake up in a bit.",’ll,’ll,AUX,aux,He,PRON,nsubj,ll
+180864,180864,l, He’l just come back.,4,contraction_fragment,he,False,contextual_pos_check_failed,he, He’ll just come back.,’ll,’ll,AUX,aux,He,PRON,nsubj,ll
+180885,180885,l," We’l come through Hungary and, or, we’l come up via Turkey or Armenia-there are ways we can get in, you know … We’re going to find out who did this …”
+ 
+“Mrs.",4,contraction_fragment,we,False,contextual_pos_check_failed,we," We’ll come through Hungary and, or, we’l come up via Turkey or Armenia-there are ways we can get in, you know … We’re going to find out who did this …”
+ 
+“Mrs.",’ll,’ll,AUX,aux,We,PRON,nsubj,ll
+180920,180920,l," We’l come through Hungary and, or, we’l come up via Turkey or Armenia-there are ways we can get in, you know … We’re going to find out who did this …”
+ 
+“Mrs.",39,contraction_fragment,we,False,contextual_pos_check_failed,we," We’l come through Hungary and, or, we’ll come up via Turkey or Armenia-there are ways we can get in, you know … We’re going to find out who did this …”
+ 
+“Mrs.",’ll,’ll,AUX,aux,we,PRON,nsubj,ll
+182422,182422,l," “Of course when we know what’s happening, if we get any leads at al, any information, I’l tel you.”",89,contraction_fragment,i,False,contextual_pos_check_failed,i," “Of course when we know what’s happening, if we get any leads at al, any information, I’ll tel you.”",’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+187716,187716,l," “If you denigrate Besźel, it’l come back to bite you.”",30,contraction_fragment,it,False,contextual_pos_check_failed,it," “If you denigrate Besźel, it’ll come back to bite you.”",’ll,’ll,AUX,aux,it,PRON,nsubj,ll
+191136,191136,l," If you’re going to insist on this, let me dutifuly recite the folowing: continue this approach and I’l complain to your superiors about harassment of the, let’s recal, entirely legal TC of B.”",102,contraction_fragment,i,False,contextual_pos_check_failed,i," If you’re going to insist on this, let me dutifuly recite the folowing: continue this approach and I’ll complain to your superiors about harassment of the, let’s recal, entirely legal TC of B.”",’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+193857,193857,l," Poor fuddled me, I suppose it’l be a relief to hand this over.",31,contraction_fragment,it,False,contextual_pos_check_failed,it," Poor fuddled me, I suppose it’ll be a relief to hand this over.",’ll,’ll,AUX,aux,it,PRON,nsubj,ll
+195711,195711,l, “It’l be good to give this one up; she needs Breach.,5,contraction_fragment,it,False,contextual_pos_check_failed,it, “It’ll be good to give this one up; she needs Breach.,’ll,’ll,AUX,aux,It,PRON,nsubj,ll
+208973,208973,l," You’re going to Ul Qoma as the guest of the UQ militsya, where you’l be consulting with officers from their Murder Team.",68,contraction_fragment,you,False,contextual_pos_check_failed,you," You’re going to Ul Qoma as the guest of the UQ militsya, where you’ll be consulting with officers from their Murder Team.",’ll,’ll,AUX,aux,you,PRON,nsubj,ll
+209942,209942,l, We’l see how it goes.,4,contraction_fragment,we,False,contextual_pos_check_failed,we, We’ll see how it goes.,’ll,’ll,AUX,aux,We,PRON,nsubj,ll
+210011,210011,l, If it’s stretching more than a couple of weeks we’l review—it’s a big enough pain that I’m losing you for those days.”,51,contraction_fragment,we,False,contextual_pos_check_failed,we, If it’s stretching more than a couple of weeks we’ll review—it’s a big enough pain that I’m losing you for those days.”,’ll,’ll,AUX,aux,we,PRON,nsubj,ll
+223711,223711,l," It’l be a lot for al vehicles, but factor out everything but vans round about this size, and it’s only for one night.",4,contraction_fragment,it,False,contextual_pos_check_failed,it," It’ll be a lot for al vehicles, but factor out everything but vans round about this size, and it’s only for one night.",’ll,’ll,AUX,aux,It,PRON,nsubj,ll
+227096,227096,l,"
+ 
+“Okay, if we have time we’l chase that.",29,contraction_fragment,we,False,contextual_pos_check_failed,we,"
+ 
+“Okay, if we have time we’ll chase that.",’ll,’ll,AUX,aux,we,PRON,nsubj,ll
+230810,230810,l, If there’s stuff I can get you to do I’l cal.”,40,contraction_fragment,i,False,contextual_pos_check_failed,i, If there’s stuff I can get you to do I’ll cal.”,’ll,’ll,VERB,ROOT,I,PRON,nsubj,ll
+235869,235869,l,"
+ 
+“That’l do,” he shouted.",9,contraction_fragment,that,False,contextual_pos_check_failed,that,"
+ 
+“That’ll do,” he shouted.",’ll,’ll,AUX,aux,That,PRON,nsubj,ll
+246088,246088,l,"
+ 
+I’l fil you in about what we’ve been up to but”—he held up his hands in mock surrender—“truth is there’s not that much to tel.",5,contraction_fragment,i,False,contextual_pos_check_failed,i,"
+ 
+I’ll fil you in about what we’ve been up to but”—he held up his hands in mock surrender—“truth is there’s not that much to tel.",’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+248386,248386,l, “We’l be at the hotel soon.,5,contraction_fragment,we,False,contextual_pos_check_failed,we, “We’ll be at the hotel soon.,’ll,’ll,AUX,aux,We,PRON,nsubj,ll
+254767,254767,l,"
+ 
+“I’l let you know.”",6,contraction_fragment,i,False,contextual_pos_check_failed,i,"
+ 
+“I’ll let you know.”",’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+256152,256152,l," Look, they’l be glad to go home, and we’l go first thing in the morning.”",12,contraction_fragment,they,False,contextual_pos_check_failed,they," Look, they’ll be glad to go home, and we’l go first thing in the morning.”",’ll,’ll,AUX,aux,they,PRON,nsubj,ll
+256181,256181,l," Look, they’l be glad to go home, and we’l go first thing in the morning.”",41,contraction_fragment,we,False,contextual_pos_check_failed,we," Look, they’l be glad to go home, and we’ll go first thing in the morning.”",’ll,’ll,AUX,aux,we,PRON,nsubj,ll
+256574,256574,l, We’l get Missing Persons on it.”,4,contraction_fragment,we,False,contextual_pos_check_failed,we, We’ll get Missing Persons on it.”,’ll,’ll,AUX,aux,We,PRON,nsubj,ll
+263972,263972,l,"
+ 
+“We’l escort you, Inspector.”",7,contraction_fragment,we,False,contextual_pos_check_failed,we,"
+ 
+“We’ll escort you, Inspector.”",’ll,’ll,AUX,aux,We,PRON,nsubj,ll
+267734,267734,l," “That’l get you arrested, Inspector.”",7,contraction_fragment,that,False,contextual_pos_check_failed,that," “That’ll get you arrested, Inspector.”",’ll,’ll,AUX,aux,That,PRON,nsubj,ll
+268312,268312,l, I’l wait around if you’d like; we can probably find a place to talk.”,3,contraction_fragment,i,False,contextual_pos_check_failed,i, I’ll wait around if you’d like; we can probably find a place to talk.”,’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+278650,278650,l, “I’l be back in a minute.”,4,contraction_fragment,i,False,contextual_pos_check_failed,i, “I’ll be back in a minute.”,’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+282825,282825,l,"
+ 
+“I’l check, but I don’t remember his name being red-flagged, so he probably did.”",6,contraction_fragment,i,False,contextual_pos_check_failed,i,"
+ 
+“I’ll check, but I don’t remember his name being red-flagged, so he probably did.”",’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+285624,285624,l,"
+ 
+“Oh come on, consider it ethnography, you’re not at home …
+ 
+Sorry, I’l stop.",73,contraction_fragment,i,False,contextual_pos_check_failed,i,"
+ 
+“Oh come on, consider it ethnography, you’re not at home …
+ 
+Sorry, I’ll stop.",’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+300393,300393,l," It’s a little tiny breach, and you know as wel as I do that they’l let that go if we sort out something bigger.”",66,contraction_fragment,they,False,contextual_pos_check_failed,they," It’s a little tiny breach, and you know as wel as I do that they’ll let that go if we sort out something bigger.”",’ll,’ll,AUX,aux,they,PRON,nsubj,ll
+301733,301733,l,"
+ 
+You’l cause a sodding international incident.",7,contraction_fragment,you,False,contextual_pos_check_failed,you,"
+ 
+You’ll cause a sodding international incident.",’ll,’ll,AUX,aux,You,PRON,nsubj,ll
+301949,301949,l,"
+ 
+“I’l tel Naustin, he’l love it, get an exchange.",6,contraction_fragment,i,False,contextual_pos_check_failed,i,"
+ 
+“I’ll tel Naustin, he’l love it, get an exchange.",’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+301967,301967,l,"
+ 
+“I’l tel Naustin, he’l love it, get an exchange.",24,contraction_fragment,he,False,contextual_pos_check_failed,he,"
+ 
+“I’l tel Naustin, he’ll love it, get an exchange.",’ll,’ll,AUX,aux,he,PRON,nsubj,ll
+315397,315397,l,"
+ 
+“If you want, but you’l get it quicker via your own department, and mine is probably twenty years out of date.",25,contraction_fragment,you,False,contextual_pos_check_failed,you,"
+ 
+“If you want, but you’ll get it quicker via your own department, and mine is probably twenty years out of date.",’ll,’ll,AUX,aux,you,PRON,nsubj,ll
+331122,331122,l,"
+ 
+“We’l get the techs on it,” Dhatt said.",7,contraction_fragment,we,False,contextual_pos_check_failed,we,"
+ 
+“We’ll get the techs on it,” Dhatt said.",’ll,’ll,AUX,aux,We,PRON,nsubj,ll
+346180,346180,l," “There’l be some fucked-up justification or other, some conspiracy thing.”",8,contraction_fragment,there,False,contextual_pos_check_failed,there," “There’ll be some fucked-up justification or other, some conspiracy thing.”",’ll,’ll,AUX,aux,There,PRON,expl,ll
+351299,351299,l,"
+ 
+“Maybe I’l take a look at it after you,” Dhatt said.",12,contraction_fragment,i,False,contextual_pos_check_failed,i,"
+ 
+“Maybe I’ll take a look at it after you,” Dhatt said.",’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+352154,352154,l, You’l bring up al manner of unfortunate international incidents.,5,contraction_fragment,you,False,contextual_pos_check_failed,you, You’ll bring up al manner of unfortunate international incidents.,’ll,’ll,AUX,aux,You,PRON,nsubj,ll
+352592,352592,l,"
+ 
+“I’l save you the trouble,” Dhatt said.",6,contraction_fragment,i,False,contextual_pos_check_failed,i,"
+ 
+“I’ll save you the trouble,” Dhatt said.",’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+353691,353691,l, “Ten years from now it’l be you lot doing the overtaking again.”,24,contraction_fragment,it,False,contextual_pos_check_failed,it, “Ten years from now it’ll be you lot doing the overtaking again.”,’ll,’ll,AUX,aux,it,PRON,nsubj,ll
+353773,353773,l, “It’l shift; it always does.,5,contraction_fragment,it,False,contextual_pos_check_failed,it, “It’ll shift; it always does.,’ll,’ll,AUX,aux,It,PRON,nsubj,ll
+353887,353887,l, I think you’l be top wolf for a while.”,13,contraction_fragment,you,False,contextual_pos_check_failed,you, I think you’ll be top wolf for a while.”,’ll,’ll,AUX,aux,you,PRON,nsubj,ll
+358562,358562,l,"
+ 
+When I left, Dhatt took me down to the street and headed for the car, but I said to him, “I’l make my own way.”",95,contraction_fragment,i,False,contextual_pos_check_failed,i,"
+ 
+When I left, Dhatt took me down to the street and headed for the car, but I said to him, “I’ll make my own way.”",’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+376671,376671,l," You’l have to, you know.",5,contraction_fragment,you,False,contextual_pos_check_failed,you," You’ll have to, you know.",’ll,’ll,AUX,aux,You,PRON,nsubj,ll
+376726,376726,l," If you know what’s going on, they’l come for you too.”",35,contraction_fragment,they,False,contextual_pos_check_failed,they," If you know what’s going on, they’ll come for you too.”",’ll,’ll,AUX,aux,they,PRON,nsubj,ll
+385936,385936,l, “They’l see you!,7,contraction_fragment,they,False,contextual_pos_check_failed,they, “They’ll see you!,’ll,’ll,AUX,aux,They,PRON,nsubj,ll
+385952,385952,l, They’l find you.,6,contraction_fragment,they,False,contextual_pos_check_failed,they, They’ll find you.,’ll,’ll,AUX,aux,They,PRON,nsubj,ll
+385971,385971,l,"
+ 
+They’l take you and then they’l come for me.”",8,contraction_fragment,they,False,contextual_pos_check_failed,they,"
+ 
+They’ll take you and then they’l come for me.”",’ll,’ll,AUX,aux,They,PRON,nsubj,ll
+385996,385996,l,"
+ 
+They’l take you and then they’l come for me.”",33,contraction_fragment,they,False,contextual_pos_check_failed,they,"
+ 
+They’l take you and then they’ll come for me.”",’ll,’ll,AUX,aux,they,PRON,nsubj,ll
+386043,386043,l,"
+ 
+“They’l get you.”",9,contraction_fragment,they,False,contextual_pos_check_failed,they,"
+ 
+“They’ll get you.”",’ll,’ll,AUX,aux,They,PRON,nsubj,ll
+388049,388049,l, And I’l get you out.”,7,contraction_fragment,i,False,contextual_pos_check_failed,i, And I’ll get you out.”,’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+388509,388509,l, “I’l be back.”,4,contraction_fragment,i,False,contextual_pos_check_failed,i, “I’ll be back.”,’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+393977,393977,l," I’l tel you what I know if I get any more from her, maybe even come back and we can go hunting criminals, but I want to get that girl out of here.",3,contraction_fragment,i,False,contextual_pos_check_failed,i," I’ll tel you what I know if I get any more from her, maybe even come back and we can go hunting criminals, but I want to get that girl out of here.",’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+402972,402972,l,"
+ 
+Tel him we’re … Tel him I’l make sure he’s okay, I can get him out.",29,contraction_fragment,i,False,contextual_pos_check_failed,i,"
+ 
+Tel him we’re … Tel him I’ll make sure he’s okay, I can get him out.",’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+403289,403289,l, Just trust me he’l understand and please don’t ask me anything.,18,contraction_fragment,he,False,contextual_pos_check_failed,he, Just trust me he’ll understand and please don’t ask me anything.,’ll,’ll,AUX,aux,he,PRON,nsubj,ll
+406414,406414,l, “It’l make life easier for some of it… I think I can get through my side on police papers and my say-so.”,5,contraction_fragment,it,False,contextual_pos_check_failed,it, “It’ll make life easier for some of it… I think I can get through my side on police papers and my say-so.”,’ll,’ll,AUX,aux,It,PRON,nsubj,ll
+406627,406627,l,"
+ 
+“I’l do the talking at the Besźel entrance.”",6,contraction_fragment,i,False,contextual_pos_check_failed,i,"
+ 
+“I’ll do the talking at the Besźel entrance.”",’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+407687,407687,l, “I’l just tel you where I am.”,4,contraction_fragment,i,False,contextual_pos_check_failed,i, “I’ll just tel you where I am.”,’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+408338,408338,l, I’l … Where are you?,3,contraction_fragment,i,False,contextual_pos_check_failed,i, I’ll … Where are you?,’ll,’ll,AUX,ROOT,I,PRON,nsubj,ll
+408469,408469,l, I’l find you.,3,contraction_fragment,i,False,contextual_pos_check_failed,i, I’ll find you.,’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+408600,408600,l, I’l tel you when I know.,3,contraction_fragment,i,False,contextual_pos_check_failed,i, I’ll tel you when I know.,’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+408669,408669,l, I’l contact you.,3,contraction_fragment,i,False,contextual_pos_check_failed,i, I’ll contact you.,’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+408732,408732,l,"
+ 
+“I’l just have to cal every couple of hours.",6,contraction_fragment,i,False,contextual_pos_check_failed,i,"
+ 
+“I’ll just have to cal every couple of hours.",’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+409393,409393,l,"
+ 
+“Alright, alright, I’l see what I can do.”",24,contraction_fragment,i,False,contextual_pos_check_failed,i,"
+ 
+“Alright, alright, I’ll see what I can do.”",’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+409881,409881,l, I’l be waiting.”,3,contraction_fragment,i,False,contextual_pos_check_failed,i, I’ll be waiting.”,’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+418139,418139,l, “I’l sound out whoever’s on duty.,4,contraction_fragment,i,False,contextual_pos_check_failed,i, “I’ll sound out whoever’s on duty.,’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+418230,418230,l, If push comes to shove I’l give him my fucking papers.”,26,contraction_fragment,i,False,contextual_pos_check_failed,i, If push comes to shove I’ll give him my fucking papers.”,’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+441412,441412,l, “What’s out there you’l see.,23,contraction_fragment,you,False,contextual_pos_check_failed,you, “What’s out there you’ll see.,’ll,’ll,AUX,aux,you,PRON,nsubj,ll
+447699,447699,l,"
+ 
+“I’l help you …” I kept saying, with a drawn-out pause, an elipsis implying if .",6,contraction_fragment,i,False,contextual_pos_check_failed,i,"
+ 
+“I’ll help you …” I kept saying, with a drawn-out pause, an elipsis implying if .",’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+448183,448183,l, But it’l go better if you help us.”,8,contraction_fragment,it,False,contextual_pos_check_failed,it, But it’ll go better if you help us.”,’ll,’ll,AUX,aux,it,PRON,nsubj,ll
+466723,466723,l, You’l see people you know.,5,contraction_fragment,you,False,contextual_pos_check_failed,you, You’ll see people you know.,’ll,’ll,AUX,aux,You,PRON,nsubj,ll
+484971,484971,l, No one loves the job—you have to stay late—so those are the days she suddenly turns around and says to whoever’s turn it is ‘I’l do it.’,128,contraction_fragment,i,False,contextual_pos_check_failed,i, No one loves the job—you have to stay late—so those are the days she suddenly turns around and says to whoever’s turn it is ‘I’ll do it.’,’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+487224,487224,l, Check press releases a few days afterwards and you’l see who got what contract.,52,contraction_fragment,you,False,contextual_pos_check_failed,you, Check press releases a few days afterwards and you’ll see who got what contract.,’ll,’ll,AUX,aux,you,PRON,nsubj,ll
+491331,491331,l," There’s got to be a connection …”
+ 
+“Oh, we’l investigate.",45,contraction_fragment,we,False,contextual_pos_check_failed,we," There’s got to be a connection …”
+ 
+“Oh, we’ll investigate.",’ll,’ll,AUX,aux,we,PRON,nsubj,ll
+491724,491724,l, It’l be a crisis for the city.,4,contraction_fragment,it,False,contextual_pos_check_failed,it, It’ll be a crisis for the city.,’ll,’ll,AUX,aux,It,PRON,nsubj,ll
+501298,501298,l,"
+ 
+“Cessation’s best done out of sight; they’l move them.",45,contraction_fragment,they,False,contextual_pos_check_failed,they,"
+ 
+“Cessation’s best done out of sight; they’ll move them.",’ll,’ll,AUX,aux,they,PRON,nsubj,ll
+520302,520302,l, “I’l get you out of here.”,4,contraction_fragment,i,False,contextual_pos_check_failed,i, “I’ll get you out of here.”,’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+520991,520991,l," Ashil, I’l do it.”",10,contraction_fragment,i,False,contextual_pos_check_failed,i," Ashil, I’ll do it.”",’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+523820,523820,l, I’l do it.,3,contraction_fragment,i,False,contextual_pos_check_failed,i, I’ll do it.,’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+524053,524053,l,"
+ 
+“Wel no problem, he’s fucked then, al the borders are closed, so wherever he turns up he’l just get stopped.",92,contraction_fragment,he,False,contextual_pos_check_failed,he,"
+ 
+“Wel no problem, he’s fucked then, al the borders are closed, so wherever he turns up he’ll just get stopped.",’ll,’ll,AUX,aux,he,PRON,nsubjpass,ll
+527095,527095,l," You said it yourself, Dhatt; he’l be turned back from the border by the guard of whichever city he’s in.",33,contraction_fragment,he,False,contextual_pos_check_failed,he," You said it yourself, Dhatt; he’ll be turned back from the border by the guard of whichever city he’s in.",’ll,’ll,AUX,aux,he,PRON,nsubjpass,ll
+529054,529054,l," I’l tel you everything, but right now I can’t; right now I need you to move, and move fast, and not ask any questions and to just do exactly as I say.",3,contraction_fragment,i,False,contextual_pos_check_failed,i," I’ll tel you everything, but right now I can’t; right now I need you to move, and move fast, and not ask any questions and to just do exactly as I say.",’ll,’ll,AUX,aux,I,PRON,nsubj,ll
+539525,539525,l," You’re braver than me, keep on; you’re so close, you’l find it…’ Your shit messed up your whole career, and you can’t have that time back.",54,contraction_fragment,you,False,contextual_pos_check_failed,you," You’re braver than me, keep on; you’re so close, you’ll find it…’ Your shit messed up your whole career, and you can’t have that time back.",’ll,’ll,AUX,aux,you,PRON,nsubj,ll
+552174,552174,l, So you’l have to justify taking Bowden.”,8,contraction_fragment,you,False,contextual_pos_check_failed,you, So you’ll have to justify taking Bowden.”,’ll,’ll,AUX,aux,you,PRON,nsubj,ll
+552318,552318,l," But yes, we’l present a form to them.",13,contraction_fragment,we,False,contextual_pos_check_failed,we," But yes, we’ll present a form to them.",’ll,’ll,AUX,aux,we,PRON,nsubj,ll
+552513,552513,l, “We’l see.,5,contraction_fragment,we,False,contextual_pos_check_failed,we, “We’ll see.,’ll,’ll,AUX,aux,We,PRON,nsubj,ll
+552529,552529,l, Maybe we’l push him into Besźel and pul him back to Ul Qoma.,10,contraction_fragment,we,False,contextual_pos_check_failed,we, Maybe we’ll push him into Besźel and pul him back to Ul Qoma.,’ll,’ll,AUX,aux,we,PRON,nsubj,ll
+554829,554829,l, You’l never unsee again.,5,contraction_fragment,you,False,contextual_pos_check_failed,you, You’ll never unsee again.,’ll,’ll,AUX,aux,You,PRON,nsubj,ll
+554883,554883,l," Most people who breach, wel, you’l find out about our sanctions soon.",34,contraction_fragment,you,False,contextual_pos_check_failed,you," Most people who breach, wel, you’ll find out about our sanctions soon.",’ll,’ll,AUX,aux,you,PRON,nsubj,ll
+555690,555690,l, You’l never have so big a case again.”,5,contraction_fragment,you,False,contextual_pos_check_failed,you, You’ll never have so big a case again.”,’ll,’ll,AUX,aux,You,PRON,nsubj,ll

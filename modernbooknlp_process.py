@@ -10,6 +10,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+from book_text_preprocessing import prepare_chapter_book_file
 import tempfile
 
 MARKER = "NEWCHAPTERABC"
@@ -24,9 +25,16 @@ def main() -> int:
     p.add_argument("--model", choices=["big", "small"], default="big")
     p.add_argument("--model-path", type=Path, default=Path.home() / "booknlp_models")
     p.add_argument("--model-params-json", default="{}", help="Additional ModernBookNLP constructor parameters as JSON")
+    p.add_argument("--vocabulary", type=Path, help="Optional protected vocabulary file (one term per line)")
     a = p.parse_args()
     source = a.input.resolve()
     if not source.is_file(): raise FileNotFoundError(source)
+    canonical_book = (Path.cwd() / "Working_files" / "Book" / "Chapter_Book.txt").resolve()
+    source = Path(prepare_chapter_book_file(
+        source, output_path=canonical_book, vocabulary_path=a.vocabulary
+    )).resolve()
+    print(f"Preprocessed canonical book text: {source}", flush=True)
+    print(f"Preprocessing audit: {source}.preprocessing.json", flush=True)
     raw_bytes = source.read_bytes()
     raw = raw_bytes.decode("utf-8")
     if not raw.strip(): raise ValueError(f"Input book is empty: {source}")
