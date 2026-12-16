@@ -23,6 +23,7 @@ from book_eval_common import (
     load_book_reference, build_candidate_targets, make_book_summary,
     write_metric_artifacts,
 )
+from pos_candidate_filter import filter_candidate_targets_by_pos
 from benchmark import KEEP
 from distilroberta_ranker import DistilRobertaRanker
 from qwen_ollama_ranker import QwenOllamaRanker
@@ -80,6 +81,11 @@ def evaluate(args) -> dict[str, Any]:
     (source_text, spellchecker, protected, all_edits, complex_edits,
      spans, gold) = load_book_reference(source_path, reference_path)
     targets = build_candidate_targets(source_text, spans, spellchecker, protected)
+    pos_filter_report = None
+    if args.pos_filter:
+        targets, pos_filter_report = filter_candidate_targets_by_pos(
+            targets, spacy_model=args.spacy_model
+        )
     candidate_offsets = {int(item["offset"]) for item in targets}
     missing_gold_offsets = {
         int(item["offset"]) for item in gold
@@ -123,14 +129,24 @@ def evaluate(args) -> dict[str, Any]:
         "source_sha256": _sha256(source_path),
         "reference_sha256": _sha256(reference_path),
         "dictionary_sha256": {path.name: _sha256(path) for path in dictionary_paths},
-        "candidate_policy": "SCOWL en_US union en_GB-large; apostrophe and hyphen fragments excluded; no POS filtering",
+        "candidate_policy": (
+            "SCOWL en_US union en_GB-large; apostrophe and hyphen fragments excluded; "
+            + ("WordNet lexical POS intersected with contextual POS" if args.pos_filter
+               else "no POS filtering")
+        ),
+        "pos_filter": args.pos_filter,
+        "spacy_model": args.spacy_model if args.pos_filter else None,
         "candidate_order": args.candidate_order if args.ranker == "qwen" else None,
         "keep_first": args.keep_first if args.ranker == "qwen" else None,
-        "runner_version": "stage-b-book-v3-resilient-entry-errors",
+        "runner_version": (
+            "stage-b-book-v4-poslexicon" if args.pos_filter
+            else "stage-b-book-v4-baseline"
+        ),
         "timeout": args.timeout if args.ranker == "qwen" else None,
     }
+    checkpoint_prefix = "stage_b_pos" if args.pos_filter else "stage_b"
     checkpoint = args.checkpoint or (
-        output_dir / f"stage_b_{args.ranker}_{_safe_name(args.model)}.checkpoint.json"
+        output_dir / f"{checkpoint_prefix}_{args.ranker}_{_safe_name(args.model)}.checkpoint.json"
     )
     checkpoint = checkpoint.resolve()
     if args.resume:
@@ -176,7 +192,12 @@ def evaluate(args) -> dict[str, Any]:
                 "other_occurrences": target.get("other_occurrences", []),
             }
             attempt_count += 1
-            choice, rank_error = _try_rank(ranker, case)
+            if target["candidates"]:
+                choice, rank_error = _try_rank(ranker, case)
+            else:
+                # All lexical candidates were rejected by the POS filter. This
+                # position is still scored and logged as an implicit KEEP.
+                choice, rank_error = KEEP, None
             if rank_error is not None:
                 failed_this_invocation += 1
                 ranker_errors[offset] = {
@@ -224,6 +245,10 @@ def evaluate(args) -> dict[str, Any]:
                 "keep_position": allowed_choices.index(KEEP) + 1,
                 "candidate_count": len(prompt_candidates),
                 "candidates_in_prompt_order": prompt_candidates,
+                "candidates_before_pos_filter": target.get("candidates_before_pos_filter", target["candidates"]),
+                "expected_pos": target.get("expected_pos", []),
+                "candidate_pos_options": target.get("candidate_pos_options", {}),
+                "pos_filtered_candidates": target.get("pos_filtered_candidates", []),
                 "context": target["sentence"],
                 "source_occurrence_count": target.get("source_occurrence_count", 1),
                 "other_occurrences": target.get("other_occurrences", []),
@@ -277,10 +302,11 @@ def evaluate(args) -> dict[str, Any]:
         enumeration_exclusions=candidate_enumeration_exclusions,
     )
     summary["candidate_enumeration_exclusions"] = len(candidate_enumeration_exclusions)
+    summary["pos_filter"] = pos_filter_report
     summary["ranker_error_offsets"] = len(ranker_errors)
     summary["ranker_errors"] = list(ranker_errors.values())
     output_dir.mkdir(parents=True, exist_ok=True)
-    prefix = f"stage_b_{args.ranker}_{_safe_name(args.model)}"
+    prefix = f"{'stage_b_pos' if args.pos_filter else 'stage_b'}_{args.ranker}_{_safe_name(args.model)}"
     report = {
         "summary": summary,
         **details,
@@ -288,6 +314,7 @@ def evaluate(args) -> dict[str, Any]:
         "decisions": decisions,
         "completed_offsets": sorted(completed),
         "candidate_enumeration_exclusions": candidate_enumeration_exclusions,
+        "pos_filter_report": pos_filter_report,
         "ranker_errors": list(ranker_errors.values()),
     }
     (output_dir / f"{prefix}_metrics.json").write_text(
@@ -302,6 +329,10 @@ def main() -> int:
     parser.add_argument("--source", type=Path, required=True)
     parser.add_argument("--reference", type=Path, required=True)
     parser.add_argument("--ranker", choices=("qwen", "distil"), required=True)
+    parser.add_argument("--pos-filter", action="store_true",
+                        help="Run the separate WordNet lexical-POS-filtered Stage B comparison.")
+    parser.add_argument("--spacy-model", default="en_core_web_sm",
+                        help="spaCy model used to infer POS context for --pos-filter.")
     parser.add_argument("--model", default=None)
     parser.add_argument("--host", default="http://127.0.0.1:11434")
     parser.add_argument("--timeout", type=int, default=120)
