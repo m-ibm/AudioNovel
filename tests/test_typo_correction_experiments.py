@@ -156,6 +156,32 @@ class ExperimentTests(unittest.TestCase):
                 self.assertEqual(set(allowed), set(candidates) | {KEEP})
                 self.assertEqual(len(allowed), len(candidates) + 1)
 
+    def test_book_candidate_enumerator_skips_hyphenated_fragments(self):
+        class TrackingSpellChecker:
+            def __init__(self):
+                self.lookups = []
+
+            def known(self, words):
+                self.lookups.extend(words)
+                return set()
+
+            def candidates(self, word):
+                self.lookups.append(word)
+                return {
+                    "bric": {"brick"}, "describ": {"describe"},
+                    "handers": {"handlers"}, "folowed": {"followed"},
+                }.get(word, set())
+
+        spell = TrackingSpellChecker()
+        source = "I found bric-a-brac, describ-able glad-handers; I folowed him."
+        targets = build_candidate_targets(
+            source, [(0, len(source))], spell, set()
+        )
+        self.assertEqual([item["original"] for item in targets], ["folowed"])
+        self.assertNotIn("bric", spell.lookups)
+        self.assertNotIn("describ", spell.lookups)
+        self.assertNotIn("handers", spell.lookups)
+
     def test_book_candidate_enumerator_skips_contraction_fragments(self):
         class FakeSpellChecker:
             def __init__(self):
