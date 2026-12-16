@@ -13,7 +13,7 @@ CONTEXT_POS = {"NOUN", "PROPN", "PRON", "VERB", "ADJ", "ADV"}
 TAG_TO_POS = {
     "NN": "NOUN", "NNS": "NOUN", "NNP": "PROPN", "NNPS": "PROPN",
     "VB": "VERB", "VBD": "VERB", "VBG": "VERB", "VBN": "VERB",
-    "VBP": "VERB", "VBZ": "VERB", "JJ": "ADJ", "JJR": "ADJ",
+    "VBP": "VERB", "VBZ": "VERB", "MD": "VERB", "JJ": "ADJ", "JJR": "ADJ",
     "JJS": "ADJ", "RB": "ADV", "RBR": "ADV", "RBS": "ADV",
     "PRP": "PRON", "PRP$": "PRON", "WP": "PRON", "WP$": "PRON",
 }
@@ -61,6 +61,8 @@ def wordnet_pos_options(word: str, wordnet=None) -> set[str]:
 
 def _normal_pos(value: str) -> str | None:
     value = (value or "").upper()
+    if value == "AUX":
+        return "VERB"
     if value in CONTEXT_POS:
         return value
     return None
