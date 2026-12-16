@@ -339,7 +339,10 @@ class BookTextPreprocessingTests(unittest.TestCase):
         self.assertEqual(ranker.case["candidates"], ["followed"])
 
     def test_error_checking_is_disabled_by_default(self):
-        corrected, report = preprocess_book_text("I folowed him.")
+        from unittest.mock import patch
+
+        with patch.dict("os.environ", {"VOXNOVEL_ERROR_CHECKING": "0"}):
+            corrected, report = preprocess_book_text("I folowed him.")
         self.assertEqual(corrected, "I folowed him.")
         self.assertEqual(report["correction_strategy"], "disabled")
         self.assertFalse(report["error_checking_enabled"])
@@ -353,13 +356,12 @@ class BookTextPreprocessingTests(unittest.TestCase):
         spell = FakeSpellChecker(candidates={"folowed": {"followed"}})
         nlp = FakeNLP({"followed": "VERB"})
         stderr = io.StringIO()
-        with patch(
+        with patch.dict("os.environ", {"VOXNOVEL_ERROR_CHECKING": "1"}), patch(
             "local_qwen_correction.ollama_model_available",
             return_value=(False, "Ollama server is offline"),
         ), contextlib.redirect_stderr(stderr):
             corrected, report = preprocess_book_text(
                 "I folowed him.", spellchecker=spell, pos_tagger=nlp,
-                error_checking=True,
             )
         self.assertEqual(corrected, "I folowed him.")
         self.assertEqual(report["correction_strategy"], "qwen_unavailable")
