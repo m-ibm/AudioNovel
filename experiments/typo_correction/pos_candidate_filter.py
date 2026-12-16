@@ -21,9 +21,10 @@ WORDNET_TO_SPACY = {
 def wordnet_pos_options(word: str, wordnet=None) -> set[str]:
     """Return lexical POS options for a word, using WordNet synsets.
 
-    WordNet location terms carry both NOUN and PROPN possibilities (the class
-    includes common nouns as well as names). Unknown words return an empty set and are retained
-    by the filter rather than being discarded on incomplete lexical evidence.
+    WordNet location terms are distinguished by lemma capitalization: place
+    names such as Italy map to PROPN, while common nouns such as city map to
+    NOUN. Unknown words return an empty set and are retained by the filter
+    rather than being discarded on incomplete lexical evidence.
     """
     if wordnet is None:
         from nltk.corpus import wordnet as wordnet
