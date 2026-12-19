@@ -25,23 +25,102 @@ git pull
 
 The README filename in this repository is lowercase: [readme.md](readme.md).
 
-## 2. Process the book (stage 1)
+## 2. Prepare the book text (Phase 1: EPUB -> Chapter_Book.txt)
 
-Run the project's book-processing workflow to create `Working_files/Book/book.csv` with text, speaker attribution, row IDs, chapter metadata and language. The ModernBookNLP processing/export step belongs here; it must finish before voice assignment.
+Run the standalone Phase 1 extractor from the repository root:
 
-The legacy entry points documented by `readme.md` are:
+```bash
+python epub_to_txt.py "/path/to/book.epub"
+```
+
+The default output is `Working_files/Book/Chapter_Book.txt`. This phase performs text extraction only: it does **not** run BookNLP/ModernBookNLP, assign speakers, or create `book.csv`.
+
+### Requirements
+
+- Calibre must be installed, and its `ebook-convert` command must be available on `PATH`. If it is installed elsewhere, pass its full path with `--ebook-convert`.
+- Install the Python libraries used for EPUB parsing in the same Python environment that runs the script:
+
+```bash
+python -m pip install EbookLib beautifulsoup4
+```
+
+### Options
+
+Write to another destination:
+
+```bash
+python epub_to_txt.py "/path/to/book.epub" --output "/path/to/Chapter_Book.txt"
+```
+
+Verify the uncorrected extraction against a previously generated text file:
+
+```bash
+python epub_to_txt.py "/path/to/book.epub" \
+  --verify-against Working_files/Book/Chapter_Book.txt
+```
+
+`--verify-against` compares the generated file byte-for-byte. If it differs, the command fails and does not replace the destination. This is an exact regression check, not a fuzzy text comparison. Do not combine it with typo correction: verification intentionally checks the uncorrected extraction.
+
+Keep the intermediate Calibre TXT/EPUB files and extracted chapter text files for inspection:
+
+```bash
+python epub_to_txt.py "/path/to/book.epub" --keep-intermediates
+```
+
+### Optional typo correction
+
+Typo correction is opt-in and is not built into the extractor. To run an external correction script after extraction, pass a command template containing both `{input}` and `{output}`:
+
+```bash
+python epub_to_txt.py "/path/to/book.epub" \
+  --typo-correction-command 'python path/to/corrector.py --input {input} --output {output}'
+```
+
+The correction command must read the extracted UTF-8 text from `{input}` and write the corrected text to `{output}`. The extractor checks that the number of `NEWCHAPTERABC` markers is unchanged before publishing the corrected file. No correction is run unless this option is supplied.
+
+### What Phase 1 does
+
+The script follows the repository's legacy Calibre EPUB -> TXT -> EPUB -> HTML-text extraction sequence, including the legacy thousands-separator cleanup and the short-document grouping rule. It joins the extracted text groups with `NEWCHAPTERABC` markers and restores standalone NBSP paragraph-spacer lines at text-block boundaries. A leading Calibre title/author banner is removed only when the first non-empty line matches both the title and creator metadata read from the source EPUB; otherwise the opening text is retained. This is generic metadata-based detection, not a book-specific expected-output rule.
+
+## 3. Run ModernBookNLP (Phase 2: text analysis)
+
+After Phase 1, run the ModernBookNLP wrapper with a Python interpreter in which the `ModernBookNLP_QA` package and its dependencies are installed:
+
+```bash
+MODERN_BOOKNLP_PY=/path/to/python-with-ModernBookNLP-installed
+
+"$MODERN_BOOKNLP_PY" modernbooknlp_process.py \
+  --input Working_files/Book/Chapter_Book.txt \
+  --output Working_files/BookNLP \
+  --book-id Book
+```
+
+The defaults are:
+
+- `--pipeline entity,quote,supersense,event,coref`
+- `--model big` (the other supported value is `small`)
+- `--model-path ~/booknlp_models`
+- `--book-id Book`
+
+Additional constructor settings can be supplied as a JSON object with `--model-params-json`. The wrapper enables ModernBookNLP quotation attribution and disables the older direct quotation-attribution path. It replaces each `NEWCHAPTERABC` marker with an equal-length run of spaces in a temporary input copy, preserving subsequent byte offsets; the original `Chapter_Book.txt` is not modified.
+
+The command writes four ModernBookNLP artifacts into the output directory: `Book.tokens`, `Book.entities`, `Book.quotes`, and `Book.book`. **It does not create `Working_files/Book/book.csv`.** The conversion/review step that turns analysis results into VoxNovel's row-oriented `book.csv` remains separate. Do not proceed to voice assignment until that CSV has been created and reviewed.
+
+For an existing container installation made with `DockerFiles/install_modernbooknlp_in_container.sh`, the interpreter inside the container is `/opt/modernbooknlp-env/bin/python`; the installer places the model cache at `/root/booknlp_models`. Run the command from the repository root inside the container, with the repository mounted there. For a native/local installation, set `MODERN_BOOKNLP_PY` to the Python executable where ModernBookNLP is actually installed; the TTS environments are not automatically ModernBookNLP environments.
+
+### Legacy GUI/headless entry points
+
+These older entry points remain available, but they are separate from the explicit Phase 1/Phase 2 commands above. The repository README does not document command-line flags for them; do not append guessed flags.
 
 | Stage / mode | Command | Notes |
 |---|---|---|
 | GUI workflow | `python gui_run.py` | Interactive legacy entry point. |
 | Headless workflow | `python headless_voxnovel.py` | Legacy headless script; its README references include Colab-oriented usage. |
 | Automatic no-GUI workflow | `python auto_noGui_run.py` | Legacy automated no-GUI entry point. |
-| Low-VRAM book processing stage | `python 1CPU_Book_processing.py` | Legacy book-processing entry point. |
-| Low-VRAM audio generation stage | `python 2GPU_Audio_generation.py` | Legacy paired audio-generation entry point; not part of the incremental four-stage path. |
+| Low-VRAM book processing stage | `python 1CPU_Book_processing.py` | Legacy GUI book-processing entry point. |
+| Low-VRAM audio generation stage | `python 2GPU_Audio_generation.py` | Legacy paired audio-generation entry point; separate from the incremental CLI workflow. |
 
-These are interactive/legacy entry points; the repository README does not document command-line flags for them. Do not append guessed flags. Follow their prompts and the README's setup instructions.
-
-For the separate incremental pipeline, the processed CSV must contain at least:
+For the incremental renderer, the prepared CSV must contain at least:
 
 - `Text`
 - `Speaker`
@@ -49,9 +128,9 @@ For the separate incremental pipeline, the processed CSV must contain at least:
 - `language`
 - `assigned_gender`
 
-Do not select voices in the processing stage. The next stage adds `voice_actor` and the assignment metadata. The assignment command uses `assigned_gender` as the authoritative speaker-gender field (including for `Narrator`); it does not attempt to infer gender from the speaker name. Only older CSVs that do not have an `assigned_gender` column use the legacy `.M` / `.F` suffix fallback.
+Do not select voices during book preparation. The voice-assignment stage adds `voice_actor` and assignment metadata. The assignment command uses `assigned_gender` as the authoritative speaker-gender field (including for `Narrator`); it does not infer gender from the speaker name. Only older CSVs without an `assigned_gender` column use the legacy `.M` / `.F` suffix fallback.
 
-## 3. Assign voices (stage 2)
+## 4. Assign voices (stage 3)
 
 Voice assignment is a separate, deterministic operation. Select the target engine before assigning voices, because external profiles must have passed generation and listening review for that engine.
 
@@ -92,9 +171,17 @@ $PY assign_voices.py --tts-engine pocket --override 'Narrator=train_atkins.F'
 
 Existing valid assignments are preserved when rerunning for the same engine. When replacing a previous/legacy cast mapping and applying the new importance ranking, use `--force` (including on the first `--dry-run` preview) to rebuild every speaker mapping according to the full-book importance ranking and priority order. The command also accepts `--book-csv PATH`, `--registry PATH`, multiple `--override SPEAKER=PROFILE_ID` options, multiple `--alias ALIAS=CANONICAL` options, and `--dry-run`. An alias merges two `Speaker` labels into one character before word counting, gender ranking and voice allocation. For example, when the narrator and Inspector Borlú are the same person, use `--alias 'Inspector Borlú=Narrator'`; the command sums both labels' dialogue, assigns one voice to the identity, and writes that same `voice_actor`, combined importance rank and combined word count to rows under either label. Both names must occur in the CSV. Alias declarations can be repeated for additional labels. The aligned report shows the canonical name and aliases, character number, full-book word count, gender, assigned voice and tier. Reuse warnings include the corresponding character number, word count and gender. **The top 50% of eligible voices in each gender pool are protected from reuse** (rounded up for odd-sized pools); only voices in the lower-priority half may be reused. Reuse is spread across that lower half to avoid repeatedly using just one voice. If a gender pool contains only one eligible voice, it is protected and automatic assignment stops with a clear error rather than reusing it. It writes `voice_actor`, `voice_assignment_engine`, `voice_assignment_tier`, `voice_assignment_importance_rank` and `voice_assignment_word_count` to `book.csv`.
 
-The cloned-reference assignment command supports Pocket, XTTS and OpenVoice. Kokoro uses its own preset-voice assignment path in the renderer and is not assigned by this command. The legacy GUI/headless paths remain separate and do not call this command; use the four-stage incremental path for this deterministic assignment workflow.
+Pocket candidate ordering defaults to the existing user-rating tiers. For Pocket only, you can instead use the cumulative machine-quality ranking stored in `voice_library/pocket_machine_quality.csv`:
 
-## 4. Generate audio (stage 3)
+```bash
+$PY assign_voices.py --tts-engine pocket --pocket-priority machine_quality --force
+```
+
+The alternative is selected with `--pocket-priority machine_quality`; it is valid only with `--tts-engine pocket`. Override the ranking file with `--pocket-machine-quality-csv PATH` when using a different CSV. The default is `--pocket-priority user_rating`.
+
+The cloned-reference assignment command supports Pocket, XTTS and OpenVoice. Kokoro uses its own preset-voice assignment path in the renderer and is not assigned by this command. The legacy GUI/headless paths remain separate and do not call this command; use the incremental CLI workflow for deterministic voice assignment.
+
+## 5. Generate audio (stage 4)
 
 The incremental renderer does **not** infer speaker/voice assignments. It consumes the prepared CSV and validates that every `voice_actor` is usable for the selected engine. When `voice_assignment_engine` is present, it also refuses to render with a different engine; rerun the assignment command for the new engine first.
 
@@ -283,7 +370,7 @@ Same-speaker batching of short rows is deliberately **not enabled** in this inte
 
 All four engines keep the existing output contract: exactly one valid WAV per source audio_id, plus the same manifest.json, fingerprints, row-level retry behavior and error reporting. The final M4B assembler does not select or load a TTS model and remains shared across engines.
 
-## 5. Assemble the audiobook (stage 4)
+## 6. Assemble the audiobook (stage 5)
 
 Run only after the required row WAVs have been generated:
 
@@ -298,7 +385,7 @@ python assemble_voxnovel_incremental.py \
   --pause-config pause_overrides.json
 ```
 
-To use an already extracted image instead of an e-book, pass `--cover-image path/to/cover.jpg` (the two cover options are mutually exclusive). When `--epub-file` is supplied, the assembler extracts the embedded cover directly from the EPUB ZIP/package metadata using Python's standard library (no Calibre dependency). `--ebook-file` remains as a deprecated alias for compatibility. If neither option is supplied, or the EPUB has no extractable cover, assembly continues without artwork and prints a warning. An explicitly supplied but missing/empty cover image is an error.
+To use an already extracted image instead of an e-book, pass `--cover-image path/to/cover.jpg` (the two cover options are mutually exclusive). When `--epub-file` is supplied, the assembler extracts the embedded cover directly from the EPUB ZIP/package metadata using Python's standard library (no Calibre dependency). `--ebook-file` is also accepted as an alias for `--epub-file`. If neither option is supplied, or the EPUB has no extractable cover, assembly continues without artwork and prints a warning. An explicitly supplied but missing/empty cover image is an error.
 
 When a cover is available, FFmpeg embeds it as an attached picture (`attached_pic`), not as a playable video stream. The audio and chapter streams continue to be mapped as before.
 
@@ -306,11 +393,7 @@ The assembler validates each WAV, checks manifest status and SHA-256 hashes, ver
 
 The input CSV must include `audio_id`, `chapter`, `chapter_title`, `Text`, and `voice_actor`. The assembler uses the same checked-in `pause_defaults.json` and accepts the same optional `--pause-config PATH` to override `inter_row_pause_ms`. If `Start Location` exists, it is used for stable within-chapter ordering.
 
-In the current `main` version, the output filename is hard-coded by the script, regardless of `--title`:
-
-`output_audiobook/The_City_and_The_City.m4b`
-
-This is a book-specific default inherited from the current project. It is not derived from `book.csv`; pass `--title` and `--author` explicitly for correct embedded metadata. The companion progress-bar PR proposes replacing these defaults with generic metadata defaults and deriving the filename from `--title`.
+Output filename is derived from `--title`: the assembler sanitizes the title for use as a filename and writes `<sanitized-title>.m4b` under `--output-dir`. With the defaults, this is `output_audiobook/Audiobook.m4b`. Set `--title` and `--author` for the correct embedded metadata and output filename for each book.
 
 ### Assembler parameters
 
@@ -319,12 +402,12 @@ This is a book-specific default inherited from the current project. It is not de
 | `--book-csv PATH` | `Working_files/Book/book.csv` | Input CSV and chapter order. |
 | `--clips-dir PATH` | `Working_files/generated_audio_clips_incremental` | Directory containing row WAVs and normally `manifest.json`. |
 | `--output-dir PATH` | `output_audiobook` | Destination directory for the M4B. |
-| `--title TEXT` | `The City & The City` | Embedded audiobook title metadata. |
-| `--author TEXT` | `China Miéville` | Embedded artist/author metadata. |
+| `--title TEXT` | `Audiobook` | Embedded audiobook title metadata; also determines the sanitized output filename. |
+| `--author TEXT` | `Unknown Author` | Embedded artist/author metadata. |
 | `--pause-config PATH` | none | Optional JSON file with partial pause-duration overrides shared with incremental generation. |
 | `--allow-missing-manifest` | off | Permit assembly without a manifest; WAV existence/audio-format checks still run, but manifest status/hash verification is skipped. |
 
-For this book, pass the actual title and author explicitly, as in the example. The current defaults are hard-coded project values and should not be relied on for other books.
+Pass the actual title and author explicitly for each book; the generic defaults are placeholders.
 
 ### If the manifest is absent
 
@@ -342,7 +425,7 @@ python assemble_voxnovel_incremental.py \
 
 This flag disables the manifest state and hash checks; it does not repair missing or invalid WAVs.
 
-## 6. Legacy Docker launch examples from the upstream README
+## 7. Legacy Docker launch examples from the upstream README
 
 The following commands are documented in this repository's inherited `readme.md`. They are legacy upstream examples, not a guarantee that the current incremental scripts are installed in those images.
 
@@ -388,7 +471,7 @@ docker run --gpus all -v "${env:USERPROFILE}/VoxNovel/:/VoxNovel/" -it athomasso
 
 The README does not provide a current Colima-specific image build/run command for the incremental renderer. Colima deployments using a locally built image must use that image's actual name, mount, working directory and Python environment; those are deployment-specific and are deliberately not fabricated here.
 
-## 7. Checks before assembly
+## 8. Checks before assembly
 
 From the repository root:
 
@@ -408,9 +491,9 @@ ffprobe -version
 
 A matching manifest entry and SHA-256 hash are required by default. If assembly stops on a missing clip, failed manifest status, hash mismatch, or incompatible WAV format, fix or regenerate that clip rather than bypassing validation automatically.
 
-## 8. Scope and non-goals
+## 9. Scope and non-goals
 
-- `voxnovel_incremental.py` is the resumable row-level XTTS renderer documented here.
+- `voxnovel_incremental.py` is the resumable row-level multi-engine renderer documented here (XTTS, Pocket, Kokoro and OpenVoice).
 - `assemble_voxnovel_incremental.py` assembles that incremental output only.
 - The legacy GUI/headless scripts are separate paths with their own assumptions and output folders.
 - The standalone `assign_voices.py` command is the voice-assignment stage for the incremental path; the legacy GUI/headless paths remain separate.
