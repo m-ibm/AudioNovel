@@ -316,7 +316,8 @@ All parameters below are defined by the script's argument parser.
 | `--language CODE` | empty; fallback is `en` | Language used when a row's `language` cell is empty. |
 | `--device auto\|cpu\|cuda\|mps` | `auto` | Compute device. MPS only in native macOS Python. |
 | `--min-pad-words N` | `10` | Pad each final synthesis chunk shorter than this word count, only when padded text fits XTTS's hard token limit. Must be at least 1. |
-| `--max-chunk-tokens N` | `350` | XTTS Method B maximum exact tokenizer tokens per chunk, always capped below the loaded model's hard limit. |\n| `--pause-config PATH` | none | Optional JSON file with partial pause-duration overrides; omitted values retain `pause_defaults.json`. |
+| `--max-chunk-tokens N` | `350` | XTTS Method B maximum exact tokenizer tokens per chunk, always capped below the loaded model's hard limit. |
+| `--pause-config PATH` | none | Optional JSON file with partial pause-duration overrides; omitted values retain `pause_defaults.json`. |
 | `--no-padding` | off | Disable short-fragment padding and cropping. |
 | `--max-rows N` | `0` | Generate at most the first N rows that need generation; 0 means no limit. |
 | `--only-audio-ids ID,...` | empty | Restrict work to a comma-separated allowlist of `audio_id` values. Unknown IDs are errors. |
