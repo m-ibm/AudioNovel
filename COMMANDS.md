@@ -80,7 +80,7 @@ The correction command must read the extracted UTF-8 text from `{input}` and wri
 
 ### What Phase 1 does
 
-The script follows the repository's legacy Calibre EPUB -> TXT -> EPUB -> HTML-text extraction sequence, including the legacy thousands-separator cleanup and the short-document grouping rule. It joins the extracted text groups with `NEWCHAPTERABC` markers and restores standalone NBSP paragraph-spacer lines at text-block boundaries. A leading Calibre title/author banner is removed only when the first non-empty line matches both the title and creator metadata read from the source EPUB; otherwise the opening text is retained. This is generic metadata-based detection, not a book-specific expected-output rule.
+The script follows the repository's legacy Calibre EPUB -> TXT -> EPUB -> HTML-text extraction sequence, including the legacy thousands-separator cleanup and the short-document grouping rule. It joins the extracted text groups with `NEWCHAPTERABC` markers and inserts standalone NBSP spacer lines at newline boundaries between non-whitespace characters. This is a generic formatting normalization; it does not infer semantic paragraph boundaries or merge extra line breaks emitted by Calibre. A leading Calibre title/author banner is removed only when the first non-empty line matches both the title and creator metadata read from the source EPUB; otherwise the opening text is retained. This is generic metadata-based detection, not a book-specific expected-output rule.
 
 ## 3. Run ModernBookNLP (Phase 2: text analysis)
 
@@ -130,7 +130,25 @@ For the incremental renderer, the prepared CSV must contain at least:
 
 Do not select voices during book preparation. The voice-assignment stage adds `voice_actor` and assignment metadata. The assignment command uses `assigned_gender` as the authoritative speaker-gender field (including for `Narrator`); it does not infer gender from the speaker name. Only older CSVs without an `assigned_gender` column use the legacy `.M` / `.F` suffix fallback.
 
-## 4. Assign voices (stage 3)
+## 4. Prepare the incremental pipeline CSV (Phase 3)
+
+The incremental TTS path consumes `Working_files/Book/book.csv`; it does not consume the ModernBookNLP `.book` or `.quotes` files directly. Before voice assignment, prepare and review a CSV with the columns required by the downstream stages.
+
+At minimum, the voice-assignment and renderer stages require:
+
+- `Text`
+- `Speaker`
+- `audio_id`
+- `language`
+- `assigned_gender`
+
+The assembler additionally requires `chapter`, `chapter_title`, and `voice_actor`. Voice assignment adds `voice_actor` and its `voice_assignment_*` audit columns.
+
+**CSV export is a separate step from `modernbooknlp_process.py`.** That command creates the ModernBookNLP analysis artifacts described above, not `book.csv`. The current `speaker_editor.py` opens and edits an existing `book.csv`; it is not an exporter. This guide does not provide an exporter command because a verified CLI that converts the ModernBookNLP artifacts into the incremental CSV schema is not currently documented. Do not pass `Book.book` or `Book.quotes` to the renderer or voice assignment as though either were the prepared CSV.
+
+Once the CSV is ready, review its row text, speaker labels, chapter information, stable unique `audio_id` values, language, and explicit `assigned_gender` values before continuing.
+
+## 5. Assign voices (stage 4)
 
 Voice assignment is a separate, deterministic operation. Select the target engine before assigning voices, because external profiles must have passed generation and listening review for that engine.
 
@@ -181,7 +199,7 @@ The alternative is selected with `--pocket-priority machine_quality`; it is vali
 
 The cloned-reference assignment command supports Pocket, XTTS and OpenVoice. Kokoro uses its own preset-voice assignment path in the renderer and is not assigned by this command. The legacy GUI/headless paths remain separate and do not call this command; use the incremental CLI workflow for deterministic voice assignment.
 
-## 5. Generate audio (stage 4)
+## 6. Generate audio (stage 5)
 
 The incremental renderer does **not** infer speaker/voice assignments. It consumes the prepared CSV and validates that every `voice_actor` is usable for the selected engine. When `voice_assignment_engine` is present, it also refuses to render with a different engine; rerun the assignment command for the new engine first.
 
@@ -321,7 +339,7 @@ On Apple Silicon macOS, from the repository root:
 
     bash install_native_tts_envs_macos.sh
 
-This creates three isolated environments under tts_comparison/.venvs/:
+This installer requires native Apple-Silicon macOS and Homebrew. It installs `ffmpeg` and `espeak-ng` through Homebrew, bootstraps `uv` if needed, and creates three isolated environments under `tts_comparison/.venvs/`:
 
 | Environment | Purpose |
 |---|---|
@@ -362,7 +380,7 @@ Kokoro cannot clone the selected XTTS references; it uses a gender-matched prese
 
 ### Text and batching policy
 
-The initial integration retains conservative sentence splitting for the non-XTTS engines while their per-engine long-input/continuation behavior is validated. Do not infer that the same text length is ideal for every engine. The specific limits, truncation/completeness checks and Pocket continuation comparisons are tracked in issue #21.
+The current integration retains conservative sentence splitting for the non-XTTS engines while their per-engine long-input/continuation behavior is validated. Do not infer that the same text length is ideal for every engine. The specific limits, truncation/completeness checks and Pocket continuation comparisons are tracked in issue #21.
 
 Same-speaker batching of short rows is deliberately **not enabled** in this integration. It remains a separate experiment in issue #22 because generated speech must be reliably aligned back to original row boundaries before the one-WAV-per-row contract can be preserved.
 
@@ -370,7 +388,7 @@ Same-speaker batching of short rows is deliberately **not enabled** in this inte
 
 All four engines keep the existing output contract: exactly one valid WAV per source audio_id, plus the same manifest.json, fingerprints, row-level retry behavior and error reporting. The final M4B assembler does not select or load a TTS model and remains shared across engines.
 
-## 6. Assemble the audiobook (stage 5)
+## 7. Assemble the audiobook (stage 6)
 
 Run only after the required row WAVs have been generated:
 
@@ -425,7 +443,7 @@ python assemble_voxnovel_incremental.py \
 
 This flag disables the manifest state and hash checks; it does not repair missing or invalid WAVs.
 
-## 7. Legacy Docker launch examples from the upstream README
+## 8. Legacy Docker launch examples from the upstream README
 
 The following commands are documented in this repository's inherited `readme.md`. They are legacy upstream examples, not a guarantee that the current incremental scripts are installed in those images.
 
@@ -471,7 +489,7 @@ docker run --gpus all -v "${env:USERPROFILE}/VoxNovel/:/VoxNovel/" -it athomasso
 
 The README does not provide a current Colima-specific image build/run command for the incremental renderer. Colima deployments using a locally built image must use that image's actual name, mount, working directory and Python environment; those are deployment-specific and are deliberately not fabricated here.
 
-## 8. Checks before assembly
+## 9. Checks before assembly
 
 From the repository root:
 
@@ -491,7 +509,7 @@ ffprobe -version
 
 A matching manifest entry and SHA-256 hash are required by default. If assembly stops on a missing clip, failed manifest status, hash mismatch, or incompatible WAV format, fix or regenerate that clip rather than bypassing validation automatically.
 
-## 9. Scope and non-goals
+## 10. Scope and non-goals
 
 - `voxnovel_incremental.py` is the resumable row-level multi-engine renderer documented here (XTTS, Pocket, Kokoro and OpenVoice).
 - `assemble_voxnovel_incremental.py` assembles that incremental output only.
