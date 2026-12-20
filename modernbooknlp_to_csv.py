@@ -443,10 +443,11 @@ def main() -> int:
 
     # Preserve EPUB-derived chapter labels from Phase 1/2 while regenerating
     # token starts from this run's .tokens file.
+    source_metadata = source_path.with_name(source_path.stem + ".chapters.tsv")
     metadata_source = (
-        chapters_file
-        if chapters_file.is_file()
-        else source_path.with_name(source_path.stem + ".chapters.tsv")
+        source_metadata
+        if source_metadata.is_file()
+        else chapters_file if chapters_file.is_file() else None
     )
     write_chapter_map_from_positions(
         source_text,
