@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Generate a ModernBookNLP .chapters.tsv from Chapter_Book.txt and .tokens.
 
-This metadata-only command does not run ModernBookNLP. It maps each
-NEWCHAPTERABC marker in the original text to the first token after that marker.
-A short, title-like preamble before the first marker is treated as front matter
-and excluded by default; use --include-preamble to retain it.
+This metadata-only command does not run ModernBookNLP. It maps each content
+chapter to its first retained token after generic title-page preamble and
+leading chapter-heading exclusion. A short, title-like preamble before the
+first marker is excluded by default; use --include-preamble to retain it.
 """
 from __future__ import annotations
 
