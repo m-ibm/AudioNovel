@@ -228,7 +228,8 @@ def main() -> int:
     assign_kokoro = root / "assign_kokoro_voices.py"
     renderer = root / "voxnovel_incremental.py"
     assembler = root / "assemble_voxnovel_incremental.py"
-    for script in (phase1, phase2, phase3, assign, assign_kokoro, renderer, assembler):
+    chapter_generator = root / "generate_chapters.py"
+    for script in (phase1, phase2, phase3, chapter_generator, assign, assign_kokoro, renderer, assembler):
         if not script.is_file():
             raise FileNotFoundError(f"Pipeline script not found: {script}")
 
@@ -256,7 +257,7 @@ def main() -> int:
     elif not args.dry_run:
         required = [
             modern_dir / f"{args.book_id}.{suffix}"
-            for suffix in ("tokens", "entities", "quotes", "chapters.tsv")
+            for suffix in ("tokens", "entities", "quotes")
         ]
         missing = [str(path) for path in required if not path.is_file()]
         if missing:
@@ -265,6 +266,7 @@ def main() -> int:
     if not args.skip_csv_export:
         command = [phase1_python, str(phase3),
                    "--modernbooknlp-dir", str(modern_dir), "--book-id", args.book_id,
+                   "--input-text", str(chapter_text),
                    "--output", str(book_csv), "--language", args.language]
         for value in args.gender_override:
             command += ["--gender-override", value]
