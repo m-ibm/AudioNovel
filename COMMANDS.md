@@ -137,6 +137,8 @@ For the incremental renderer, the prepared CSV must contain at least:
 - `audio_id`
 - `language`
 - `assigned_gender`
+- `chapter`
+- `chapter_title`
 
 Do not select voices during book preparation. The voice-assignment stage adds `voice_actor` and assignment metadata. The assignment command uses `assigned_gender` as the authoritative speaker-gender field (including for `Narrator`); it does not infer gender from the speaker name. Only older CSVs without an `assigned_gender` column use the legacy `.M` / `.F` suffix fallback.
 
@@ -495,7 +497,7 @@ python run_book_pipeline.py "/path/to/book.epub" \
 The sequence is:
 
 1. `epub_to_txt.py` — extract the EPUB to `Chapter_Book.txt`.
-2. `modernbooknlp_process.py` — generate the `.tokens`, `.entities`, `.quotes`, and `.book` artifacts.
+2. `modernbooknlp_process.py` — generate the `.tokens`, `.entities`, `.quotes`, and `.book` artifacts, plus `.chapters.tsv` mapped to token IDs.
 3. `modernbooknlp_to_csv.py` — create `quotes.csv`, `non_quotes.csv`, and `book.csv`, carrying chapter numbers/titles from the Phase 2 `.chapters.tsv` sidecar.
 4. `assign_voices.py` for Pocket/XTTS/OpenVoice, or `assign_kokoro_voices.py` for Kokoro.
 5. `voxnovel_incremental.py` — generate row-level audio and the manifest.
