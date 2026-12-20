@@ -2,17 +2,109 @@
 """Run the official ModernBookNLP quotation-attribution pipeline on a book.
 
 The NEWCHAPTERABC marker used by VoxNovel is replaced with equal-length spaces
-before tokenization. This prevents it being treated as a lexical token while
-preserving every later UTF-8 byte offset in the original source file.
+before tokenization so it is not treated as book text. Phase 2 also writes a
+.chapters.tsv sidecar mapping each original marker to the first token in the
+following chapter, so downstream stages retain chapter boundaries.
 """
 from __future__ import annotations
 import argparse
+import csv
 import json
-import os
+import re
 from pathlib import Path
 import tempfile
 
 MARKER = "NEWCHAPTERABC"
+
+
+def read_token_positions(tokens_path: Path) -> list[tuple[int, int]]:
+    """Read token IDs and source-character offsets from ModernBookNLP TSV.
+
+    The current spaCy adapter writes tok.idx (a Python string index) in the
+    legacy byte_onset column. QUOTE_NONE is required because token strings can
+    contain literal double quotes.
+    """
+    with tokens_path.open("r", encoding="utf-8-sig", newline="") as handle:
+        reader = csv.reader(handle, delimiter="\\t", quoting=csv.QUOTE_NONE)
+        try:
+            header = next(reader)
+        except StopIteration as exc:
+            raise RuntimeError(f"ModernBookNLP token file is empty: {tokens_path}") from exc
+        required = {"token_ID_within_document", "byte_onset"}
+        missing = required - set(header)
+        if missing:
+            raise RuntimeError(
+                f"{tokens_path.name} is missing token columns: {', '.join(sorted(missing))}"
+            )
+        token_index = header.index("token_ID_within_document")
+        onset_index = header.index("byte_onset")
+        positions: list[tuple[int, int]] = []
+        for line_number, row in enumerate(reader, start=2):
+            if not row:
+                continue
+            if len(row) <= max(token_index, onset_index):
+                raise RuntimeError(
+                    f"Malformed token row {line_number} in {tokens_path}: "
+                    f"found {len(row)} columns"
+                )
+            try:
+                positions.append((int(row[token_index]), int(row[onset_index])))
+            except (TypeError, ValueError) as exc:
+                raise RuntimeError(
+                    f"Invalid token ID/source position on row {line_number} in {tokens_path}: {row!r}"
+                ) from exc
+    if not positions:
+        raise RuntimeError(f"No tokens found in ModernBookNLP output: {tokens_path}")
+    if positions != sorted(positions, key=lambda item: item[0]):
+        raise RuntimeError(f"Token IDs are not in document order in {tokens_path}")
+    if positions != sorted(positions, key=lambda item: item[1]):
+        raise RuntimeError(f"Token source positions are not in document order in {tokens_path}")
+    return positions
+
+
+def write_chapter_map(source_text: str, tokens_path: Path, output_path: Path) -> int:
+    """Map each NEWCHAPTERABC to the next token and write .chapters.tsv."""
+    token_positions = read_token_positions(tokens_path)
+    rows: list[dict[str, object]] = [{
+        "chapter": 1,
+        "start_token_id": token_positions[0][0],
+        "chapter_title": "Chapter 1",
+    }]
+    previous_start = token_positions[0][0]
+    marker_positions = [match.start() for match in re.finditer(re.escape(MARKER), source_text)]
+    for chapter_number, marker_start in enumerate(marker_positions, start=2):
+        marker_end = marker_start + len(MARKER)
+        next_token_id = next(
+            (token_id for token_id, token_start in token_positions if token_start >= marker_end),
+            token_positions[-1][0] + 1,
+        )
+        if next_token_id < previous_start:
+            raise RuntimeError(
+                f"Chapter marker {chapter_number - 1} maps before the previous boundary"
+            )
+        rows.append({
+            "chapter": chapter_number,
+            "start_token_id": next_token_id,
+            "chapter_title": f"Chapter {chapter_number}",
+        })
+        previous_start = next_token_id
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = output_path.with_name(output_path.name + ".tmp")
+    try:
+        with temporary.open("w", encoding="utf-8", newline="") as handle:
+            writer = csv.DictWriter(
+                handle,
+                fieldnames=["chapter", "start_token_id", "chapter_title"],
+                delimiter="\\t",
+                lineterminator="\\n",
+            )
+            writer.writeheader()
+            writer.writerows(rows)
+        temporary.replace(output_path)
+    finally:
+        temporary.unlink(missing_ok=True)
+    return len(rows)
 
 
 def main() -> int:
@@ -30,8 +122,11 @@ def main() -> int:
     raw_bytes = source.read_bytes()
     raw = raw_bytes.decode("utf-8")
     if not raw.strip(): raise ValueError(f"Input book is empty: {source}")
-    # Replace chapter marker with same-length ASCII spaces to keep byte offsets invariant.
-    # Write bytes (not text mode) so CRLF/LF line endings are preserved exactly.
+    marker_count = raw.count(MARKER)
+    # Replace chapter marker with equal-length ASCII spaces. This keeps source
+    # character positions stable while ensuring the artificial marker is not
+    # analyzed as a token/entity. The original chapter positions are mapped
+    # separately after ModernBookNLP writes its token file.
     cleaned = raw.replace(MARKER, " " * len(MARKER)).encode("utf-8")
     a.output = a.output.resolve()
     a.output.mkdir(parents=True, exist_ok=True)
@@ -56,7 +151,18 @@ def main() -> int:
         expected = [a.output / f"{a.book_id}.{suffix}" for suffix in ("tokens", "entities", "quotes", "book")]
         missing = [str(x) for x in expected if not x.is_file()]
         if missing: raise RuntimeError("ModernBookNLP did not produce expected outputs: " + ", ".join(missing))
-        print("ModernBookNLP completed; generated .tokens, .entities, .quotes and .book.", flush=True)
+        chapter_path = a.output / f"{a.book_id}.chapters.tsv"
+        chapter_count = write_chapter_map(raw, a.output / f"{a.book_id}.tokens", chapter_path)
+        if chapter_count != marker_count + 1:
+            raise RuntimeError(
+                f"Chapter map contains {chapter_count} chapters, but the input contains "
+                f"{marker_count} {MARKER} markers"
+            )
+        print(
+            "ModernBookNLP completed; generated .tokens, .entities, .quotes, .book "
+            f"and .chapters.tsv ({chapter_count} chapters).",
+            flush=True,
+        )
     finally:
         temp_input.unlink(missing_ok=True)
     return 0
