@@ -326,6 +326,25 @@ def main() -> int:
         state = manifest_rows.get(aid)
         if not a.allow_missing_manifest:
             if not state or state.get("status") != "generated": raise RuntimeError(f"Clip {aid} is not marked generated in manifest")
+            try:
+                manifest_chapter = int(state.get("chapter"))
+            except (TypeError, ValueError) as exc:
+                raise RuntimeError(
+                    f"Manifest entry for {aid} has no chapter metadata. "
+                    "Rerun voxnovel_incremental.py with this book.csv to backfill it."
+                ) from exc
+            expected_chapter = int(row.chapter)
+            if manifest_chapter != expected_chapter:
+                raise RuntimeError(
+                    f"Chapter mismatch for {aid}: book.csv says {expected_chapter}, "
+                    f"manifest says {manifest_chapter}"
+                )
+            expected_title = str(row.chapter_title).strip() or f"Chapter {expected_chapter}"
+            if str(state.get("chapter_title", "")).strip() != expected_title:
+                raise RuntimeError(
+                    f"Chapter title mismatch for {aid}: book.csv says {expected_title!r}, "
+                    f"manifest says {state.get('chapter_title')!r}"
+                )
             import hashlib
             h = hashlib.sha256(path.read_bytes()).hexdigest()
             if state.get("wav_sha256") != h: raise RuntimeError(f"Clip {aid} hash does not match manifest")
