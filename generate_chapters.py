@@ -291,7 +291,9 @@ def read_epub_chapter_metadata(
         normalized_title = " ".join(title.split()).strip()
         if re.fullmatch(r"(?:chapter\s*)?\d+", normalized_title, flags=re.IGNORECASE):
             chapter_title = f"Chapter {chapter}"
-            heading_text = ""
+            # Keep the original EPUB label as heading evidence even when the
+            # display title needs the "Chapter N" fallback.
+            heading_text = normalized_title
         else:
             chapter_title = normalized_title or f"Chapter {chapter}"
             heading_text = normalized_title
