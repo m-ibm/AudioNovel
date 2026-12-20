@@ -637,6 +637,8 @@ def main() -> int:
     if (df["chapter"] < 1).any():
         raise ValueError("book.csv chapter values must be positive integers")
     df["chapter_title"] = [str(title).strip() or f"Chapter {chapter}" for chapter, title in zip(df["chapter"], df["chapter_title"])]
+    if df.audio_id.astype(str).duplicated().any():
+        raise ValueError("book.csv contains duplicate audio_id values")
     if args.backfill_chapters_only:
         if args.max_rows or args.only_audio_ids.strip():
             raise ValueError("--backfill-chapters-only applies to the complete book; do not combine it with partial-run options")
@@ -657,8 +659,6 @@ def main() -> int:
             flush=True,
         )
         return 0
-    if df.audio_id.astype(str).duplicated().any():
-        raise ValueError("book.csv contains duplicate audio_id values")
     if args.tts_engine in {"pocket", "openvoice", "xtts"} and "voice_assignment_engine" in df.columns:
         assigned_engines = {
             str(value).strip()
