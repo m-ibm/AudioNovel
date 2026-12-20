@@ -179,19 +179,70 @@ def voice_assignment_issues(
     return issues
 
 
-def invalidate_rejected_voice_audio(
+def invalidate_changed_voice_audio(
     output_dir: Path,
     manifest_rows: dict[str, Any],
-    engine: str,
-    rejected_profile_ids: set[str],
+    current_voice_actors: dict[str, str],
 ) -> list[dict[str, str]]:
-    """Deprecated safety shim: never delete or invalidate generated audio.
+    """Delete only clips whose voice_actor changed since their manifest entry.
 
-    Voice-profile rejection is an assignment-validation concern. Removing
-    existing WAVs during a render is destructive and must not happen
-    automatically. Kept with its old signature for compatibility with callers.
+    The current assignment map is deliberately scoped to the rows selected for
+    this render. Rows outside a --only-audio-ids selection are never touched.
+    Rejected-profile status alone is not a reason to delete a WAV: the old and
+    current voice_actor for the same audio_id must differ.
     """
-    return []
+    root = Path(output_dir).resolve()
+    invalidated: list[dict[str, str]] = []
+
+    for audio_id, current_actor_value in current_voice_actors.items():
+        entry = manifest_rows.get(str(audio_id))
+        if not isinstance(entry, dict) or entry.get("status") != "generated":
+            continue
+
+        previous_actor = str(entry.get("voice_actor", "")).strip()
+        current_actor = str(current_actor_value or "").strip()
+        if not previous_actor or not current_actor or previous_actor == current_actor:
+            continue
+
+        filename = entry.get("file")
+        if not isinstance(filename, str) or not filename:
+            continue
+        relative = Path(filename)
+        if relative.name != filename or relative.suffix.lower() != ".wav":
+            raise ValueError(
+                f"Refusing to invalidate unsafe manifest file for {audio_id}: {filename!r}"
+            )
+
+        candidate = root / relative
+        if candidate.is_symlink():
+            raise ValueError(
+                f"Refusing to invalidate symlinked manifest WAV for {audio_id}: {candidate}"
+            )
+        resolved = candidate.resolve()
+        if resolved.parent != root:
+            raise ValueError(
+                f"Refusing to invalidate WAV outside the output directory for {audio_id}: {candidate}"
+            )
+
+        existed = candidate.is_file()
+        if existed:
+            candidate.unlink()
+
+        entry["status"] = "invalidated"
+        entry["invalidated_file"] = filename
+        entry["invalidated_reason"] = "voice_actor_changed"
+        entry["invalidated_previous_voice_actor"] = previous_actor
+        entry["invalidated_new_voice_actor"] = current_actor
+        entry["invalidated_at"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
+        invalidated.append({
+            "audio_id": str(audio_id),
+            "previous_voice_actor": previous_actor,
+            "current_voice_actor": current_actor,
+            "file": filename,
+            "deleted": "yes" if existed else "already_missing",
+        })
+
+    return invalidated
 
 
 def actor_reference_files(project_root: Path, actor: str) -> list[Path]:
