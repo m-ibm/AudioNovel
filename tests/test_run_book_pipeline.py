@@ -65,6 +65,8 @@ class RunBookPipelineTests(unittest.TestCase):
             self.assertEqual(captured[0][1], str(root / "epub_to_txt.py"))
             self.assertEqual(captured[1][1], str(root / "modernbooknlp_process.py"))
             self.assertEqual(captured[2][1], str(root / "modernbooknlp_to_csv.py"))
+            self.assertNotIn("--input-text", captured[2])
+            self.assertIn("--modernbooknlp-dir", captured[2])
             self.assertEqual(captured[3][1], str(root / "assign_voices.py"))
             self.assertEqual(captured[4][1], str(root / "voxnovel_incremental.py"))
             self.assertEqual(captured[5][1], str(root / "assemble_voxnovel_incremental.py"))
