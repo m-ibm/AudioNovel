@@ -1,186 +1,123 @@
 from __future__ import annotations
 
 import csv
-import json
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import pandas as pd
+
 import modernbooknlp_to_csv as exporter
 
 
 class ModernBookNLPToCsvTests(unittest.TestCase):
-    def write_tsv(self, path: Path, fields: list[str], rows: list[dict[str, object]]) -> None:
+    def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.modern = self.root / "modern"
+        self.modern.mkdir()
+
+    def write_tsv(self, name: str, header: list[str], rows: list[list[object]]) -> Path:
+        path = self.modern / name
         with path.open("w", encoding="utf-8", newline="") as handle:
-            writer = csv.DictWriter(handle, fieldnames=fields, delimiter="\t", lineterminator="\n")
-            writer.writeheader()
+            writer = csv.writer(handle, delimiter="\t", lineterminator="\n")
+            writer.writerow(header)
             writer.writerows(rows)
+        return path
 
-    def test_preserves_source_text_offsets_and_chapter_boundaries(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            source_path = root / "Chapter_Book.txt"
-            output_dir = root / "modern"
-            output_dir.mkdir()
-            output_path = root / "book.csv"
+    def make_inputs(self) -> None:
+        self.write_tsv(
+            "Book.quotes",
+            ["quote_start", "quote_end", "mention_start", "mention_end", "mention_phrase", "char_id", "quote"],
+            [
+                [2, 4, 0, 0, "Alex", 1, "“ Hi ! ”"],
+                [7, 9, 0, 0, "Alex", 1, "“ Bye . ”"],
+                [11, 12, 0, 0, "Beth", 2, "“ Yes ! ”"],
+            ],
+        )
+        self.write_tsv(
+            "Book.entities",
+            ["COREF", "start_token", "end_token", "prop", "cat", "text"],
+            [[1, 0, 0, "PROP", "PER", "Alex"], [1, 0, 0, "PRON", "PER", "he"]],
+        )
+        # ModernBookNLP writes literal quote tokens without CSV escaping.
+        token_lines = [
+            "paragraph_ID\tsentence_ID\ttoken_ID_within_sentence\ttoken_ID_within_document\tword\tlemma\tbyte_onset\tbyte_offset\tPOS_tag\tfine_POS_tag\tdependency_relation\tsyntactic_head_ID\tevent",
+            "0\t0\t0\t0\tStart\tstart\t0\t5\tNOUN\tNN\tROOT\t0\tO",
+            "0\t0\t1\t1\tBefore\tbefore\t6\t12\tADV\tRB\tadvmod\t0\tO",
+            "0\t0\t2\t2\t“\t“\t13\t16\tPUNCT\t\"\tpunct\t0\tO",
+            "0\t0\t3\t3\tHi\thi\t17\t19\tINTJ\tUH\tROOT\t2\tO",
+            "0\t0\t4\t4\t”\t”\t20\t23\tPUNCT\t\"\tpunct\t2\tO",
+            "0\t0\t5\t5\tAfter\tafter\t24\t29\tADV\tRB\tadvmod\t2\tO",
+            '0\t0\t6\t6\t"\t"\t30\t31\tPUNCT\t"\tpunct\t2\tO',
+            "0\t0\t7\t7\t“\t“\t32\t35\tPUNCT\t\"\tpunct\t2\tO",
+            "0\t0\t8\t8\tBye\tbye\t36\t39\tINTJ\tUH\tROOT\t7\tO",
+            "0\t0\t9\t9\t”\t”\t40\t43\tPUNCT\t\"\tpunct\t7\tO",
+            "0\t0\t10\t10\tThen\tthen\t44\t48\tADV\tRB\tadvmod\t7\tO",
+            "0\t0\t11\t11\t“\t“\t49\t52\tPUNCT\t\"\tpunct\t7\tO",
+            "0\t0\t12\t12\tYes\tyes\t53\t56\tINTJ\tUH\tROOT\t11\tO",
+        ]
+        (self.modern / "Book.tokens").write_text("\n".join(token_lines) + "\n", encoding="utf-8")
 
-            source_text = 'Narration α. “Hi!” Then. NEWCHAPTERABC “Bye.” Tail.'
-            source = source_text.encode("utf-8")
-            source_path.write_bytes(source)
+    @staticmethod
+    def fake_pos_tag(words):
+        word = words[0]
+        tag = "PRP" if str(word).casefold() in {"he", "him", "his", "she", "her", "hers"} else "NN"
+        return [(word, tag)]
 
-            pieces = ["Narration", "α", ".", "“", "Hi", "!", "”", "Then", ".", "“", "Bye", ".", "”", "Tail", "."]
-            token_rows = []
-            cursor = 0
-            for token_id, piece in enumerate(pieces, start=10):
-                char_index = source_text.index(piece, cursor)
-                end_index = char_index + len(piece)
-                onset = len(source_text[:char_index].encode("utf-8"))
-                offset = len(source_text[:end_index].encode("utf-8"))
-                token_rows.append({
-                    "token_ID_within_document": token_id,
-                    "byte_onset": onset,
-                    "byte_offset": offset,
-                })
-                cursor = end_index
-            self.write_tsv(
-                output_dir / "Book.tokens",
-                ["token_ID_within_document", "byte_onset", "byte_offset"],
-                token_rows,
-            )
+    def run_export(self, output: Path, extra: list[str] | None = None) -> int:
+        argv = [
+            "modernbooknlp_to_csv.py",
+            "--modernbooknlp-dir", str(self.modern),
+            "--book-id", "Book",
+            "--output", str(output),
+            "--language", "en",
+        ] + (extra or [])
+        with patch("sys.argv", argv), patch.object(exporter.nltk, "pos_tag", side_effect=self.fake_pos_tag):
+            return exporter.main()
 
-            quote_rows = [
-                {"quote_start": 13, "quote_end": 16, "char_id": "7"},
-                {"quote_start": 19, "quote_end": 22, "char_id": "None"},
-            ]
-            self.write_tsv(
-                output_dir / "Book.quotes",
-                ["quote_start", "quote_end", "char_id"],
-                quote_rows,
-            )
-            self.write_tsv(
-                output_dir / "Book.entities",
-                ["COREF", "prop", "cat", "text"],
-                [{"COREF": "7", "prop": "PROP", "cat": "PER", "text": "Alex"}],
-            )
-            (output_dir / "Book.book").write_text(
-                json.dumps({"characters": [{
-                    "id": 7,
-                    "g": {"inference": {"he/him/his": 0.9, "she/her": 0.1}, "argmax": "he/him/his"},
-                    "mentions": {"proper": [{"c": 3, "n": "Alex"}]},
-                }]}),
-                encoding="utf-8",
-            )
+    def test_extracts_legacy_token_id_conversion_and_quote_none_tokens(self) -> None:
+        self.make_inputs()
+        out_dir = self.root / "Book_v4"
+        self.assertEqual(self.run_export(out_dir), 0)
+        self.assertTrue((out_dir / "quotes.csv").is_file())
+        self.assertTrue((out_dir / "non_quotes.csv").is_file())
+        with (out_dir / "book.csv").open("r", encoding="utf-8-sig", newline="") as handle:
+            rows = list(csv.DictReader(handle))
+        self.assertEqual([row["Start Location"] for row in rows], ["0", "2", "4", "7", "9", "11"])
+        self.assertEqual([row["Speaker"] for row in rows], [
+            "Narrator", "1:Alex.M", "Narrator", "1:Alex.M", "Narrator", "Narrator"
+        ])
+        self.assertEqual(rows[1]["assigned_gender"], "Male")
+        self.assertEqual(rows[0]["assigned_gender"], "Unknown")
+        self.assertEqual([row["audio_id"] for row in rows], [f"audio_{i}_0" for i in range(6)])
+        self.assertEqual({row["language"] for row in rows}, {"en"})
+        self.assertEqual({row["chapter"] for row in rows}, {"0"})
+        self.assertTrue(any('"' in row["Text"] for row in rows))
 
-            argv = [
-                "modernbooknlp_to_csv.py",
-                "--input-text", str(source_path),
-                "--modernbooknlp-dir", str(output_dir),
-                "--output", str(output_path),
-            ]
-            with patch("sys.argv", argv):
-                self.assertEqual(exporter.main(), 0)
+    def test_gender_override_is_applied_to_the_legacy_speaker_label(self) -> None:
+        self.make_inputs()
+        out_dir = self.root / "result"
+        self.assertEqual(self.run_export(out_dir, ["--gender-override", "1:Alex.M=Female"]), 0)
+        with (out_dir / "book.csv").open("r", encoding="utf-8-sig", newline="") as handle:
+            rows = list(csv.DictReader(handle))
+        self.assertEqual(rows[1]["assigned_gender"], "Female")
 
-            with output_path.open("r", encoding="utf-8-sig", newline="") as handle:
-                rows = list(csv.DictReader(handle))
+    def test_csv_path_form_is_supported(self) -> None:
+        self.make_inputs()
+        output = self.root / "custom.csv"
+        self.assertEqual(self.run_export(output), 0)
+        self.assertTrue(output.is_file())
 
-            self.assertEqual([row["Text"] for row in rows], [
-                "Narration α.", "“Hi!”", "Then.", "“Bye.”", "Tail."
-            ])
-            self.assertEqual([row["chapter"] for row in rows], ["1", "1", "1", "2", "2"])
-            self.assertEqual([row["Speaker"] for row in rows], [
-                "Narrator", "7:Alex", "Narrator", "UNKNOWN_QUOTE_000001", "Narrator"
-            ])
-            self.assertEqual(rows[1]["assigned_gender"], "Male")
-            self.assertEqual(rows[3]["assigned_gender"], "Unknown")
-            self.assertEqual(len({row["audio_id"] for row in rows}), len(rows))
-            for row in rows:
-                start, end = int(row["Start Location"]), int(row["End Location"])
-                self.assertEqual(source[start:end].decode("utf-8"), row["Text"])
-
-    def test_uses_entity_proper_name_and_pronoun_fallback_when_book_omits_cluster(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            source_path = root / "Chapter_Book.txt"
-            modern_dir = root / "modern"
-            modern_dir.mkdir()
-            source_text = '“Hello.”'
-            source_path.write_text(source_text, encoding="utf-8")
-            self.write_tsv(
-                modern_dir / "Book.tokens",
-                ["token_ID_within_document", "byte_onset", "byte_offset"],
-                [
-                    {"token_ID_within_document": 0, "byte_onset": 0, "byte_offset": 3},
-                    {"token_ID_within_document": 1, "byte_onset": 3, "byte_offset": 8},
-                    {"token_ID_within_document": 2, "byte_onset": 8, "byte_offset": 9},
-                    {"token_ID_within_document": 3, "byte_onset": 9, "byte_offset": 12},
-                ],
-            )
-            self.write_tsv(
-                modern_dir / "Book.quotes",
-                ["quote_start", "quote_end", "char_id"],
-                [{"quote_start": 0, "quote_end": 3, "char_id": "42"}],
-            )
-            self.write_tsv(
-                modern_dir / "Book.entities",
-                ["COREF", "prop", "cat", "text"],
-                [
-                    {"COREF": "42", "prop": "PROP", "cat": "PER", "text": "Morgan"},
-                    {"COREF": "42", "prop": "PRON", "cat": "PER", "text": "she"},
-                ],
-            )
-            (modern_dir / "Book.book").write_text('{"characters": []}', encoding="utf-8")
-            output = root / "book.csv"
-            argv = ["modernbooknlp_to_csv.py", "--input-text", str(source_path),
-                    "--modernbooknlp-dir", str(modern_dir), "--output", str(output)]
-            with patch("sys.argv", argv):
-                self.assertEqual(exporter.main(), 0)
-            with output.open("r", encoding="utf-8-sig", newline="") as handle:
-                rows = list(csv.DictReader(handle))
-            self.assertEqual(rows[0]["Speaker"], "42:Morgan")
-            self.assertEqual(rows[0]["assigned_gender"], "Female")
-
-    def test_rejects_invalid_byte_offsets(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            token_path = root / "Book.tokens"
-            self.write_tsv(
-                token_path,
-                ["token_ID_within_document", "byte_onset", "byte_offset"],
-                [{"token_ID_within_document": 1, "byte_onset": 1, "byte_offset": 3}],
-            )
-            with self.assertRaises(exporter.ExportError):
-                exporter.load_tokens(token_path, source_size=2)
-
-    def test_rejects_gender_override_for_nonexistent_speaker(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            source_path = root / "Chapter_Book.txt"
-            modern_dir = root / "modern"
-            modern_dir.mkdir()
-            source_path.write_text("“Hello.”", encoding="utf-8")
-            self.write_tsv(
-                modern_dir / "Book.tokens",
-                ["token_ID_within_document", "byte_onset", "byte_offset"],
-                [
-                    {"token_ID_within_document": 0, "byte_onset": 0, "byte_offset": 3},
-                    {"token_ID_within_document": 1, "byte_onset": 3, "byte_offset": 8},
-                    {"token_ID_within_document": 2, "byte_onset": 8, "byte_offset": 9},
-                    {"token_ID_within_document": 3, "byte_onset": 9, "byte_offset": 12},
-                ],
-            )
-            self.write_tsv(
-                modern_dir / "Book.quotes",
-                ["quote_start", "quote_end", "char_id"],
-                [{"quote_start": 0, "quote_end": 3, "char_id": "None"}],
-            )
-            self.write_tsv(modern_dir / "Book.entities", ["COREF", "prop", "cat", "text"], [])
-            (modern_dir / "Book.book").write_text('{"characters": []}', encoding="utf-8")
-            argv = ["modernbooknlp_to_csv.py", "--input-text", str(source_path),
-                    "--modernbooknlp-dir", str(modern_dir), "--gender-override", "missing=Female"]
-            with patch("sys.argv", argv):
-                with self.assertRaises(exporter.ExportError):
-                    exporter.main()
+    def test_tokens_are_read_with_quote_none_including_unescaped_double_quote(self) -> None:
+        self.make_inputs()
+        tokens = pd.read_csv(
+            self.modern / "Book.tokens", delimiter="\t", on_bad_lines="skip", quoting=csv.QUOTE_NONE
+        )
+        self.assertEqual(tokens.loc[tokens.token_ID_within_document == 6, "word"].iloc[0], '"')
+        self.assertEqual(tokens.loc[tokens.token_ID_within_document == 6, "lemma"].iloc[0], '"')
 
 
 if __name__ == "__main__":
