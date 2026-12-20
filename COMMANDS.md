@@ -124,9 +124,9 @@ python generate_chapters.py \
   --epub books/example.epub
 ```
 
-By default this writes `Book.chapters.tsv` beside `Book.tokens`. Pass `--output PATH` to choose another destination. For EPUB-derived chapter names/headings, also pass `--epub /path/to/book.epub`; no intermediate metadata file is needed. Without the EPUB, it uses generic `Chapter N` labels and never classifies headings from text. The generator only reads existing token IDs/source positions; it does not run ModernBookNLP.
+By default this writes `Book.chapters.tsv` beside `Book.tokens`. Pass `--output PATH` to choose another destination. For EPUB-derived chapter names/headings, also pass `--epub /path/to/book.epub`; no intermediate metadata file is needed. Without the EPUB, it uses generic `Chapter N` labels and never classifies headings from text. The generator reads existing token IDs/source positions and the optional EPUB navigation metadata; it does not run ModernBookNLP.
 
-Run `modernbooknlp_to_csv.py` as the separate Phase 3 exporter described below. A current Phase 2 run already has the sidecar; for an older run, Phase 3 can create it automatically when given `--input-text`.
+Run `modernbooknlp_to_csv.py` as the separate Phase 3 exporter described below. A current Phase 2 run already has `Book.chapters.tsv`. For an older run, Phase 3 can regenerate the map from `Chapter_Book.txt` and `.tokens`; without an existing map or the EPUB it uses generic `Chapter N` labels and does not infer headings. To restore EPUB-derived labels for an older run, first run `generate_chapters.py` with `--epub`.
 
 For an existing container installation made with `DockerFiles/install_modernbooknlp_in_container.sh`, the interpreter inside the container is `/opt/modernbooknlp-env/bin/python`; the installer places the model cache at `/root/booknlp_models`. Run the command from the repository root inside the container, with the repository mounted there. For a native/local installation, set `MODERN_BOOKNLP_PY` to the Python executable where ModernBookNLP is actually installed; the TTS environments are not automatically ModernBookNLP environments.
 
@@ -526,7 +526,7 @@ The sequence is:
 
 1. `epub_to_txt.py` — extract the EPUB to `Chapter_Book.txt` and apply quote/em-dash spacing.
 2. `modernbooknlp_process.py` — generate the `.tokens`, `.entities`, `.quotes`, `.book`, and single `.chapters.tsv` output. It reads chapter labels directly from the original EPUB TOC.
-3. `modernbooknlp_to_csv.py` — create `quotes.csv`, `non_quotes.csv`, and `book.csv`. It uses the Phase 2 `.chapters.tsv` sidecar, or recreates it from `Chapter_Book.txt` and the existing `.tokens` file when reusing an older Phase 2 run.
+3. `modernbooknlp_to_csv.py` — create `quotes.csv`, `non_quotes.csv`, and `book.csv`. It preserves the Phase 2 `.chapters.tsv` labels while refreshing token starts. If the map is missing, it recreates generic chapter labels from `Chapter_Book.txt` and `.tokens`; it never guesses titles from prose.
 4. `assign_voices.py` for Pocket/XTTS/OpenVoice, or `assign_kokoro_voices.py` for Kokoro.
 5. `voxnovel_incremental.py` — generate row-level audio and the manifest.
 6. `assemble_voxnovel_incremental.py` — validate and assemble the M4B.
