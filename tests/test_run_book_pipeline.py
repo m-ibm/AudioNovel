@@ -65,6 +65,8 @@ class RunBookPipelineTests(unittest.TestCase):
             self.assertEqual(len(captured), 6)
             self.assertEqual(captured[0][1], str(root / "epub_to_txt.py"))
             self.assertEqual(captured[1][1], str(root / "modernbooknlp_process.py"))
+            self.assertIn("--epub", captured[1])
+            self.assertEqual(captured[1][captured[1].index("--epub") + 1], str(epub))
             self.assertEqual(captured[2][1], str(root / "modernbooknlp_to_csv.py"))
             self.assertIn("--input-text", captured[2])
             self.assertEqual(captured[2][captured[2].index("--input-text") + 1],
