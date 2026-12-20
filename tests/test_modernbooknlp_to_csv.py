@@ -179,7 +179,15 @@ class ModernBookNLPToCsvSourceStructureTests(unittest.TestCase):
         with tokens_path.open("a", encoding="utf-8") as handle:
             handle.write("malformed\trow\n")
         with self.assertRaises(exporter.ExportError):
-            exporter.read_token_offsets(tokens_path, len(self.SOURCE))
+            exporter.read_token_offsets(tokens_path, self.SOURCE)
+
+
+    def test_token_offsets_reject_a_different_source_text(self) -> None:
+        with self.assertRaises(exporter.ExportError):
+            exporter.read_token_offsets(
+                self.modern / "Book.tokens",
+                self.SOURCE.replace("Opening paragraph", "Changed paragraph"),
+            )
 
     def test_quote_token_range_missing_from_tokens_is_an_error(self) -> None:
         with self.assertRaises(exporter.ExportError):
