@@ -62,16 +62,22 @@ def read_token_positions(tokens_path: Path) -> list[tuple[int, int]]:
     return positions
 
 
-def write_chapter_map(source_text: str, tokens_path: Path, output_path: Path) -> int:
-    """Map each NEWCHAPTERABC to the next token and write .chapters.tsv."""
-    token_positions = read_token_positions(tokens_path)
-    rows: list[dict[str, object]] = [{
+def build_chapter_rows(
+    source_text: str,
+    token_positions: list[tuple[int, int]],
+) -> list[dict[str, object]]:
+    """Map original chapter markers to the first token after each marker."""
+    if not token_positions:
+        raise RuntimeError("Cannot create a chapter map without ModernBookNLP tokens")
+    chapter_rows: list[dict[str, object]] = [{
         "chapter": 1,
         "start_token_id": token_positions[0][0],
         "chapter_title": "Chapter 1",
     }]
     previous_start = token_positions[0][0]
-    marker_positions = [match.start() for match in re.finditer(re.escape(MARKER), source_text)]
+    marker_positions = [
+        match.start() for match in re.finditer(re.escape(MARKER), source_text)
+    ]
     for chapter_number, marker_start in enumerate(marker_positions, start=2):
         marker_end = marker_start + len(MARKER)
         next_token_id = next(
@@ -82,13 +88,19 @@ def write_chapter_map(source_text: str, tokens_path: Path, output_path: Path) ->
             raise RuntimeError(
                 f"Chapter marker {chapter_number - 1} maps before the previous boundary"
             )
-        rows.append({
+        chapter_rows.append({
             "chapter": chapter_number,
             "start_token_id": next_token_id,
             "chapter_title": f"Chapter {chapter_number}",
         })
         previous_start = next_token_id
+    return chapter_rows
 
+
+def write_chapter_map(source_text: str, tokens_path: Path, output_path: Path) -> int:
+    """Write <book-id>.chapters.tsv as a standalone Phase 2 output artifact."""
+    token_positions = read_token_positions(tokens_path)
+    rows = build_chapter_rows(source_text, token_positions)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     temporary = output_path.with_name(output_path.name + ".tmp")
     try:
