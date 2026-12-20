@@ -317,7 +317,7 @@ def process_nonquotes_file(
     ])
 
 
-def load_chapter_titles(path: Path) -> dict[int, str]:
+def load_chapter_titles(path: Path) -> dict[int, dict[str, str]]:
     with path.open("r", encoding="utf-8-sig", newline="") as handle:
         reader = csv.DictReader(handle, delimiter="\t", quoting=csv.QUOTE_NONE)
         required = {"chapter", "start_token_id", "chapter_title"}
@@ -326,7 +326,7 @@ def load_chapter_titles(path: Path) -> dict[int, str]:
             raise ExportError(
                 f"{path.name} is missing chapter column(s): {', '.join(sorted(missing))}"
             )
-        result: dict[int, str] = {}
+        result: dict[int, dict[str, str]] = {}
         previous = 0
         for row in reader:
             try:
@@ -338,15 +338,17 @@ def load_chapter_titles(path: Path) -> dict[int, str]:
                 raise ExportError(
                     f"Chapter numbers in {path} must be consecutive starting at 1"
                 )
-            result[chapter] = (
-                str(row.get("chapter_title", "") or "").strip()
-                or f"Chapter {chapter}"
-            )
+            result[chapter] = {
+                "chapter_title": (
+                    str(row.get("chapter_title", "") or "").strip()
+                    or f"Chapter {chapter}"
+                ),
+                "heading_text": str(row.get("heading_text", "") or "").strip(),
+            }
             previous = chapter
     if not result:
         raise ExportError(f"Chapter map is empty: {path}")
     return result
-
 
 def resolve_output_path(output: Path) -> tuple[Path, Path]:
     output = output.expanduser().resolve()
@@ -439,16 +441,27 @@ def main() -> int:
     token_positions = read_token_positions(tokens_file)
     token_offsets = read_token_offsets(tokens_file, source_text)
 
-    # Always regenerate the sidecar from this source. This repairs old chapter
-    # maps whose title-page/preamble handling differs from the current policy.
-    write_chapter_map_from_positions(
-        source_text, token_positions, chapters_file, args.include_preamble
+    # Preserve EPUB-derived chapter labels from Phase 1/2 while regenerating
+    # token starts from this run's .tokens file.
+    metadata_source = (
+        chapters_file
+        if chapters_file.is_file()
+        else source_path.with_name(source_path.stem + ".chapters.tsv")
     )
-    chapter_titles = load_chapter_titles(chapters_file)
-    chapter_intervals = chapter_source_intervals(source_text, args.include_preamble)
-    if len(chapter_titles) != len(chapter_intervals):
+    write_chapter_map_from_positions(
+        source_text,
+        token_positions,
+        chapters_file,
+        args.include_preamble,
+        metadata_source,
+    )
+    chapter_metadata = load_chapter_titles(chapters_file)
+    chapter_intervals = chapter_source_intervals(
+        source_text, args.include_preamble, chapter_metadata
+    )
+    if len(chapter_metadata) != len(chapter_intervals):
         raise ExportError(
-            f"Chapter map has {len(chapter_titles)} chapters but the source has "
+            f"Chapter map has {len(chapter_metadata)} chapters but the source has "
             f"{len(chapter_intervals)} content chapters"
         )
 
@@ -494,7 +507,8 @@ def main() -> int:
     chapters = [int(value) for value in combined["chapter"].tolist()]
     speakers = [str(value) for value in combined["Speaker"].tolist()]
     combined["chapter_title"] = [
-        chapter_titles.get(chapter, f"Chapter {chapter}") for chapter in chapters
+        chapter_metadata.get(chapter, {}).get("chapter_title", f"Chapter {chapter}")
+        for chapter in chapters
     ]
     combined["language"] = args.language.strip()
     combined["assigned_gender"] = [
