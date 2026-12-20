@@ -114,6 +114,8 @@ class ProgressFormattingTests(unittest.TestCase):
                 )
                 manifest_rows[row["audio_id"]] = {
                     "status": "generated",
+                    "chapter": row["chapter"],
+                    "chapter_title": row["chapter_title"],
                     "wav_sha256": hashlib.sha256(wav_path.read_bytes()).hexdigest(),
                 }
             book_csv = root / "book.csv"
@@ -171,6 +173,8 @@ class ProgressFormattingTests(unittest.TestCase):
                 )
                 manifest_rows[row["audio_id"]] = {
                     "status": "generated",
+                    "chapter": row["chapter"],
+                    "chapter_title": row["chapter_title"],
                     "wav_sha256": hashlib.sha256(wav_path.read_bytes()).hexdigest(),
                 }
             (clips / "manifest.json").write_text(json.dumps({"rows": manifest_rows}), encoding="utf-8")
@@ -248,6 +252,8 @@ class ProgressFormattingTests(unittest.TestCase):
                 )
                 manifest_rows[row["audio_id"]] = {
                     "status": "generated",
+                    "chapter": row["chapter"],
+                    "chapter_title": row["chapter_title"],
                     "wav_sha256": hashlib.sha256(wav_path.read_bytes()).hexdigest(),
                 }
             (clips / "manifest.json").write_text(json.dumps({"rows": manifest_rows}), encoding="utf-8")
