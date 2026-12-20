@@ -238,7 +238,18 @@ This script ranks each canonical speaker by total word count across the full boo
 
 ## 6. Generate audio (stage 5)
 
-The incremental renderer does **not** infer speaker/voice assignments. It consumes the prepared CSV and validates that every `voice_actor` is usable for the selected engine. It also requires the `chapter` and `chapter_title` columns and records both on every generated/failed manifest row. Existing valid WAVs are not rerendered solely to add this metadata; a rerun of the renderer backfills chapter information into their manifest entries. When `voice_assignment_engine` is present, it also refuses to render with a different engine; rerun the assignment command for the new engine first.
+The incremental renderer does **not** infer speaker/voice assignments. It consumes the prepared CSV and validates that every `voice_actor` is usable for the selected engine. It also requires the `chapter` and `chapter_title` columns and records both on every generated/failed manifest row. When `voice_assignment_engine` is present, it refuses to render with a different engine; rerun the assignment command for the new engine first.
+
+For a book whose WAVs were generated before chapter metadata was added to the manifest, backfill the manifest without loading a TTS model or regenerating audio:
+
+```bash
+python voxnovel_incremental.py \
+  --book-csv Working_files/Book/book.csv \
+  --output-dir Working_files/generated_audio_clips_incremental \
+  --backfill-chapters-only
+```
+
+This metadata-only operation requires a complete set of generated clips and verifies every WAV against its existing manifest SHA-256 before changing anything. It updates only `chapter` and `chapter_title`; fingerprints, hashes, WAV files and audio are left unchanged. It refuses to perform a partial migration if any clip is missing, failed or hash-mismatched.
 
 ### Standard full-book generation
 
