@@ -86,7 +86,7 @@ The correction command must read the extracted UTF-8 text from `{input}` and wri
 
 ### What Phase 1 does
 
-The script follows the repository's legacy Calibre EPUB -> TXT -> EPUB -> HTML-text extraction sequence, including the legacy thousands-separator cleanup and short-document grouping rule. It joins the extracted text groups with `NEWCHAPTERABC` markers, restores standalone NBSP paragraph spacers, and inserts spaces around an em dash immediately before an opening quotation mark (for example, `And—“Look,”` becomes `And — “Look,”`). This is a narrow quote-boundary normalization, not a general em-dash rewrite. A leading Calibre title/author banner is removed only when the first non-empty line matches both the title and creator metadata read from the source EPUB. Phase 1 also writes `Chapter_Book.chapters.tsv` from the source EPUB's TOC when its leaf-entry count matches the extracted chapter groups. Complete TOC labels are retained; a numeric-only label gets a `Chapter N` fallback. If the TOC cannot be mapped unambiguously, generic chapter names are used and no names/headings are inferred from prose.
+The script follows the repository's legacy Calibre EPUB -> TXT -> EPUB -> HTML-text extraction sequence, including the legacy thousands-separator cleanup and short-document grouping rule. It joins the extracted text groups with `NEWCHAPTERABC` markers, restores standalone NBSP paragraph spacers, and inserts spaces around an em dash immediately before an opening quotation mark (for example, `And—“Look,”` becomes `And — “Look,”`). This is a narrow quote-boundary normalization, not a general em-dash rewrite. A leading Calibre title/author banner is removed only when the first non-empty line matches both the title and creator metadata read from the source EPUB. Phase 1 writes only `Chapter_Book.txt`; chapter navigation metadata is read in Phase 2, which has both the text and original EPUB available.
 
 ## 3. Run ModernBookNLP (Phase 2: text analysis)
 
@@ -97,6 +97,7 @@ MODERN_BOOKNLP_PY=/path/to/python-with-ModernBookNLP-installed
 
 "$MODERN_BOOKNLP_PY" modernbooknlp_process.py \
   --input Working_files/Book/Chapter_Book.txt \
+  --epub books/example.epub \
   --output Working_files/BookNLP \
   --book-id Book
 ```
@@ -112,17 +113,18 @@ Additional constructor settings can be supplied as a JSON object with `--model-p
 
 The command writes the standard ModernBookNLP artifacts `Book.tokens`, `Book.entities`, `Book.quotes`, and `Book.book`, plus VoxNovel's `Book.chapters.tsv` chapter map. **It does not create `Working_files/Book/book.csv`.**
 
-The `NEWCHAPTERABC` marker is replaced with equal-length spaces in the text sent to ModernBookNLP, so the artificial string is not processed as a word/entity. The wrapper maps each original marker position to the first token after it and carries chapter metadata from the adjacent `Chapter_Book.chapters.tsv` file when available. The sidecar contains `chapter`, `start_token_id`, `chapter_title`, and `heading_text`. The `heading_text` value is populated only from EPUB TOC metadata; only an exact match to the first source line is excluded from narration. Without EPUB metadata, the exporter does not guess headings from text. The `byte_onset` field emitted by the current spaCy adapter is a source-character index (`tok.idx`), not a UTF-8 byte index.
+The `NEWCHAPTERABC` marker is replaced with equal-length spaces in the text sent to ModernBookNLP, so the artificial string is not processed as a word/entity. Phase 2 uses `Chapter_Book.txt` and, when supplied with `--epub`, reads the EPUB navigation document (EPUB 3 nav or legacy NCX) directly. It writes the single `Book.chapters.tsv` file with `chapter`, `start_token_id`, `chapter_title`, and `heading_text`. Complete chapter labels from the leaf TOC entries are retained; numeric-only labels receive a `Chapter N` fallback. A heading is excluded from narration only when `heading_text` exactly matches the first source line. No prose-based heading detection is performed. If the TOC count does not match the chapter groups, generic titles are used and source heading text is left untouched. `--epub` is optional for standalone Phase 2 runs; the orchestrator passes the original EPUB automatically. The `byte_onset` field emitted by the current spaCy adapter is a source-character index (`tok.idx`), not a UTF-8 byte index.
 
 The chapter-map logic is also available separately for older ModernBookNLP runs, without rerunning the models:
 
 ```bash
 python generate_chapters.py \
   --input-text Working_files/Book/Chapter_Book.txt \
-  --tokens-file Working_files/BookNLP/Book.tokens
+  --tokens-file Working_files/BookNLP/Book.tokens \
+  --epub books/example.epub
 ```
 
-By default this writes `Book.chapters.tsv` beside `Book.tokens`. Pass `--output PATH` to choose another destination. It automatically reads `Chapter_Book.chapters.tsv` beside the input text when present, or accepts `--chapter-metadata-file PATH`. Without that EPUB-derived sidecar it uses generic `Chapter N` labels and does not classify headings from text. The generator only reads existing token IDs/source positions; it does not run ModernBookNLP.
+By default this writes `Book.chapters.tsv` beside `Book.tokens`. Pass `--output PATH` to choose another destination. For EPUB-derived chapter names/headings, also pass `--epub /path/to/book.epub`; no intermediate metadata file is needed. Without the EPUB, it uses generic `Chapter N` labels and never classifies headings from text. The generator only reads existing token IDs/source positions; it does not run ModernBookNLP.
 
 Run `modernbooknlp_to_csv.py` as the separate Phase 3 exporter described below. A current Phase 2 run already has the sidecar; for an older run, Phase 3 can create it automatically when given `--input-text`.
 
@@ -522,8 +524,8 @@ python run_book_pipeline.py "/path/to/book.epub" \
 
 The sequence is:
 
-1. `epub_to_txt.py` — extract the EPUB to `Chapter_Book.txt` and write `Chapter_Book.chapters.tsv` from EPUB TOC metadata when it maps unambiguously.
-2. `modernbooknlp_process.py` — generate the `.tokens`, `.entities`, `.quotes`, and `.book` artifacts, plus `.chapters.tsv` with token starts and the original chapter labels.
+1. `epub_to_txt.py` — extract the EPUB to `Chapter_Book.txt` and apply quote/em-dash spacing.
+2. `modernbooknlp_process.py` — generate the `.tokens`, `.entities`, `.quotes`, `.book`, and single `.chapters.tsv` output. It reads chapter labels directly from the original EPUB TOC.
 3. `modernbooknlp_to_csv.py` — create `quotes.csv`, `non_quotes.csv`, and `book.csv`. It uses the Phase 2 `.chapters.tsv` sidecar, or recreates it from `Chapter_Book.txt` and the existing `.tokens` file when reusing an older Phase 2 run.
 4. `assign_voices.py` for Pocket/XTTS/OpenVoice, or `assign_kokoro_voices.py` for Kokoro.
 5. `voxnovel_incremental.py` — generate row-level audio and the manifest.
