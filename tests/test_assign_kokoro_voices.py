@@ -14,9 +14,9 @@ class AssignKokoroVoicesTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "book.csv"
             rows = [
-                {"Text": "one two three four", "Speaker": "7:Alex", "assigned_gender": "Male"},
-                {"Text": "one two", "Speaker": "Narrator", "assigned_gender": "Female"},
-                {"Text": "one two three", "Speaker": "Narrator", "assigned_gender": "Female"},
+                {"Text": "one two three four", "Speaker": "7:Alex", "assigned_gender": "Male", "chapter": 1, "chapter_title": "Opening"},
+                {"Text": "one two", "Speaker": "Narrator", "assigned_gender": "Female", "chapter": 1, "chapter_title": "Opening"},
+                {"Text": "one two three", "Speaker": "Narrator", "assigned_gender": "Female", "chapter": 2, "chapter_title": "Arrival"},
             ]
             with path.open("w", encoding="utf-8", newline="") as handle:
                 writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
@@ -33,6 +33,10 @@ class AssignKokoroVoicesTests(unittest.TestCase):
             self.assertEqual(result[0]["voice_assignment_engine"], "kokoro")
             self.assertEqual(result[0]["voice_assignment_word_count"], "4")
             self.assertEqual(result[1]["voice_assignment_word_count"], "5")
+            self.assertEqual(
+                [(row["chapter"], row["chapter_title"]) for row in result],
+                [("1", "Opening"), ("1", "Opening"), ("2", "Arrival")],
+            )
 
     def test_unknown_gender_is_not_guessed(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
