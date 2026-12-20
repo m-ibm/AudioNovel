@@ -81,26 +81,16 @@ class ModernBookNLPToCsvSourceStructureTests(unittest.TestCase):
             writer.writerow([1, "Alex"])
             writer.writerow([1, "he"])
 
-        # An intentionally stale sidecar reproduces the old marker+1 chapter
-        # policy. Export must regenerate it from Chapter_Book.txt.
+        # Phase 2 creates this single chapter map using the source EPUB TOC.
         with (self.modern / "Book.chapters.tsv").open(
             "w", encoding="utf-8", newline=""
         ) as handle:
             writer = csv.writer(handle, delimiter="\t", lineterminator="\n")
-            writer.writerow(["chapter", "start_token_id", "chapter_title"])
-            writer.writerow([1, 0, "Chapter 1"])
-            writer.writerow([2, 1, "Chapter 2"])
-            writer.writerow([3, 2, "Chapter 3"])
-
-        # Phase 1 emits exact chapter labels from the source EPUB TOC.
-        with self.source_file.with_name("Chapter_Book.chapters.tsv").open(
-            "w", encoding="utf-8", newline=""
-        ) as handle:
-            writer = csv.writer(handle, delimiter="\t", lineterminator="\n")
-            writer.writerow(["chapter", "chapter_title", "heading_text"])
-            writer.writerow([1, "Chapter One", "Chapter One"])
-            writer.writerow([2, "Chapter Two: The Crossing", "Chapter Two"])
-
+            writer.writerow([
+                "chapter", "start_token_id", "chapter_title", "heading_text"
+            ])
+            writer.writerow([1, 0, "Chapter One", "Chapter One"])
+            writer.writerow([2, 2, "Chapter Two: The Crossing", "Chapter Two"])
     @staticmethod
     def fake_pos_tag(words):
         word = words[0]
