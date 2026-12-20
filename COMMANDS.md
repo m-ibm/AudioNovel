@@ -521,7 +521,7 @@ The sequence is:
 
 1. `epub_to_txt.py` — extract the EPUB to `Chapter_Book.txt`.
 2. `modernbooknlp_process.py` — generate the `.tokens`, `.entities`, `.quotes`, and `.book` artifacts, plus `.chapters.tsv` mapped to token IDs.
-3. `modernbooknlp_to_csv.py` — create `quotes.csv`, `non_quotes.csv`, and `book.csv`, carrying chapter numbers/titles from the Phase 2 `.chapters.tsv` sidecar.
+3. `modernbooknlp_to_csv.py` — create `quotes.csv`, `non_quotes.csv`, and `book.csv`. It uses the Phase 2 `.chapters.tsv` sidecar, or recreates it from `Chapter_Book.txt` and the existing `.tokens` file when reusing an older Phase 2 run.
 4. `assign_voices.py` for Pocket/XTTS/OpenVoice, or `assign_kokoro_voices.py` for Kokoro.
 5. `voxnovel_incremental.py` — generate row-level audio and the manifest.
 6. `assemble_voxnovel_incremental.py` — validate and assemble the M4B.
@@ -545,6 +545,8 @@ The EPUB title and creator are read for the assembler's metadata by default. Sup
 | `--max-rows N`, `--only-audio-ids IDS` | Targeted/partial generation; either option requires `--skip-assembly`. |
 
 For Kokoro, select `--tts-engine kokoro`; the orchestrator uses `assign_kokoro_voices.py` rather than `assign_voices.py`. Supply gender overrides for speakers whose `assigned_gender` remains unknown. Cloned-profile options such as `--voice-override` and `--unresolved-voice-profile` are not used for Kokoro. The orchestrator also exposes engine-specific generation options; run `python run_book_pipeline.py --help` for the complete current list.
+
+To reuse an older ModernBookNLP run that predates the chapter sidecar, keep CSV export enabled: the orchestrator passes the existing `Chapter_Book.txt` to Phase 3, which creates the missing `.chapters.tsv` without rerunning ModernBookNLP. Use `--skip-csv-export` only when reusing an already prepared `book.csv` that contains the chapter columns.
 
 To reuse only some intermediate stages, use the relevant `--skip-*` flags and ensure the reused files correspond to one another. In particular, when assembling previously generated clips, keep the CSV used for those clips by passing `--skip-csv-export` as well as `--skip-voice-assignment` and `--skip-audio-generation`.
 
