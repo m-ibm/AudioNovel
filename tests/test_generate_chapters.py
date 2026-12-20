@@ -147,6 +147,40 @@ class GenerateChaptersTests(unittest.TestCase):
                 ["Chapter One", "Chapter Two: The Crossing"],
             )
 
+    def test_numeric_toc_title_is_kept_as_heading_evidence(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            epub = Path(temp) / "numeric.epub"
+            with zipfile.ZipFile(epub, "w") as archive:
+                archive.writestr(
+                    "META-INF/container.xml",
+                    '<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
+                    '<rootfiles><rootfile full-path="OEBPS/content.opf"/></rootfiles></container>',
+                )
+                archive.writestr(
+                    "OEBPS/content.opf",
+                    '<package xmlns="http://www.idpf.org/2007/opf">'
+                    '<manifest><item id="nav" href="nav.xhtml" '
+                    'media-type="application/xhtml+xml" properties="nav"/></manifest>'
+                    '<spine/></package>',
+                )
+                archive.writestr(
+                    "OEBPS/nav.xhtml",
+                    '<html xmlns="http://www.w3.org/1999/xhtml" '
+                    'xmlns:epub="http://www.idpf.org/2007/ops"><body>'
+                    '<nav epub:type="toc"><ol><li><a href="ch1.xhtml">29</a></li></ol></nav>'
+                    '</body></html>',
+                )
+
+            metadata = chapters.read_epub_chapter_metadata(epub, 1)
+            self.assertEqual(metadata, {
+                1: {"chapter_title": "Chapter 1", "heading_text": "29"},
+            })
+            source = "29\nThe chapter begins."
+            intervals = chapters.chapter_source_intervals(
+                source, chapter_metadata=metadata
+            )
+            self.assertEqual(source[intervals[0][1]:intervals[0][2]], "The chapter begins.")
+
     def test_only_epub_metadata_can_exclude_an_exact_chapter_heading(self) -> None:
         source = (
             "EXAMPLE NOVEL BY A WRITER PUBLISHED BY EXAMPLE PRESS\n"
