@@ -44,6 +44,12 @@ The default output is `Working_files/Book/Chapter_Book.txt`. This phase performs
 python -m pip install EbookLib beautifulsoup4
 ```
 
+The orchestrator also runs Phase 3 (the CSV exporter) with the Phase 1 Python interpreter. That interpreter must therefore also have the project's existing `pandas`, `numpy`, and `nltk` dependencies. The legacy speaker-name/gender extraction calls `nltk.pos_tag`; with current NLTK releases, install its English tagger data if it is not already available:
+
+```bash
+python -m nltk.downloader averaged_perceptron_tagger_eng
+```
+
 ### Options
 
 Write to another destination:
