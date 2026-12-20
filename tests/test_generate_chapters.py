@@ -113,6 +113,40 @@ class GenerateChaptersTests(unittest.TestCase):
             self.assertTrue(source[intervals[0][1]:intervals[0][2]].startswith("Body one"))
             self.assertTrue(source[intervals[1][1]:intervals[1][2]].startswith("Body two"))
 
+
+    def test_reads_legacy_epub_ncx_toc(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            epub = Path(temp) / "legacy.epub"
+            with zipfile.ZipFile(epub, "w") as archive:
+                archive.writestr(
+                    "META-INF/container.xml",
+                    '<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
+                    '<rootfiles><rootfile full-path="OEBPS/content.opf"/></rootfiles></container>',
+                )
+                archive.writestr(
+                    "OEBPS/content.opf",
+                    '<package xmlns="http://www.idpf.org/2007/opf">'
+                    '<manifest><item id="ncx" href="toc.ncx" '
+                    'media-type="application/x-dtbncx+xml"/></manifest>'
+                    '<spine toc="ncx"/></package>',
+                )
+                archive.writestr(
+                    "OEBPS/toc.ncx",
+                    '<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/">'
+                    '<navMap>'
+                    '<navPoint id="c1"><navLabel><text>Chapter One</text></navLabel>'
+                    '<content src="ch1.xhtml"/></navPoint>'
+                    '<navPoint id="c2"><navLabel><text>Chapter Two: The Crossing</text></navLabel>'
+                    '<content src="ch2.xhtml"/></navPoint>'
+                    '</navMap></ncx>',
+                )
+
+            metadata = chapters.read_epub_chapter_metadata(epub, 2)
+            self.assertEqual(
+                [metadata[index]["chapter_title"] for index in (1, 2)],
+                ["Chapter One", "Chapter Two: The Crossing"],
+            )
+
     def test_only_epub_metadata_can_exclude_an_exact_chapter_heading(self) -> None:
         source = (
             "EXAMPLE NOVEL BY A WRITER PUBLISHED BY EXAMPLE PRESS\n"
