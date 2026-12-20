@@ -172,13 +172,11 @@ class VoiceRuntimeTests(unittest.TestCase):
             set(),
         )
 
-    def test_invalidation_deletes_rejected_actor_wavs_from_cloned_engines_only(self):
+    def test_invalidation_deletes_only_rows_whose_voice_actor_changed(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / "pocket.wav").write_bytes(b"pocket")
-            (root / "xtts.wav").write_bytes(b"xtts")
-            (root / "kokoro.wav").write_bytes(b"kokoro")
-            (root / "train.wav").write_bytes(b"train")
+            for filename in ("pocket.wav", "xtts.wav", "kokoro.wav", "train.wav", "unselected.wav"):
+                (root / filename).write_bytes(filename.encode("utf-8"))
             rows = {
                 "pocket-row": {
                     "status": "generated", "tts_engine": "pocket",
@@ -196,19 +194,39 @@ class VoiceRuntimeTests(unittest.TestCase):
                     "status": "generated", "tts_engine": "pocket",
                     "voice_actor": "train_atkins.F", "file": "train.wav",
                 },
+                "unselected-row": {
+                    "status": "generated", "tts_engine": "pocket",
+                    "voice_actor": "william.M", "file": "unselected.wav",
+                },
             }
-            invalidated = runtime.invalidate_rejected_voice_audio(
-                root, rows, "pocket", {"william.M"}
+            # Two rows changed actor; the rejected status of william.M is not
+            # relevant to the unchanged row, and an unselected row is untouched.
+            invalidated = runtime.invalidate_changed_voice_audio(
+                root,
+                rows,
+                {
+                    "pocket-row": "ears-p004",
+                    "xtts-row": "ears-p005",
+                    "kokoro-row": "william.M",
+                    "train-row": "train_atkins.F",
+                },
             )
-            self.assertEqual(len(invalidated), 2)
+            self.assertEqual(
+                {item["audio_id"] for item in invalidated},
+                {"pocket-row", "xtts-row"},
+            )
             self.assertFalse((root / "pocket.wav").exists())
             self.assertFalse((root / "xtts.wav").exists())
             self.assertTrue((root / "kokoro.wav").is_file())
             self.assertTrue((root / "train.wav").is_file())
+            self.assertTrue((root / "unselected.wav").is_file())
             self.assertEqual(rows["pocket-row"]["status"], "invalidated")
-            self.assertEqual(rows["pocket-row"]["invalidated_reason"], "voice_profile_rejected_before_pocket_rerender")
+            self.assertEqual(rows["pocket-row"]["invalidated_reason"], "voice_actor_changed")
+            self.assertEqual(rows["pocket-row"]["invalidated_previous_voice_actor"], "william.M")
+            self.assertEqual(rows["pocket-row"]["invalidated_new_voice_actor"], "ears-p004")
             self.assertEqual(rows["xtts-row"]["status"], "invalidated")
             self.assertEqual(rows["kokoro-row"]["status"], "generated")
+            self.assertEqual(rows["unselected-row"]["status"], "generated")
 
     def test_invalidation_refuses_paths_outside_output_directory(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -220,8 +238,8 @@ class VoiceRuntimeTests(unittest.TestCase):
                 }
             }
             with self.assertRaisesRegex(ValueError, "unsafe manifest file"):
-                runtime.invalidate_rejected_voice_audio(
-                    root, rows, "pocket", {"william.M"}
+                runtime.invalidate_changed_voice_audio(
+                    root, rows, {"unsafe": "ears-p004"}
                 )
 
     def test_bad_local_hash_is_replaced_only_after_verified_download(self):
