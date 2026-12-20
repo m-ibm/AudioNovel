@@ -61,7 +61,12 @@ class GenerateChaptersTests(unittest.TestCase):
         )
         self.assertTrue(chapters.is_front_matter_preamble(source))
         self.assertEqual(chapters.expected_chapter_count(source), 2)
-        positions = [(0, 0), (1, 60), (2, 95), (3, 125)]
+        marker_spans = chapters.marker_spans(source)
+        positions = [
+            (0, 0),
+            (1, marker_spans[0][1] + 1),
+            (2, marker_spans[1][1] + 1),
+        ]
         rows = chapters.build_chapter_rows(source, positions)
         self.assertEqual([row["chapter"] for row in rows], [1, 2])
         self.assertEqual([row["start_token_id"] for row in rows], [1, 2])
