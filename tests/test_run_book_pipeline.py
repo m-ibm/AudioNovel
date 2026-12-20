@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import csv
 import sys
 import tempfile
 import unittest
@@ -113,7 +114,7 @@ class RunBookPipelineTests(unittest.TestCase):
                 "--modernbooknlp-python", sys.executable,
                 "--tts-python", sys.executable,
                 "--skip-text-extraction", "--skip-modernbooknlp", "--skip-csv-export",
-                "--skip-voice-assignment", "--skip-audio-generation", "--skip-assembly",
+                "--skip-voice-assignment", "--skip-audio-generation", "--skip-assembly", "--allow-missing-manifest",
             ]
             with patch.object(run_book_pipeline, "ROOT", root), patch("sys.argv", argv):
                 with self.assertRaisesRegex(FileNotFoundError, "Book.chapters.tsv"):
