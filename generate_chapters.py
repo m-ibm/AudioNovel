@@ -12,8 +12,12 @@ from __future__ import annotations
 import argparse
 import bisect
 import csv
+import posixpath
 import re
+import zipfile
+import xml.etree.ElementTree as ET
 from pathlib import Path
+from urllib.parse import unquote
 
 MARKER = "NEWCHAPTERABC"
 CHAPTER_COLUMNS = ["chapter", "start_token_id", "chapter_title", "heading_text"]
@@ -113,36 +117,183 @@ def is_front_matter_preamble(source_text: str, include_preamble: bool = False) -
 
 
 
-def read_chapter_metadata(path: Path | None) -> dict[int, dict[str, str]]:
-    """Read EPUB-derived chapter labels; an absent sidecar means no heading guesses."""
-    if path is None or not path.is_file():
-        return {}
-    with path.open("r", encoding="utf-8-sig", newline="") as handle:
-        reader = csv.DictReader(handle, delimiter="\t")
-        required = {"chapter", "chapter_title"}
-        missing = required - set(reader.fieldnames or [])
-        if missing:
-            raise RuntimeError(
-                f"{path.name} is missing chapter metadata columns: "
-                + ", ".join(sorted(missing))
-            )
-        result: dict[int, dict[str, str]] = {}
-        for line_number, row in enumerate(reader, start=2):
-            try:
-                chapter = int(row["chapter"])
-            except (TypeError, ValueError) as exc:
-                raise RuntimeError(
-                    f"Invalid chapter number on row {line_number} in {path}"
-                ) from exc
-            if chapter in result:
-                raise RuntimeError(f"Duplicate chapter {chapter} in {path}")
-            result[chapter] = {
-                "chapter_title": str(row.get("chapter_title", "") or "").strip()
-                or f"Chapter {chapter}",
-                "heading_text": str(row.get("heading_text", "") or "").strip(),
-            }
-    return result
+def _xml_local_name(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1].casefold()
 
+
+def _element_text(element: ET.Element) -> str:
+    return " ".join("".join(element.itertext()).split())
+
+
+def _toc_leaf_titles_from_list(parent: ET.Element) -> list[str]:
+    """Extract EPUB 3 navigation labels from leaf list items only."""
+    results: list[str] = []
+
+    def visit_list(list_element: ET.Element) -> None:
+        for item in list(list_element):
+            if _xml_local_name(item.tag) != "li":
+                continue
+            nested_lists = [
+                child for child in list(item)
+                if _xml_local_name(child.tag) in {"ol", "ul"}
+            ]
+            labels = [
+                child for child in list(item)
+                if _xml_local_name(child.tag) in {"a", "span"}
+            ]
+            label = _element_text(labels[0]) if labels else ""
+            if nested_lists:
+                for nested in nested_lists:
+                    visit_list(nested)
+            elif label:
+                results.append(label)
+
+    visit_list(parent)
+    return results
+
+
+def _toc_leaf_titles_from_ncx(root: ET.Element) -> list[str]:
+    """Extract legacy NCX navigation labels from leaf navPoint entries."""
+    nav_map = next(
+        (element for element in root.iter() if _xml_local_name(element.tag) == "navmap"),
+        None,
+    )
+    if nav_map is None:
+        return []
+    results: list[str] = []
+
+    def visit(point: ET.Element) -> None:
+        children = [
+            child for child in list(point)
+            if _xml_local_name(child.tag) == "navpoint"
+        ]
+        if children:
+            for child in children:
+                visit(child)
+            return
+        label = next(
+            (child for child in point.iter() if _xml_local_name(child.tag) == "text"),
+            None,
+        )
+        title = _element_text(label) if label is not None else ""
+        if title:
+            results.append(title)
+
+    for point in list(nav_map):
+        if _xml_local_name(point.tag) == "navpoint":
+            visit(point)
+    return results
+
+
+def read_epub_chapter_metadata(
+    epub_path: Path | None,
+    chapter_count: int,
+) -> dict[int, dict[str, str]]:
+    """Read chapter labels/headings directly from the EPUB navigation structure.
+
+    No prose is inspected to infer headings. If the EPUB has no unambiguous
+    chapter-level TOC mapping, return an empty mapping and preserve source text.
+    """
+    if epub_path is None:
+        return {}
+    if not epub_path.is_file():
+        raise FileNotFoundError(f"EPUB not found: {epub_path}")
+
+    try:
+        with zipfile.ZipFile(epub_path) as archive:
+            container = ET.fromstring(archive.read("META-INF/container.xml"))
+            rootfile = next(
+                node for node in container.iter()
+                if _xml_local_name(node.tag) == "rootfile"
+                and node.attrib.get("full-path")
+            )
+            opf_path = rootfile.attrib["full-path"]
+            opf = ET.fromstring(archive.read(opf_path))
+
+            manifest: dict[str, dict[str, str]] = {}
+            spine_toc_id = ""
+            for element in opf.iter():
+                local = _xml_local_name(element.tag)
+                if local == "item":
+                    item_id = element.attrib.get("id", "")
+                    if item_id:
+                        manifest[item_id] = {
+                            "href": element.attrib.get("href", ""),
+                            "media_type": element.attrib.get("media-type", ""),
+                            "properties": element.attrib.get("properties", ""),
+                        }
+                elif local == "spine":
+                    spine_toc_id = element.attrib.get("toc", "")
+
+            base_dir = posixpath.dirname(opf_path)
+
+            def read_manifest_item(item: dict[str, str]) -> ET.Element:
+                href = unquote(item["href"].split("#", 1)[0])
+                archive_path = posixpath.normpath(posixpath.join(base_dir, href))
+                return ET.fromstring(archive.read(archive_path))
+
+            titles: list[str] = []
+            nav_items = [
+                item for item in manifest.values()
+                if "nav" in item.get("properties", "").split()
+            ]
+            if nav_items:
+                nav_root = read_manifest_item(nav_items[0])
+                nav_elements = [
+                    element for element in nav_root.iter()
+                    if _xml_local_name(element.tag) == "nav"
+                ]
+                toc_nav = next(
+                    (
+                        element for element in nav_elements
+                        if any(
+                            key.rsplit("}", 1)[-1].casefold() == "type"
+                            and "toc" in value.split()
+                            for key, value in element.attrib.items()
+                        )
+                    ),
+                    nav_elements[0] if nav_elements else None,
+                )
+                if toc_nav is not None:
+                    toc_list = next(
+                        (
+                            element for element in toc_nav.iter()
+                            if _xml_local_name(element.tag) in {"ol", "ul"}
+                        ),
+                        None,
+                    )
+                    if toc_list is not None:
+                        titles = _toc_leaf_titles_from_list(toc_list)
+
+            if not titles and spine_toc_id in manifest:
+                ncx_root = read_manifest_item(manifest[spine_toc_id])
+                titles = _toc_leaf_titles_from_ncx(ncx_root)
+
+    except (OSError, KeyError, StopIteration, zipfile.BadZipFile, ET.ParseError) as exc:
+        raise RuntimeError(f"Could not read EPUB navigation metadata from {epub_path}: {exc}") from exc
+
+    if len(titles) != chapter_count:
+        print(
+            f"EPUB TOC contains {len(titles)} leaf entries, while Chapter_Book.txt "
+            f"contains {chapter_count} chapter groups. Chapter titles/headings will "
+            "not be inferred from text.",
+        )
+        return {}
+
+    metadata: dict[int, dict[str, str]] = {}
+    for chapter, title in enumerate(titles, start=1):
+        normalized_title = " ".join(title.split()).strip()
+        if re.fullmatch(r"(?:chapter\s*)?\d+", normalized_title, flags=re.IGNORECASE):
+            chapter_title = f"Chapter {chapter}"
+            heading_text = ""
+        else:
+            chapter_title = normalized_title or f"Chapter {chapter}"
+            heading_text = normalized_title
+        metadata[chapter] = {
+            "chapter_title": chapter_title,
+            "heading_text": heading_text,
+        }
+    return metadata
 
 def chapter_metadata_for_layout(
     source_text: str,
@@ -322,10 +473,9 @@ def write_chapter_map_from_positions(
     token_positions: list[tuple[int, int]],
     output_path: Path,
     include_preamble: bool = False,
-    chapter_metadata_file: Path | None = None,
+    chapter_metadata: dict[int, dict[str, str]] | None = None,
 ) -> int:
     """Write the chapter TSV from already-parsed token positions."""
-    chapter_metadata = read_chapter_metadata(chapter_metadata_file)
     rows = build_chapter_rows(
         source_text, token_positions, include_preamble, chapter_metadata
     )
@@ -352,7 +502,7 @@ def write_chapter_map(
     tokens_path: Path,
     output_path: Path,
     include_preamble: bool = False,
-    chapter_metadata_file: Path | None = None,
+    chapter_metadata: dict[int, dict[str, str]] | None = None,
 ) -> int:
     """Write <book-id>.chapters.tsv without running ModernBookNLP."""
     return write_chapter_map_from_positions(
@@ -360,7 +510,7 @@ def write_chapter_map(
         read_token_positions(tokens_path),
         output_path,
         include_preamble,
-        chapter_metadata_file,
+        chapter_metadata,
     )
 
 
@@ -380,8 +530,8 @@ def main() -> int:
     )
     parser.add_argument("--output", type=Path, help="Output .chapters.tsv (default: beside the .tokens file)")
     parser.add_argument(
-        "--chapter-metadata-file", type=Path,
-        help="Optional EPUB-derived .chapters.tsv beside Chapter_Book.txt; auto-detected when present",
+        "--epub", type=Path,
+        help="Optional source EPUB; reads its TOC for chapter titles and heading metadata",
     )
     parser.add_argument(
         "--include-preamble",
@@ -405,13 +555,11 @@ def main() -> int:
     if not source_text.strip():
         raise ValueError(f"Chapter text file is empty: {source_path}")
     positions = read_token_positions(tokens_path)
-    metadata_path = (
-        args.chapter_metadata_file.expanduser().resolve()
-        if args.chapter_metadata_file
-        else source_path.with_name(source_path.stem + ".chapters.tsv")
-    )
+    epub_path = args.epub.expanduser().resolve() if args.epub else None
+    chapter_count = expected_chapter_count(source_text, args.include_preamble)
+    chapter_metadata = read_epub_chapter_metadata(epub_path, chapter_count)
     count = write_chapter_map_from_positions(
-        source_text, positions, output_path, args.include_preamble, metadata_path
+        source_text, positions, output_path, args.include_preamble, chapter_metadata
     )
     print(
         f"Wrote {output_path} ({count} chapters from "
