@@ -82,7 +82,7 @@ class RunBookPipelineTests(unittest.TestCase):
                 "assign_voices.py", "assign_kokoro_voices.py", "voxnovel_incremental.py",
                 "assemble_voxnovel_incremental.py",
             ):
-                (root / name).write_text("# placeholder\\n", encoding="utf-8")
+                (root / name).write_text("# placeholder\n", encoding="utf-8")
             epub = root / "source.epub"
             with zipfile.ZipFile(epub, "w") as archive:
                 archive.writestr(
@@ -101,7 +101,7 @@ class RunBookPipelineTests(unittest.TestCase):
             modern = root / "Working_files/ModernBookNLP"
             modern.mkdir(parents=True)
             for suffix in ("tokens", "entities", "quotes"):
-                (modern / f"Book.{suffix}").write_text("header\\n", encoding="utf-8")
+                (modern / f"Book.{suffix}").write_text("header\n", encoding="utf-8")
             book_csv = root / "Working_files/Book/book.csv"
             with book_csv.open("w", encoding="utf-8", newline="") as handle:
                 writer = csv.DictWriter(handle, fieldnames=["Text", "Speaker", "audio_id", "language", "voice_actor"])
@@ -121,7 +121,7 @@ class RunBookPipelineTests(unittest.TestCase):
                     run_book_pipeline.main()
 
             (modern / "Book.chapters.tsv").write_text(
-                "chapter\\tstart_token_id\\tchapter_title\\n1\\t0\\tChapter 1\\n",
+                "chapter\tstart_token_id\tchapter_title\n1\t0\tChapter 1\n",
                 encoding="utf-8",
             )
             with patch.object(run_book_pipeline, "ROOT", root), patch("sys.argv", argv):
