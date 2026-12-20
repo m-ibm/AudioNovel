@@ -8,6 +8,7 @@ positions, the ModernBookNLP .book JSON, or a new identity-resolution model.
 from __future__ import annotations
 
 import argparse
+import bisect
 import csv
 import re
 import sys
@@ -52,7 +53,58 @@ def get_gender(pronoun: str | None) -> str:
     return "Unknown"
 
 
-def process_quotes_file(quotes_file: Path, entities_file: Path) -> tuple[pd.DataFrame, dict[str, str]]:
+def load_chapter_map(path: Path) -> tuple[list[int], dict[int, str]]:
+    """Read Phase 2's token-ID chapter boundaries."""
+    if not path.is_file():
+        raise FileNotFoundError(
+            f"Chapter map not found: {path}. Re-run modernbooknlp_process.py; "
+            "Phase 2 now writes <book-id>.chapters.tsv."
+        )
+    with path.open("r", encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle, delimiter="\\t", quoting=csv.QUOTE_NONE)
+        required = {"chapter", "start_token_id", "chapter_title"}
+        missing = required - set(reader.fieldnames or [])
+        if missing:
+            raise ExportError(
+                f"{path.name} is missing chapter column(s): {', '.join(sorted(missing))}"
+            )
+        rows = list(reader)
+    if not rows:
+        raise ExportError(f"Chapter map is empty: {path}")
+    starts: list[int] = []
+    titles: dict[int, str] = {}
+    previous_start: int | None = None
+    previous_chapter = 0
+    for row in rows:
+        try:
+            chapter = int(row["chapter"])
+            start_token_id = int(row["start_token_id"])
+        except (TypeError, ValueError) as exc:
+            raise ExportError(f"Invalid chapter map row in {path}: {row!r}") from exc
+        if chapter != previous_chapter + 1:
+            raise ExportError(
+                f"Chapter numbers in {path} must be consecutive starting at 1; "
+                f"found {chapter} after {previous_chapter}"
+            )
+        if previous_start is not None and start_token_id < previous_start:
+            raise ExportError(f"Chapter token boundaries are not in order in {path}")
+        starts.append(start_token_id)
+        titles[chapter] = str(row.get("chapter_title", "") or "").strip() or f"Chapter {chapter}"
+        previous_start = start_token_id
+        previous_chapter = chapter
+    return starts, titles
+
+
+def chapter_for_token(token_id: int, chapter_starts: list[int]) -> int:
+    """Return the 1-based chapter containing a ModernBookNLP token ID."""
+    return max(1, bisect.bisect_right(chapter_starts, int(token_id)))
+
+
+def process_quotes_file(
+    quotes_file: Path,
+    entities_file: Path,
+    chapter_starts: list[int],
+) -> tuple[pd.DataFrame, dict[str, str]]:
     """Extract the original quote/speaker conversion from gui_run.py."""
     df_quotes = pd.read_csv(quotes_file, delimiter="\t")
     df_entities = pd.read_csv(entities_file, delimiter="\t")
@@ -104,6 +156,16 @@ def process_quotes_file(quotes_file: Path, entities_file: Path) -> tuple[pd.Data
     for _, row in df_quotes.iterrows():
         char_id = row["char_id"]
         quote_text = row["quote"]
+        start_id = int(row["quote_start"])
+        end_id = int(row["quote_end"])
+        if end_id < start_id:
+            raise ExportError(f"Quotation has reversed token range {start_id}..{end_id}")
+        for boundary in chapter_starts[1:]:
+            if start_id < boundary <= end_id:
+                raise ExportError(
+                    f"Chapter boundary at token {boundary} falls inside quotation "
+                    f"{start_id}..{end_id}; cannot assign that quotation to one chapter"
+                )
         if not re.search("[a-zA-Z0-9]", quote_text):
             print(f"Removing row with text: {quote_text}")
             continue
@@ -116,25 +178,30 @@ def process_quotes_file(quotes_file: Path, entities_file: Path) -> tuple[pd.Data
             )
         quote_rows.append({
             "Text": quote_text,
-            "Start Location": row["quote_start"],
-            "End Location": row["quote_end"],
+            "Start Location": start_id,
+            "End Location": end_id,
             "Is Quote": "True",
             "Speaker": formatted_speaker,
+            "chapter": chapter_for_token(start_id, chapter_starts),
         })
 
     return pd.DataFrame(quote_rows, columns=[
-        "Text", "Start Location", "End Location", "Is Quote", "Speaker"
+        "Text", "Start Location", "End Location", "Is Quote", "Speaker", "chapter"
     ]), gender_by_speaker
 
 
-def process_nonquotes_file(quotes_file: Path, tokens_file: Path) -> pd.DataFrame:
-    """Extract the original token-ID narration reconstruction from gui_run.py."""
-    df_quotes = pd.read_csv(quotes_file, delimiter="\t")
-    # IMPORTANT: the legacy implementation used QUOTE_NONE here because
-    # token words/lemmas can themselves be a literal double quote.
+def process_nonquotes_file(
+    quotes_file: Path,
+    tokens_file: Path,
+    chapter_starts: list[int],
+) -> pd.DataFrame:
+    """Extract legacy narration reconstruction, split at Phase 2 chapter starts."""
+    df_quotes = pd.read_csv(quotes_file, delimiter="\\t")
+    # The original GUI used QUOTE_NONE because token words/lemmas can contain
+    # literal double quotes. Keep that behavior to parse ModernBookNLP's TSV.
     df_tokens = pd.read_csv(
         tokens_file,
-        delimiter="\t",
+        delimiter="\\t",
         on_bad_lines="skip",
         quoting=csv.QUOTE_NONE,
     )
@@ -142,32 +209,47 @@ def process_nonquotes_file(quotes_file: Path, tokens_file: Path) -> pd.DataFrame
     last_end_id = 0
     nonquotes_data: list[list[Any]] = []
     for _, row in df_quotes.iterrows():
-        start_id = row["quote_start"]
-        end_id = row["quote_end"]
+        start_id = int(row["quote_start"])
+        end_id = int(row["quote_end"])
         filtered_tokens = df_tokens[
             (df_tokens["token_ID_within_document"] > last_end_id)
             & (df_tokens["token_ID_within_document"] < start_id)
-        ]
-        words_chunk = " ".join(
-            [str(token_row["word"]) for _, token_row in filtered_tokens.iterrows()]
-        )
-        words_chunk = (
-            words_chunk.replace(" n't", "n't")
-            .replace(" n’", "n’")
-            .replace(" ’", "’")
-            .replace(" ,", ",")
-            .replace(" .", ".")
-            .replace(" n’t", "n’t")
-        )
-        words_chunk = re.sub(r" (?=[^a-zA-Z0-9\s])", "", words_chunk)
-        if words_chunk:
-            nonquotes_data.append([words_chunk, last_end_id, start_id, "False", "Narrator"])
+        ].copy()
+        if not filtered_tokens.empty:
+            filtered_tokens["chapter"] = filtered_tokens["token_ID_within_document"].apply(
+                lambda token_id: chapter_for_token(int(token_id), chapter_starts)
+            )
+            groups = list(filtered_tokens.groupby("chapter", sort=False))
+            segment_start_location = last_end_id
+            for group_index, (chapter, token_group) in enumerate(groups):
+                words_chunk = " ".join(
+                    [str(token_row["word"]) for _, token_row in token_group.iterrows()]
+                )
+                words_chunk = (
+                    words_chunk.replace(" n't", "n't")
+                    .replace(" n’", "n’")
+                    .replace(" ’", "’")
+                    .replace(" ,", ",")
+                    .replace(" .", ".")
+                    .replace(" n’t", "n’t")
+                )
+                words_chunk = re.sub(r" (?=[^a-zA-Z0-9\\s])", "", words_chunk)
+                if group_index + 1 < len(groups):
+                    next_group = groups[group_index + 1][1]
+                    segment_end_location = int(next_group["token_ID_within_document"].iloc[0])
+                else:
+                    segment_end_location = start_id
+                if words_chunk:
+                    nonquotes_data.append([
+                        words_chunk, segment_start_location, segment_end_location,
+                        "False", "Narrator", int(chapter),
+                    ])
+                segment_start_location = int(token_group["token_ID_within_document"].iloc[-1])
         last_end_id = end_id
 
     return pd.DataFrame(nonquotes_data, columns=[
-        "Text", "Start Location", "End Location", "Is Quote", "Speaker"
+        "Text", "Start Location", "End Location", "Is Quote", "Speaker", "chapter"
     ])
-
 
 def process_text(text: str) -> str:
     """Extract the original GUI's final text cleanup rules."""
@@ -252,6 +334,7 @@ def main() -> int:
         help="Directory containing the matching .quotes, .entities and .tokens files",
     )
     parser.add_argument("--book-id", default="Book", help="ModernBookNLP output filename prefix")
+    parser.add_argument("--chapters-file", type=Path, help="Optional explicit Phase 2 chapter map path")
     parser.add_argument(
         "--output", type=Path, default=Path("Working_files/Book/book.csv"),
         help="book.csv path or output directory (directory form writes book.csv inside it)",
@@ -272,7 +355,11 @@ def main() -> int:
     quotes_file = modern_dir / f"{args.book_id}.quotes"
     entities_file = modern_dir / f"{args.book_id}.entities"
     tokens_file = modern_dir / f"{args.book_id}.tokens"
-    for path in (quotes_file, entities_file, tokens_file):
+    chapters_file = (
+        args.chapters_file.expanduser().resolve()
+        if args.chapters_file else modern_dir / f"{args.book_id}.chapters.tsv"
+    )
+    for path in (quotes_file, entities_file, tokens_file, chapters_file):
         if not path.is_file():
             raise FileNotFoundError(f"Required ModernBookNLP output not found: {path}")
 
@@ -281,8 +368,13 @@ def main() -> int:
     quotes_csv = output_dir / "quotes.csv"
     non_quotes_csv = output_dir / "non_quotes.csv"
 
-    quotes_df, gender_by_speaker = process_quotes_file(quotes_file, entities_file)
-    non_quotes_df = process_nonquotes_file(quotes_file, tokens_file)
+    chapter_starts, chapter_titles = load_chapter_map(chapters_file)
+    quotes_df, gender_by_speaker = process_quotes_file(
+        quotes_file, entities_file, chapter_starts
+    )
+    non_quotes_df = process_nonquotes_file(
+        quotes_file, tokens_file, chapter_starts
+    )
     quotes_df.to_csv(quotes_csv, index=False)
     non_quotes_df.to_csv(non_quotes_csv, index=False)
     # The legacy GUI cleanup runs over both intermediate CSVs as well as the
@@ -302,10 +394,9 @@ def main() -> int:
     combined_df["Start Location"] = combined_df["Start Location"].astype(int)
     sorted_df = combined_df.sort_values(by="Start Location", kind="stable").reset_index(drop=True)
 
-    # Carry forward the GUI cleanup, chapter split, and audio-ID steps so the
-    # current incremental renderer/assembler can consume the extracted CSV.
+    # Text cleanup remains the original GUI rule. Chapter assignments have
+    # already been placed on quote/narration rows from the Phase 2 token map.
     sorted_df["Text"] = sorted_df["Text"].apply(lambda value: process_text(str(value)))
-    sorted_df = process_and_split_csv(sorted_df, CHAPTER_DELIMITER)
     sorted_df = sorted_df[
         sorted_df["Text"].notna() & (sorted_df["Text"].astype(str) != "")
     ].copy().reset_index(drop=True)
@@ -316,20 +407,18 @@ def main() -> int:
     if unused:
         raise ExportError("Gender overrides refer to speakers not present in this book: " + ", ".join(unused))
 
-    chapters: list[int] = []
-    audio_ids: list[str] = []
-    chapter_num = 0
-    assigned_genders: list[str] = []
-    for index, row in sorted_df.iterrows():
-        if CHAPTER_DELIMITER in str(row["Text"]):
-            chapter_num += 1
-        speaker = str(row["Speaker"])
-        assigned_genders.append(overrides.get(speaker, gender_by_speaker.get(speaker, "Unknown")))
-        chapters.append(chapter_num)
-        audio_ids.append(f"audio_{index}_{chapter_num}")
+    chapters = [int(value) for value in sorted_df["chapter"].tolist()]
+    chapter_title_values = [
+        chapter_titles.get(chapter, f"Chapter {chapter}") for chapter in chapters
+    ]
+    assigned_genders = [
+        overrides.get(str(speaker), gender_by_speaker.get(str(speaker), "Unknown"))
+        for speaker in sorted_df["Speaker"].tolist()
+    ]
+    audio_ids = [f"audio_{index}_{chapter}" for index, chapter in enumerate(chapters)]
 
     sorted_df["chapter"] = chapters
-    sorted_df["chapter_title"] = ""
+    sorted_df["chapter_title"] = chapter_title_values
     sorted_df["language"] = args.language.strip()
     sorted_df["assigned_gender"] = assigned_genders
     sorted_df["audio_id"] = audio_ids
@@ -339,7 +428,10 @@ def main() -> int:
     print(f"Saved quotes.csv to {quotes_csv}")
     print(f"Saved non_quotes.csv to {non_quotes_csv}")
     print(f"Saved book.csv to {book_csv}")
-    print(f"Rows: {len(sorted_df):,}; speakers: {sorted_df['Speaker'].nunique():,}")
+    print(
+        f"Rows: {len(sorted_df):,}; chapters: {sorted_df['chapter'].nunique():,}; "
+        f"speakers: {sorted_df['Speaker'].nunique():,}"
+    )
     print("Start Location and End Location are legacy ModernBookNLP token IDs, not byte offsets.")
     return 0
 
