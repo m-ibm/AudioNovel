@@ -179,31 +179,29 @@ def voice_assignment_issues(
     return issues
 
 
-def invalidate_rejected_voice_audio(
+def invalidate_changed_voice_audio(
     output_dir: Path,
     manifest_rows: dict[str, Any],
-    engine: str,
-    rejected_profile_ids: set[str],
+    current_voice_actors: dict[str, str],
 ) -> list[dict[str, str]]:
-    """Delete current-build WAVs made with a rejected actor before a rerender.
+    """Delete only clips whose voice_actor changed since their manifest entry.
 
-    The build directory is a single active output set, so prior Pocket/OpenVoice/
-    XTTS WAVs for rejected actors are removed regardless of which of those
-    reference-cloning engines produced them. Kokoro outputs are untouched.
-    Only direct child WAV files named by the manifest are eligible.
-    Matching manifest rows are marked invalidated so a subsequent render cannot
-    mistake the deleted WAV for a completed clip.
+    The current assignment map is deliberately scoped to the rows selected for
+    this render. Rows outside a --only-audio-ids selection are never touched.
+    Rejected-profile status alone is not a reason to delete a WAV: the old and
+    current voice_actor for the same audio_id must differ.
     """
     root = Path(output_dir).resolve()
     invalidated: list[dict[str, str]] = []
-    for audio_id, entry in manifest_rows.items():
+
+    for audio_id, current_actor_value in current_voice_actors.items():
+        entry = manifest_rows.get(str(audio_id))
         if not isinstance(entry, dict) or entry.get("status") != "generated":
             continue
-        source_engine = entry.get("tts_engine")
-        if source_engine not in {"pocket", "openvoice", "xtts"}:
-            continue
-        actor = str(entry.get("voice_actor", "")).strip()
-        if actor not in rejected_profile_ids:
+
+        previous_actor = str(entry.get("voice_actor", "")).strip()
+        current_actor = str(current_actor_value or "").strip()
+        if not previous_actor or not current_actor or previous_actor == current_actor:
             continue
 
         filename = entry.get("file")
@@ -214,6 +212,7 @@ def invalidate_rejected_voice_audio(
             raise ValueError(
                 f"Refusing to invalidate unsafe manifest file for {audio_id}: {filename!r}"
             )
+
         candidate = root / relative
         if candidate.is_symlink():
             raise ValueError(
@@ -228,18 +227,21 @@ def invalidate_rejected_voice_audio(
         existed = candidate.is_file()
         if existed:
             candidate.unlink()
+
         entry["status"] = "invalidated"
         entry["invalidated_file"] = filename
-        entry["invalidated_reason"] = f"voice_profile_rejected_before_{engine}_rerender"
-        entry["invalidated_source_engine"] = str(source_engine)
+        entry["invalidated_reason"] = "voice_actor_changed"
+        entry["invalidated_previous_voice_actor"] = previous_actor
+        entry["invalidated_new_voice_actor"] = current_actor
         entry["invalidated_at"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
         invalidated.append({
             "audio_id": str(audio_id),
-            "voice_actor": actor,
+            "previous_voice_actor": previous_actor,
+            "current_voice_actor": current_actor,
             "file": filename,
-            "source_engine": str(source_engine),
             "deleted": "yes" if existed else "already_missing",
         })
+
     return invalidated
 
 
