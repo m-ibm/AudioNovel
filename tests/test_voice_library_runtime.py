@@ -199,8 +199,8 @@ class VoiceRuntimeTests(unittest.TestCase):
                     "voice_actor": "william.M", "file": "unselected.wav",
                 },
             }
-            # Two rows changed actor; the rejected status of william.M is not
-            # relevant to the unchanged row, and an unselected row is untouched.
+            # Two rows changed actor. Unchanged rows and rows omitted from the
+            # current selection must retain their existing WAVs and manifest state.
             invalidated = runtime.invalidate_changed_voice_audio(
                 root,
                 rows,
