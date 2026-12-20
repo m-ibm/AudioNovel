@@ -125,65 +125,61 @@ def _element_text(element: ET.Element) -> str:
     return " ".join("".join(element.itertext()).split())
 
 
-def _toc_leaf_titles_from_list(parent: ET.Element) -> list[str]:
-    """Extract EPUB 3 navigation labels from leaf list items only."""
-    results: list[str] = []
-
-    def visit_list(list_element: ET.Element) -> None:
-        for item in list(list_element):
-            if _xml_local_name(item.tag) != "li":
-                continue
-            nested_lists = [
-                child for child in list(item)
-                if _xml_local_name(child.tag) in {"ol", "ul"}
-            ]
-            labels = [
-                child for child in list(item)
-                if _xml_local_name(child.tag) in {"a", "span"}
-            ]
-            label = _element_text(labels[0]) if labels else ""
-            if nested_lists:
-                for nested in nested_lists:
-                    visit_list(nested)
-            elif label:
-                results.append(label)
-
-    visit_list(parent)
+def _toc_tree_from_list(parent: ET.Element) -> list[tuple[str, list]]:
+    """Return a nested label tree from EPUB 3 navigation list items."""
+    results: list[tuple[str, list]] = []
+    for item in list(parent):
+        if _xml_local_name(item.tag) != "li":
+            continue
+        nested_lists = [
+            child for child in list(item)
+            if _xml_local_name(child.tag) in {"ol", "ul"}
+        ]
+        labels = [
+            child for child in list(item)
+            if _xml_local_name(child.tag) in {"a", "span"}
+        ]
+        label = _element_text(labels[0]) if labels else ""
+        children = [
+            node
+            for nested in nested_lists
+            for node in _toc_tree_from_list(nested)
+        ]
+        results.append((label, children))
     return results
 
 
-def _toc_leaf_titles_from_ncx(root: ET.Element) -> list[str]:
-    """Extract legacy NCX navigation labels from leaf navPoint entries."""
-    nav_map = next(
-        (element for element in root.iter() if _xml_local_name(element.tag) == "navmap"),
-        None,
-    )
-    if nav_map is None:
-        return []
-    results: list[str] = []
-
-    def visit(point: ET.Element) -> None:
-        children = [
-            child for child in list(point)
-            if _xml_local_name(child.tag) == "navpoint"
-        ]
-        if children:
-            for child in children:
-                visit(child)
-            return
+def _toc_tree_from_ncx(parent: ET.Element) -> list[tuple[str, list]]:
+    """Return a nested label tree from legacy NCX navPoint elements."""
+    results: list[tuple[str, list]] = []
+    for point in list(parent):
+        if _xml_local_name(point.tag) != "navpoint":
+            continue
         label = next(
             (child for child in point.iter() if _xml_local_name(child.tag) == "text"),
             None,
         )
         title = _element_text(label) if label is not None else ""
-        if title:
-            results.append(title)
-
-    for point in list(nav_map):
-        if _xml_local_name(point.tag) == "navpoint":
-            visit(point)
+        children = _toc_tree_from_ncx(point)
+        results.append((title, children))
     return results
 
+
+def _toc_titles_at_matching_level(
+    tree: list[tuple[str, list]],
+    chapter_count: int,
+) -> list[str]:
+    """Choose the navigation depth whose entries map one-to-one to chapters."""
+    level = tree
+    while level:
+        if len(level) == chapter_count and all(label for label, _ in level):
+            return [label for label, _ in level]
+        level = [
+            child
+            for _label, children in level
+            for child in children
+        ]
+    return []
 
 def read_epub_chapter_metadata(
     epub_path: Path | None,
@@ -263,11 +259,21 @@ def read_epub_chapter_metadata(
                         None,
                     )
                     if toc_list is not None:
-                        titles = _toc_leaf_titles_from_list(toc_list)
+                        titles = _toc_titles_at_matching_level(
+                            _toc_tree_from_list(toc_list), chapter_count
+                        )
 
             if not titles and spine_toc_id in manifest:
                 ncx_root = read_manifest_item(manifest[spine_toc_id])
-                titles = _toc_leaf_titles_from_ncx(ncx_root)
+                nav_map = next(
+                    (element for element in ncx_root.iter()
+                     if _xml_local_name(element.tag) == "navmap"),
+                    None,
+                )
+                if nav_map is not None:
+                    titles = _toc_titles_at_matching_level(
+                        _toc_tree_from_ncx(nav_map), chapter_count
+                    )
 
     except (OSError, KeyError, StopIteration, zipfile.BadZipFile, ET.ParseError) as exc:
         raise RuntimeError(f"Could not read EPUB navigation metadata from {epub_path}: {exc}") from exc
