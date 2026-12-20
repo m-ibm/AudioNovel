@@ -126,7 +126,7 @@ class ModernBookNLPToCsvSourceStructureTests(unittest.TestCase):
         dialogue = [row for row in rows if row["Is Quote"] == "True"]
         narration = [row for row in rows if row["Is Quote"] == "False"]
         self.assertEqual(len(dialogue), 2)
-        self.assertEqual(len(narration), 5)
+        self.assertEqual(len(narration), 3)
         self.assertEqual(
             [row["Text"] for row in dialogue],
             ["“Hi!”", "“Bye.”"],
@@ -134,15 +134,13 @@ class ModernBookNLPToCsvSourceStructureTests(unittest.TestCase):
         self.assertEqual(
             [row["Text"] for row in narration],
             [
-                "Chapter One",
                 "Opening paragraph.",
                 "Middle paragraph.",
-                "Chapter Two",
                 "Second chapter text.",
             ],
         )
         self.assertEqual([row["chapter"] for row in rows], [
-            "1", "1", "1", "1", "2", "2", "2"
+            "1", "1", "1", "2", "2"
         ])
         self.assertFalse(any("EXAMPLE NOVEL" in row["Text"] for row in rows))
 
