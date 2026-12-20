@@ -51,29 +51,33 @@ class GenerateChaptersTests(unittest.TestCase):
                 {1},
             )
 
-    def test_generic_title_page_preamble_is_excluded_and_chapters_are_renumbered(self) -> None:
+    def test_generic_title_page_preamble_and_chapter_headings_are_excluded(self) -> None:
         source = (
             "EXAMPLE NOVEL BY A WRITER PUBLISHED BY EXAMPLE PRESS\n"
             "NEWCHAPTERABC\n"
             "Chapter One\n"
+            "Body one begins.\n"
             "NEWCHAPTERABC\n"
             "Chapter Two\n"
+            "Body two begins.\n"
         )
         self.assertTrue(chapters.is_front_matter_preamble(source))
         self.assertEqual(chapters.expected_chapter_count(source), 2)
-        marker_spans = chapters.marker_spans(source)
+        spans = chapters.marker_spans(source)
         positions = [
             (0, 0),
-            (1, marker_spans[0][1] + 1),
-            (2, marker_spans[1][1] + 1),
+            (1, spans[0][1] + 1),
+            (2, source.index("Body one")),
+            (3, spans[1][1] + 1),
+            (4, source.index("Body two")),
         ]
         rows = chapters.build_chapter_rows(source, positions)
         self.assertEqual([row["chapter"] for row in rows], [1, 2])
-        self.assertEqual([row["start_token_id"] for row in rows], [1, 2])
+        self.assertEqual([row["start_token_id"] for row in rows], [2, 4])
         intervals = chapters.chapter_source_intervals(source)
         self.assertEqual([row[0] for row in intervals], [1, 2])
-        self.assertTrue(source[intervals[0][1]:intervals[0][2]].startswith("Chapter One"))
-
+        self.assertTrue(source[intervals[0][1]:intervals[0][2]].startswith("Body one"))
+        self.assertTrue(source[intervals[1][1]:intervals[1][2]].startswith("Body two"))
     def test_markerless_text_produces_one_chapter(self) -> None:
         rows = chapters.build_chapter_rows("A short book.", [(0, 0), (1, 2)])
         self.assertEqual(rows, [{
