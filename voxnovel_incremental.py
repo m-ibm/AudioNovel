@@ -572,12 +572,19 @@ def main() -> int:
 
     df = pd.read_csv(args.book_csv, keep_default_na=False)
     full_book_rows = df.to_dict(orient="records")
-    required = {"Text", "Speaker", "audio_id", "voice_actor", "language"}
+    required = {"Text", "Speaker", "audio_id", "voice_actor", "language", "chapter", "chapter_title"}
     missing = sorted(required - set(df.columns))
     if missing:
         raise ValueError(f"book.csv missing required columns: {missing}")
     if df.empty:
         raise ValueError("book.csv contains no rows")
+    try:
+        df["chapter"] = df["chapter"].astype(int)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("book.csv chapter values must be integers") from exc
+    if (df["chapter"] < 1).any():
+        raise ValueError("book.csv chapter values must be positive integers")
+    df["chapter_title"] = [str(title).strip() or f"Chapter {chapter}" for chapter, title in zip(df["chapter"], df["chapter_title"])]
     if df.audio_id.astype(str).duplicated().any():
         raise ValueError("book.csv contains duplicate audio_id values")
     if args.tts_engine in {"pocket", "openvoice", "xtts"} and "voice_assignment_engine" in df.columns:
@@ -763,6 +770,8 @@ def main() -> int:
     stale_clips = 0
     for index, row in df.iterrows():
         audio_id = str(row.audio_id).strip()
+        chapter = int(row.chapter)
+        chapter_title = str(row.chapter_title).strip() or f"Chapter {chapter}"
         filename = safe_audio_filename(audio_id)
         output_path = args.output_dir / filename
         text = clean_text(row.Text)
@@ -852,6 +861,16 @@ def main() -> int:
         if (old.get("status") == "generated" and old.get("fingerprint") == fingerprint
                 and output_path.is_file() and valid_wav(output_path)
                 and old.get("wav_sha256") == sha256_file(output_path)):
+            # Backfill chapter metadata into manifests created before this
+            # column contract, without rerendering otherwise valid WAVs.
+            metadata_changed = (
+                old.get("chapter") != chapter
+                or old.get("chapter_title") != chapter_title
+            )
+            old["chapter"] = chapter
+            old["chapter_title"] = chapter_title
+            if metadata_changed:
+                atomic_write_json(manifest_path, manifest)
             valid_skipped += 1
             continue
         if output_path.exists():
@@ -964,6 +983,7 @@ def main() -> int:
                 "status": "generated", "fingerprint": fingerprint, "wav_sha256": clip_hash,
                 "file": output_path.name, "duration_seconds": round(wav_duration(output_path), 3),
                 "voice_actor": actor, "language": language, "text": clean_text(row.Text),
+                "chapter": chapter, "chapter_title": chapter_title,
                 "fragments": len(fragments), "chunk_token_counts": chunk_token_counts,
                 "chunk_char_counts": chunk_char_counts,
                 "chunking_strategy": "method_b_xtts" if is_xtts else "sentence_fragments_with_engine_internal_chunking",
@@ -982,7 +1002,8 @@ def main() -> int:
             errors += 1
             manifest_rows[audio_id] = {
                 "status": "failed", "fingerprint": fingerprint, "voice_actor": actor,
-                "language": language, "text": clean_text(row.Text), "error": str(exc),
+                "language": language, "text": clean_text(row.Text),
+                "chapter": chapter, "chapter_title": chapter_title, "error": str(exc),
                 "failed_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "work_directory": str(row_work),
                 "tts_engine": args.tts_engine, "model": model_label, "device": str(device),
             }
