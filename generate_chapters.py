@@ -22,8 +22,12 @@ PARAGRAPH_BREAK_RE = re.compile(
 CHAPTER_HEADING_RE = re.compile(
     r"^\s*(?:chapter|ch\.?)\s+(?:\d+(?:st|nd|rd|th)?|[ivxlcdm]+|"
     r"one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|"
-    r"thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|"
-    r"first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)\b"
+    r"thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|"
+    r"twenty(?:[- ](?:one|two|three|four|five|six|seven|eight|nine))?|"
+    r"thirty(?:[- ](?:one|two|three|four|five|six|seven|eight|nine))?|"
+    r"first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|"
+    r"eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|"
+    r"seventeenth|eighteenth|nineteenth|twentieth)\b"
     r"[.:—-]?\s*",
     re.IGNORECASE,
 )
