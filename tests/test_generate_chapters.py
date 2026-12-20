@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
@@ -51,6 +52,64 @@ class GenerateChaptersTests(unittest.TestCase):
                 chapters.marker_token_ids(source.read_text(encoding="utf-8"), positions),
                 {1},
             )
+
+
+    def test_reads_chapter_titles_from_epub_navigation_without_extra_sidecar(self) -> None:
+        source = "Front matter title and publisher\nNEWCHAPTERABC\nChapter One\nBody one.\nNEWCHAPTERABC\nChapter Two: The Crossing\nBody two."
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            epub = root / "source.epub"
+            with zipfile.ZipFile(epub, "w") as archive:
+                archive.writestr(
+                    "META-INF/container.xml",
+                    '<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
+                    '<rootfiles><rootfile full-path="OEBPS/content.opf"/></rootfiles></container>',
+                )
+                archive.writestr(
+                    "OEBPS/content.opf",
+                    '<package xmlns="http://www.idpf.org/2007/opf">'
+                    '<manifest><item id="nav" href="nav.xhtml" '
+                    'media-type="application/xhtml+xml" properties="nav"/></manifest>'
+                    '<spine/></package>',
+                )
+                archive.writestr(
+                    "OEBPS/nav.xhtml",
+                    '<html xmlns="http://www.w3.org/1999/xhtml" '
+                    'xmlns:epub="http://www.idpf.org/2007/ops"><body>'
+                    '<nav epub:type="toc"><ol><li><a href="part1.xhtml">Part One</a>'
+                    '<ol><li><a href="ch1.xhtml">Chapter One</a></li>'
+                    '<li><a href="ch2.xhtml">Chapter Two: The Crossing</a></li></ol>'
+                    '</li></ol></nav></body></html>',
+                )
+
+            metadata = chapters.read_epub_chapter_metadata(epub, 2)
+            self.assertEqual(metadata, {
+                1: {"chapter_title": "Chapter One", "heading_text": "Chapter One"},
+                2: {
+                    "chapter_title": "Chapter Two: The Crossing",
+                    "heading_text": "Chapter Two: The Crossing",
+                },
+            })
+            spans = chapters.marker_spans(source)
+            positions = [
+                (0, 0),
+                (1, spans[0][1] + 1),
+                (2, source.index("Body one")),
+                (3, spans[1][1] + 1),
+                (4, source.index("Body two")),
+            ]
+            rows = chapters.build_chapter_rows(
+                source, positions, chapter_metadata=metadata
+            )
+            self.assertEqual(
+                [row["chapter_title"] for row in rows],
+                ["Chapter One", "Chapter Two: The Crossing"],
+            )
+            intervals = chapters.chapter_source_intervals(
+                source, chapter_metadata=metadata
+            )
+            self.assertTrue(source[intervals[0][1]:intervals[0][2]].startswith("Body one"))
+            self.assertTrue(source[intervals[1][1]:intervals[1][2]].startswith("Body two"))
 
     def test_only_epub_metadata_can_exclude_an_exact_chapter_heading(self) -> None:
         source = (
