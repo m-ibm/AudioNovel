@@ -12,11 +12,18 @@ import json
 from pathlib import Path
 import tempfile
 
-from generate_chapters import MARKER, expected_chapter_count, read_token_positions, write_chapter_map
+from generate_chapters import (
+    MARKER,
+    expected_chapter_count,
+    read_epub_chapter_metadata,
+    read_token_positions,
+    write_chapter_map,
+)
 
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--input", required=True, type=Path)
+    p.add_argument("--epub", type=Path, help="Original EPUB; used only to read its TOC chapter labels")
     p.add_argument("--output", required=True, type=Path)
     p.add_argument("--book-id", default="Book")
     p.add_argument("--pipeline", default="entity,quote,supersense,event,coref")
@@ -59,12 +66,15 @@ def main() -> int:
         missing = [str(x) for x in expected if not x.is_file()]
         if missing: raise RuntimeError("ModernBookNLP did not produce expected outputs: " + ", ".join(missing))
         chapter_path = a.output / f"{a.book_id}.chapters.tsv"
-        chapter_metadata_path = source.with_name(source.stem + ".chapters.tsv")
+        epub_path = a.epub.expanduser().resolve() if a.epub else None
+        chapter_metadata = read_epub_chapter_metadata(
+            epub_path, expected_chapter_count(raw)
+        )
         chapter_count = write_chapter_map(
             raw,
             a.output / f"{a.book_id}.tokens",
             chapter_path,
-            chapter_metadata_file=chapter_metadata_path,
+            chapter_metadata=chapter_metadata,
         )
         if chapter_count != expected_chapter_count(raw):
             raise RuntimeError(
