@@ -106,6 +106,50 @@ class ModernBookNLPToCsvChapterTests(unittest.TestCase):
         self.assertEqual(len(middle), 2)
         self.assertEqual([int(row["chapter"]) for row in middle], [1, 2])
 
+
+    def test_regenerates_missing_map_from_older_tokens_and_suppresses_marker_text(self) -> None:
+        self.make_inputs()
+        (self.modern / "Book.chapters.tsv").unlink()
+
+        # Simulate an older run that sent NEWCHAPTERABC to ModernBookNLP and
+        # emitted it as two tokens. The text offsets still identify the marker.
+        token_rows = [
+            [0, 0, 0, 0, "Opening", "opening", 0, 7, "NOUN", "NN", "ROOT", 0, "O"],
+            [0, 0, 1, 1, "Intro", "intro", 8, 13, "NOUN", "NN", "ROOT", 0, "O"],
+            [0, 0, 2, 2, "before", "before", 14, 20, "ADV", "RB", "advmod", 0, "O"],
+            [0, 0, 3, 3, "“", '"', 21, 22, "PUNCT", '"', "punct", 0, "O"],
+            [0, 0, 4, 4, "Hi", "hi", 22, 24, "INTJ", "UH", "ROOT", 3, "O"],
+            [0, 0, 5, 5, "!”", '"', 24, 26, "PUNCT", '"', "punct", 3, "O"],
+            [0, 0, 6, 6, "NEWCHAPTER", "newchapter", 27, 37, "PROPN", "NNP", "ROOT", 3, "O"],
+            [0, 0, 7, 7, "ABC", "abc", 37, 40, "PROPN", "NNP", "ROOT", 3, "O"],
+            [0, 0, 8, 8, "Middle", "middle", 47, 53, "NOUN", "NN", "ROOT", 3, "O"],
+            [0, 0, 9, 9, "“", '"', 54, 55, "PUNCT", '"', "punct", 3, "O"],
+            [0, 0, 10, 10, "Bye", "bye", 55, 58, "INTJ", "UH", "ROOT", 9, "O"],
+            [0, 0, 11, 11, ".”", '"', 58, 60, "PUNCT", '"', "punct", 9, "O"],
+        ]
+        self.write_tsv(
+            "Book.tokens",
+            ["paragraph_ID", "sentence_ID", "token_ID_within_sentence", "token_ID_within_document", "word", "lemma", "byte_onset", "byte_offset", "POS_tag", "fine_POS_tag", "dependency_relation", "syntactic_head_ID", "event"],
+            token_rows,
+        )
+        source = self.root / "Chapter_Book.txt"
+        source.write_text("x" * 27 + "NEWCHAPTERABC" + " " * 7 + "Middle “Bye.”", encoding="utf-8")
+
+        output_dir = self.root / "old_run_output"
+        self.assertEqual(self.run_export(output_dir, ["--input-text", str(source)]), 0)
+        chapter_map = self.modern / "Book.chapters.tsv"
+        self.assertTrue(chapter_map.is_file())
+        with chapter_map.open("r", encoding="utf-8", newline="") as handle:
+            chapter_rows = list(csv.DictReader(handle, delimiter="\t"))
+        self.assertEqual([row["start_token_id"] for row in chapter_rows], ["0", "8"])
+
+        with (output_dir / "book.csv").open("r", encoding="utf-8-sig", newline="") as handle:
+            book_rows = list(csv.DictReader(handle))
+        self.assertFalse(any("NEWCHAPTER" in row["Text"] or row["Text"] == "ABC" for row in book_rows))
+        middle_rows = [row for row in book_rows if row["Text"] == "Middle"]
+        self.assertEqual(len(middle_rows), 1)
+        self.assertEqual(middle_rows[0]["chapter"], "2")
+
     def test_missing_chapter_map_is_a_clear_error(self) -> None:
         self.make_inputs()
         (self.modern / "Book.chapters.tsv").unlink()
