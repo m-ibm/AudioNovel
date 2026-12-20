@@ -3,8 +3,8 @@
 
 The NEWCHAPTERABC marker used by VoxNovel is replaced with equal-length spaces
 before tokenization so it is not treated as book text. Phase 2 also writes a
-.chapters.tsv sidecar mapping each original marker to the first token in the
-following chapter, so downstream stages retain chapter boundaries.
+.chapters.tsv sidecar mapping each content chapter to its first retained token,
+after generic title-page and chapter-heading exclusion.
 """
 from __future__ import annotations
 import argparse
