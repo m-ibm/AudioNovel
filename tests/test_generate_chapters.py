@@ -45,13 +45,14 @@ class GenerateChaptersTests(unittest.TestCase):
                 rows = list(csv.DictReader(handle, delimiter="\t"))
             self.assertEqual([row["chapter"] for row in rows], ["1", "2"])
             self.assertEqual([row["start_token_id"] for row in rows], ["0", "2"])
+            self.assertEqual([row["heading_text"] for row in rows], ["", ""])
             positions = chapters.read_token_positions(tokens)
             self.assertEqual(
                 chapters.marker_token_ids(source.read_text(encoding="utf-8"), positions),
                 {1},
             )
 
-    def test_generic_title_page_preamble_and_chapter_headings_are_excluded(self) -> None:
+    def test_only_epub_metadata_can_exclude_an_exact_chapter_heading(self) -> None:
         source = (
             "EXAMPLE NOVEL BY A WRITER PUBLISHED BY EXAMPLE PRESS\n"
             "NEWCHAPTERABC\n"
@@ -71,22 +72,78 @@ class GenerateChaptersTests(unittest.TestCase):
             (3, spans[1][1] + 1),
             (4, source.index("Body two")),
         ]
-        rows = chapters.build_chapter_rows(source, positions)
+
+        without_epub_metadata = chapters.chapter_source_intervals(source)
+        self.assertTrue(
+            source[without_epub_metadata[0][1]:without_epub_metadata[0][2]]
+            .startswith("Chapter One")
+        )
+
+        metadata = {
+            1: {"chapter_title": "Chapter One", "heading_text": "Chapter One"},
+            2: {"chapter_title": "Chapter Two", "heading_text": "Chapter Two"},
+        }
+        rows = chapters.build_chapter_rows(source, positions, chapter_metadata=metadata)
         self.assertEqual([row["chapter"] for row in rows], [1, 2])
         self.assertEqual([row["start_token_id"] for row in rows], [2, 4])
-        intervals = chapters.chapter_source_intervals(source)
-        self.assertEqual([row[0] for row in intervals], [1, 2])
-        self.assertTrue(source[intervals[0][1]:intervals[0][2]].startswith("Body one"))
-        self.assertTrue(source[intervals[1][1]:intervals[1][2]].startswith("Body two"))
+        self.assertEqual(
+            [row["chapter_title"] for row in rows],
+            ["Chapter One", "Chapter Two"],
+        )
+        intervals = chapters.chapter_source_intervals(
+            source, chapter_metadata=metadata
+        )
+        self.assertTrue(
+            source[intervals[0][1]:intervals[0][2]].startswith("Body one")
+        )
+        self.assertTrue(
+            source[intervals[1][1]:intervals[1][2]].startswith("Body two")
+        )
 
-    def test_compound_spelled_chapter_heading_is_excluded(self) -> None:
+    def test_heading_text_that_does_not_match_epub_metadata_is_not_removed(self) -> None:
         source = "Chapter Twenty-Nine\nOpening body text."
-        intervals = chapters.chapter_source_intervals(source)
-        self.assertEqual(len(intervals), 1)
+        intervals = chapters.chapter_source_intervals(
+            source,
+            chapter_metadata={
+                1: {
+                    "chapter_title": "Chapter Twenty-Nine (A Different TOC Label)",
+                    "heading_text": "Chapter Twenty-Nine (A Different TOC Label)",
+                }
+            },
+        )
         self.assertEqual(
             source[intervals[0][1]:intervals[0][2]],
-            "Opening body text.",
+            source,
         )
+
+    def test_include_preamble_shifts_epub_chapter_titles_after_preamble(self) -> None:
+        source = (
+            "EXAMPLE NOVEL BY A WRITER PUBLISHED BY EXAMPLE PRESS\n"
+            "NEWCHAPTERABC\n"
+            "Chapter One\nBody one.\n"
+            "NEWCHAPTERABC\n"
+            "Chapter Two\nBody two."
+        )
+        spans = chapters.marker_spans(source)
+        positions = [
+            (0, 0),
+            (1, spans[0][1] + 1),
+            (2, source.index("Body one")),
+            (3, spans[1][1] + 1),
+            (4, source.index("Body two")),
+        ]
+        metadata = {
+            1: {"chapter_title": "Chapter One", "heading_text": "Chapter One"},
+            2: {"chapter_title": "Chapter Two", "heading_text": "Chapter Two"},
+        }
+        rows = chapters.build_chapter_rows(
+            source, positions, include_preamble=True, chapter_metadata=metadata
+        )
+        self.assertEqual(
+            [row["chapter_title"] for row in rows],
+            ["Chapter 1", "Chapter One", "Chapter Two"],
+        )
+        self.assertEqual([row["start_token_id"] for row in rows], [0, 2, 4])
 
     def test_markerless_text_produces_one_chapter(self) -> None:
         rows = chapters.build_chapter_rows("A short book.", [(0, 0), (1, 2)])
@@ -94,6 +151,7 @@ class GenerateChaptersTests(unittest.TestCase):
             "chapter": 1,
             "start_token_id": 0,
             "chapter_title": "Chapter 1",
+            "heading_text": "",
         }])
         self.assertEqual(chapters.chapter_source_intervals("A short book."), [
             (1, 0, len("A short book."))
