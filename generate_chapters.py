@@ -179,29 +179,20 @@ def build_chapter_rows(
     token_positions: list[tuple[int, int]],
     include_preamble: bool = False,
 ) -> list[dict[str, object]]:
-    """Map chapter groups to token IDs, excluding detected title-page preamble."""
+    """Map each content chapter to its first retained source token."""
     if not token_positions:
         raise RuntimeError("Cannot create a chapter map without ModernBookNLP tokens")
     source_starts = [source_start for _, source_start in token_positions]
-    spans = marker_spans(source_text)
-    exclude_preamble = is_front_matter_preamble(source_text, include_preamble)
-
+    intervals = chapter_source_intervals(source_text, include_preamble)
     rows: list[dict[str, object]] = []
-    if not exclude_preamble:
+    for chapter, source_start, _source_end in intervals:
+        next_token_id = _token_at_or_after(
+            source_start, source_starts, token_positions
+        )
         rows.append({
-            "chapter": 1,
-            "start_token_id": token_positions[0][0],
-            "chapter_title": "Chapter 1",
-        })
-
-    for chapter_number, (_, marker_end) in enumerate(
-        spans, start=1 if exclude_preamble else 2
-    ):
-        next_token_id = _token_at_or_after(marker_end, source_starts, token_positions)
-        rows.append({
-            "chapter": chapter_number,
+            "chapter": chapter,
             "start_token_id": next_token_id,
-            "chapter_title": f"Chapter {chapter_number}",
+            "chapter_title": f"Chapter {chapter}",
         })
 
     expected = expected_chapter_count(source_text, include_preamble)
@@ -210,7 +201,6 @@ def build_chapter_rows(
             f"Internal chapter-map count mismatch: produced {len(rows)}, expected {expected}"
         )
     return rows
-
 
 def chapter_source_intervals(
     source_text: str,
