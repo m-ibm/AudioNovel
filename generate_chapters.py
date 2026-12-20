@@ -3,6 +3,8 @@
 
 This metadata-only command does not run ModernBookNLP. It maps each
 NEWCHAPTERABC marker in the original text to the first token after that marker.
+A short, title-like preamble before the first marker is treated as front matter
+and excluded by default; use --include-preamble to retain it.
 """
 from __future__ import annotations
 
@@ -14,6 +16,14 @@ from pathlib import Path
 
 MARKER = "NEWCHAPTERABC"
 CHAPTER_COLUMNS = ["chapter", "start_token_id", "chapter_title"]
+PARAGRAPH_BREAK_RE = re.compile(
+    r"\r?\n[ \t\u00a0]*\r?\n(?:[ \t\u00a0]*\r?\n)*"
+)
+METADATA_CUE_RE = re.compile(
+    r"\b(?:isbn|copyright|all rights reserved|published by|publisher|"
+    r"first edition|second edition|printed in|library of congress)\b",
+    re.IGNORECASE,
+)
 
 
 def read_token_positions(tokens_path: Path) -> list[tuple[int, int]]:
@@ -67,38 +77,131 @@ def marker_spans(source_text: str) -> list[tuple[int, int]]:
     ]
 
 
+def is_front_matter_preamble(source_text: str, include_preamble: bool = False) -> bool:
+    """Conservatively recognize a short title/metadata block before marker 1.
+
+    Detection is intentionally content-generic. It requires a short pre-marker
+    block with no sentence-ending punctuation and either an explicit publication
+    metadata cue or title-page-like capitalization. A short prose opening is
+    not excluded merely because it precedes the first marker.
+    """
+    if include_preamble:
+        return False
+    spans = marker_spans(source_text)
+    if not spans:
+        return False
+    preamble = source_text[:spans[0][0]].strip()
+    if not preamble:
+        return False
+    if len(preamble) > 300:
+        return False
+
+    words = re.findall(r"[^\W_]+(?:['’][^\W_]+)?", preamble, flags=re.UNICODE)
+    if not 5 <= len(words) <= 40:
+        return False
+    if re.search(r"[.!?…][\"'”’)]*(?:\s|$)", preamble):
+        return False
+    if METADATA_CUE_RE.search(preamble):
+        return True
+
+    letters = [char for char in preamble if char.isalpha()]
+    if not letters:
+        return False
+    uppercase_ratio = sum(char.isupper() for char in letters) / len(letters)
+    return uppercase_ratio >= 0.28
+
+
+def expected_chapter_count(source_text: str, include_preamble: bool = False) -> int:
+    """Return the chapter count implied by markers and the preamble policy."""
+    marker_count = len(marker_spans(source_text))
+    if is_front_matter_preamble(source_text, include_preamble):
+        return marker_count
+    return marker_count + 1
+
+
+def chapter_for_position(
+    source_text: str,
+    source_position: int,
+    include_preamble: bool = False,
+) -> int | None:
+    """Return the 1-based content chapter at a source position.
+
+    Returns None for excluded front matter. Markers delimit the text groups:
+    when a preamble is excluded, the group after the first marker is chapter 1.
+    """
+    spans = marker_spans(source_text)
+    exclude_preamble = is_front_matter_preamble(source_text, include_preamble)
+    if exclude_preamble and source_position < spans[0][1]:
+        return None
+    marker_ends = [end for _, end in spans]
+    completed_markers = bisect.bisect_right(marker_ends, source_position)
+    if exclude_preamble:
+        return max(1, completed_markers)
+    return max(1, completed_markers + 1)
+
+
+def paragraph_ranges(source_text: str, start: int, end: int) -> list[tuple[int, int]]:
+    """Split a source interval at the NBSP/blank-line paragraph separators."""
+    if start >= end:
+        return []
+    result: list[tuple[int, int]] = []
+    cursor = start
+    for match in PARAGRAPH_BREAK_RE.finditer(source_text, start, end):
+        if match.start() > cursor:
+            result.append((cursor, match.start()))
+        cursor = match.end()
+    if cursor < end:
+        result.append((cursor, end))
+    return result
+
+
+def _token_at_or_after(
+    source_position: int,
+    source_starts: list[int],
+    token_positions: list[tuple[int, int]],
+) -> int:
+    index = bisect.bisect_left(source_starts, source_position)
+    if index < len(token_positions):
+        return token_positions[index][0]
+    return token_positions[-1][0] + 1
+
+
 def build_chapter_rows(
     source_text: str,
     token_positions: list[tuple[int, int]],
+    include_preamble: bool = False,
 ) -> list[dict[str, object]]:
-    """Map every marker to the first token after it; markerless text is one chapter."""
+    """Map chapter groups to token IDs, excluding detected title-page preamble."""
     if not token_positions:
         raise RuntimeError("Cannot create a chapter map without ModernBookNLP tokens")
     source_starts = [source_start for _, source_start in token_positions]
-    chapter_rows: list[dict[str, object]] = [{
-        "chapter": 1,
-        "start_token_id": token_positions[0][0],
-        "chapter_title": "Chapter 1",
-    }]
-    previous_start = token_positions[0][0]
-    for chapter_number, (_, marker_end) in enumerate(marker_spans(source_text), start=2):
-        token_index = bisect.bisect_left(source_starts, marker_end)
-        next_token_id = (
-            token_positions[token_index][0]
-            if token_index < len(token_positions)
-            else token_positions[-1][0] + 1
-        )
-        if next_token_id < previous_start:
-            raise RuntimeError(
-                f"Chapter marker {chapter_number - 1} maps before the previous chapter boundary"
-            )
-        chapter_rows.append({
+    spans = marker_spans(source_text)
+    exclude_preamble = is_front_matter_preamble(source_text, include_preamble)
+
+    rows: list[dict[str, object]] = []
+    if not exclude_preamble:
+        rows.append({
+            "chapter": 1,
+            "start_token_id": token_positions[0][0],
+            "chapter_title": "Chapter 1",
+        })
+
+    for chapter_number, (_, marker_end) in enumerate(
+        spans, start=1 if exclude_preamble else 2
+    ):
+        next_token_id = _token_at_or_after(marker_end, source_starts, token_positions)
+        rows.append({
             "chapter": chapter_number,
             "start_token_id": next_token_id,
             "chapter_title": f"Chapter {chapter_number}",
         })
-        previous_start = next_token_id
-    return chapter_rows
+
+    expected = expected_chapter_count(source_text, include_preamble)
+    if len(rows) != expected:
+        raise RuntimeError(
+            f"Internal chapter-map count mismatch: produced {len(rows)}, expected {expected}"
+        )
+    return rows
 
 
 def marker_token_ids(
@@ -126,9 +229,10 @@ def write_chapter_map_from_positions(
     source_text: str,
     token_positions: list[tuple[int, int]],
     output_path: Path,
+    include_preamble: bool = False,
 ) -> int:
     """Write the chapter TSV from already-parsed token positions."""
-    rows = build_chapter_rows(source_text, token_positions)
+    rows = build_chapter_rows(source_text, token_positions, include_preamble)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     temporary = output_path.with_name(output_path.name + ".tmp")
     try:
@@ -147,21 +251,41 @@ def write_chapter_map_from_positions(
     return len(rows)
 
 
-def write_chapter_map(source_text: str, tokens_path: Path, output_path: Path) -> int:
+def write_chapter_map(
+    source_text: str,
+    tokens_path: Path,
+    output_path: Path,
+    include_preamble: bool = False,
+) -> int:
     """Write <book-id>.chapters.tsv without running ModernBookNLP."""
     return write_chapter_map_from_positions(
-        source_text, read_token_positions(tokens_path), output_path
+        source_text,
+        read_token_positions(tokens_path),
+        output_path,
+        include_preamble,
     )
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--input-text", required=True, type=Path,
-                        help="Original Chapter_Book.txt containing NEWCHAPTERABC markers")
-    parser.add_argument("--tokens-file", required=True, type=Path,
-                        help="Matching existing ModernBookNLP .tokens file")
-    parser.add_argument("--output", type=Path,
-                        help="Output .chapters.tsv (default: beside the .tokens file)")
+    parser.add_argument(
+        "--input-text",
+        required=True,
+        type=Path,
+        help="Original Chapter_Book.txt containing NEWCHAPTERABC markers",
+    )
+    parser.add_argument(
+        "--tokens-file",
+        required=True,
+        type=Path,
+        help="Matching existing ModernBookNLP .tokens file",
+    )
+    parser.add_argument("--output", type=Path, help="Output .chapters.tsv (default: beside the .tokens file)")
+    parser.add_argument(
+        "--include-preamble",
+        action="store_true",
+        help="Keep a title-like text block before the first chapter marker as chapter 1",
+    )
     args = parser.parse_args()
 
     source_path = args.input_text.expanduser().resolve()
@@ -179,8 +303,13 @@ def main() -> int:
     if not source_text.strip():
         raise ValueError(f"Chapter text file is empty: {source_path}")
     positions = read_token_positions(tokens_path)
-    count = write_chapter_map_from_positions(source_text, positions, output_path)
-    print(f"Wrote {output_path} ({count} chapters from {len(marker_spans(source_text))} markers).")
+    count = write_chapter_map_from_positions(
+        source_text, positions, output_path, args.include_preamble
+    )
+    print(
+        f"Wrote {output_path} ({count} chapters from "
+        f"{len(marker_spans(source_text))} markers)."
+    )
     print("No ModernBookNLP inference was run; existing .tokens data was reused.")
     return 0
 
