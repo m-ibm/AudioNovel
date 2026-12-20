@@ -204,6 +204,35 @@ def build_chapter_rows(
     return rows
 
 
+def chapter_source_intervals(
+    source_text: str,
+    include_preamble: bool = False,
+) -> list[tuple[int, int, int]]:
+    """Return (chapter, source_start, source_end) intervals excluding markers.
+
+    The marker divides source chapters. A conservatively detected title-page
+    block before the first marker is excluded unless include_preamble=True.
+    Paragraph separators remain inside each interval for the CSV exporter.
+    """
+    spans = marker_spans(source_text)
+    exclude_preamble = is_front_matter_preamble(source_text, include_preamble)
+    if exclude_preamble and spans:
+        starts = [spans[0][1]] + [end for _, end in spans[1:]]
+        ends = [start for start, _ in spans[1:]] + [len(source_text)]
+    else:
+        starts = [0] + [end for _, end in spans]
+        ends = [start for start, _ in spans] + [len(source_text)]
+
+    intervals: list[tuple[int, int, int]] = []
+    for chapter, (start, end) in enumerate(zip(starts, ends), start=1):
+        while start < end and source_text[start].isspace():
+            start += 1
+        while end > start and source_text[end - 1].isspace():
+            end -= 1
+        intervals.append((chapter, start, end))
+    return intervals
+
+
 def marker_token_ids(
     source_text: str,
     token_positions: list[tuple[int, int]],
