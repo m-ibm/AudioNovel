@@ -132,35 +132,41 @@ Do not select voices during book preparation. The voice-assignment stage adds `v
 
 ## 4. Export the incremental pipeline CSV (Phase 3)
 
-The incremental TTS path consumes `Working_files/Book/book.csv`; it does not consume the ModernBookNLP `.book` or `.quotes` files directly. Use the new exporter after Phase 2:
+The incremental TTS path consumes `Working_files/Book/book.csv`; it does not consume the ModernBookNLP files directly. After Phase 2, run the standalone exporter:
 
 ```bash
 python modernbooknlp_to_csv.py \
-  --input-text Working_files/Book/Chapter_Book.txt \
   --modernbooknlp-dir Working_files/BookNLP \
   --book-id Book \
-  --output Working_files/Book/book.csv
+  --output Working_files/Book/book.csv \
+  --language en
 ```
 
-The exporter requires the matching `Book.tokens`, `Book.entities`, `Book.quotes`, and `Book.book` files. Its important options are:
+The exporter extracts the conversion code already used by the legacy GUI workflow in `gui_run.py`. It requires only the matching `Book.quotes`, `Book.entities`, and `Book.tokens` files. It does **not** read `Chapter_Book.txt`, token byte offsets, or the ModernBookNLP `.book` JSON.
+
+The standalone script follows the original conversion steps:
+
+1. Build character name and pronoun counts from `.quotes` and `.entities`, using the legacy NLTK POS-tag check and pronoun-to-gender mapping.
+2. Write `quotes.csv` using each quotation's `quote_start` and `quote_end` token IDs.
+3. Reconstruct narrator passages between quotations from `.tokens`, joining the `word` values for token IDs between the previous quote end and the next quote start. The token file is read with `QUOTE_NONE`, as in the original implementation; this matters because token rows can contain literal double-quote characters.
+4. Merge and sort quote and narrator rows by `Start Location`, apply the legacy punctuation/text cleanup, and split `NEWCHAPTERABC` markers when they occur in reconstructed text.
+5. Add the columns required by the current incremental renderer and assembler: `chapter`, `chapter_title`, `language`, `assigned_gender`, and `audio_id`.
+
+`Start Location` and `End Location` remain **ModernBookNLP token IDs**, exactly as in the legacy code. They are not character offsets or byte offsets into `Chapter_Book.txt`. The legacy speaker heuristic is also preserved, including its treatment of a speaker with exactly one attributed quotation as `Narrator`. The old narration reconstruction creates passages between quotations, not a new trailing passage after the final quote.
+
+The output path can be a CSV filename or a directory. When a directory is supplied, the script writes `book.csv` inside it. The script also writes `quotes.csv` and `non_quotes.csv` beside `book.csv` for inspection.
 
 | Parameter | Default | Meaning |
 |---|---|---|
-| `--input-text PATH` | required | Original `Chapter_Book.txt` used as ModernBookNLP input. |
-| `--modernbooknlp-dir PATH` | required | Directory containing the four ModernBookNLP output files. |
+| `--modernbooknlp-dir PATH` | required | Directory containing the matching `.tokens`, `.entities`, and `.quotes` files. |
 | `--book-id NAME` | `Book` | Prefix used by ModernBookNLP output filenames. |
-| `--output PATH` | `Working_files/Book/book.csv` | Destination CSV. |
+| `--output PATH` | `Working_files/Book/book.csv` | Destination CSV or directory. |
 | `--language CODE` | `en` | Language value written to each row. |
-| `--gender-override SPEAKER=GENDER` | none | Explicitly set `Male`, `Female`, or `Unknown`; repeatable. |
-| `--speaker-report PATH` | `<output-stem>.speakers.csv` | Optional destination for the speaker audit report. |
+| `--gender-override SPEAKER=GENDER` | none | Override the legacy inferred `Male`, `Female`, or `Unknown` gender; repeatable. |
 
-The exporter uses ModernBookNLP token byte offsets to slice the original UTF-8 `Chapter_Book.txt`. This keeps original punctuation, quotation marks, spacing and Unicode text instead of reconstructing passages by joining token strings. It emits the downstream columns `Text`, `Start Location`, `End Location`, `Is Quote`, `Speaker`, `chapter`, `chapter_title`, `language`, `assigned_gender`, and `audio_id`. The chapter title is currently a generic `Chapter N` derived from the `NEWCHAPTERABC` markers, not a semantic title extracted from the book.
+The legacy chapter split only works when `NEWCHAPTERABC` is present in reconstructed token text. Note that the current `modernbooknlp_process.py` masks this marker with spaces before running ModernBookNLP, so outputs from that wrapper will not contain the marker token. Consequently this exporter will number such output as a single chapter unless that upstream marker handling is changed. This limitation is retained rather than introducing a new byte-offset-based chapter reconstruction.
 
-The exporter obtains a display name from the most frequent proper mention in `.book`, falling back to the `.entities` file; gender comes from ModernBookNLP's gender inference, with a binary pronoun-count fallback. Use `--gender-override` when that is not sufficient. It writes a companion speaker report such as `Working_files/Book/book.speakers.csv`; review this report together with `book.csv` before voice assignment.
-
-Attributions without a `char_id` are preserved as separate labels such as `UNKNOWN_QUOTE_000001`; they are not silently folded into `Narrator`. A character cluster with no proper name is labelled `UNKNOWN_<char_id>`. **This exporter does not yet perform cross-cluster identity linking** to connect anonymous clusters to named clusters. Do not treat its output as fully resolved character attribution; inspect and correct/alias the speaker labels before unattended audiobook generation.
-
-The CSV must contain at least `Text`, `Speaker`, `audio_id`, `language`, and `assigned_gender`. The assembler additionally uses `chapter`, `chapter_title`, and `voice_actor`; the voice-assignment phase supplies `voice_actor` and its audit metadata. The exporter does not select TTS voices.
+The exporter does not choose voices. Review the resulting speaker labels and CSV before voice assignment.
 
 ## 5. Assign voices (stage 4)
 
