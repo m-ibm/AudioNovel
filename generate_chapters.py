@@ -19,6 +19,14 @@ CHAPTER_COLUMNS = ["chapter", "start_token_id", "chapter_title"]
 PARAGRAPH_BREAK_RE = re.compile(
     r"\r?\n[ \t\u00a0]*\r?\n(?:[ \t\u00a0]*\r?\n)*"
 )
+CHAPTER_HEADING_RE = re.compile(
+    r"^\\s*(?:chapter|ch\\.?)\\s+(?:\\d+(?:st|nd|rd|th)?|[ivxlcdm]+|"
+    r"one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|"
+    r"thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|"
+    r"first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)\\b"
+    r"[.:—-]?\\s*",
+    re.IGNORECASE,
+)
 METADATA_CUE_RE = re.compile(
     r"\b(?:isbn|copyright|all rights reserved|published by|publisher|"
     r"first edition|second edition|printed in|library of congress)\b",
@@ -227,6 +235,16 @@ def chapter_source_intervals(
     for chapter, (start, end) in enumerate(zip(starts, ends), start=1):
         while start < end and source_text[start].isspace():
             start += 1
+        # A syntactic chapter heading at the beginning of a chapter is
+        # structural text, not audiobook narration. Remove only the heading
+        # prefix; following prose remains at its original source offsets.
+        heading = CHAPTER_HEADING_RE.match(source_text[start:end])
+        if heading:
+            next_pos = start + heading.end()
+            if next_pos >= end or source_text[next_pos].isupper():
+                start = next_pos
+                while start < end and source_text[start].isspace():
+                    start += 1
         while end > start and source_text[end - 1].isspace():
             end -= 1
         intervals.append((chapter, start, end))
