@@ -55,9 +55,9 @@ def get_gender(pronoun: str | None) -> str:
     return "Unknown"
 
 
-def read_token_offsets(tokens_file: Path, source_length: int) -> dict[int, tuple[int, int]]:
-    """Read strict token-ID -> half-open source-character-span mapping."""
-    required = {"token_ID_within_document", "byte_onset", "byte_offset"}
+def read_token_offsets(tokens_file: Path, source_text: str) -> dict[int, tuple[int, int]]:
+    """Read token spans and verify that they align exactly to the supplied source."""
+    required = {"token_ID_within_document", "byte_onset", "byte_offset", "word"}
     offsets: dict[int, tuple[int, int]] = {}
     with tokens_file.open("r", encoding="utf-8-sig", newline="") as handle:
         reader = csv.reader(handle, delimiter="\t", quoting=csv.QUOTE_NONE)
@@ -93,10 +93,17 @@ def read_token_offsets(tokens_file: Path, source_length: int) -> dict[int, tuple
                 raise ExportError(
                     f"Token IDs are not strictly increasing at row {line_number} in {tokens_file}"
                 )
-            if start < 0 or end <= start or end > source_length:
+            if start < 0 or end <= start or end > len(source_text):
                 raise ExportError(
                     f"Invalid source-character span {start}:{end} for token {token_id} "
-                    f"on row {line_number}; source length is {source_length}"
+                    f"on row {line_number}; source length is {len(source_text)}"
+                )
+            token_word = row[indexes["word"]]
+            if source_text[start:end] != token_word:
+                raise ExportError(
+                    f"Source text does not match ModernBookNLP token {token_id} at "
+                    f"{start}:{end}: expected {token_word!r}, found {source_text[start:end]!r}. "
+                    "Use the exact Chapter_Book.txt that produced these .tokens files."
                 )
             offsets[token_id] = (start, end)
             previous_id = token_id
@@ -430,7 +437,7 @@ def main() -> int:
         raise ExportError(f"Chapter text file is empty: {source_path}")
 
     token_positions = read_token_positions(tokens_file)
-    token_offsets = read_token_offsets(tokens_file, len(source_text))
+    token_offsets = read_token_offsets(tokens_file, source_text)
 
     # Always regenerate the sidecar from this source. This repairs old chapter
     # maps whose title-page/preamble handling differs from the current policy.
