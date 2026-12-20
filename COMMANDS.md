@@ -104,7 +104,7 @@ The defaults are:
 
 Additional constructor settings can be supplied as a JSON object with `--model-params-json`. The wrapper enables ModernBookNLP quotation attribution and disables the older direct quotation-attribution path. It replaces each `NEWCHAPTERABC` marker with an equal-length run of spaces in a temporary input copy, preserving subsequent byte offsets; the original `Chapter_Book.txt` is not modified.
 
-The command writes four ModernBookNLP artifacts into the output directory: `Book.tokens`, `Book.entities`, `Book.quotes`, and `Book.book`. **It does not create `Working_files/Book/book.csv`.** The conversion/review step that turns analysis results into VoxNovel's row-oriented `book.csv` remains separate. Do not proceed to voice assignment until that CSV has been created and reviewed.
+The command writes four ModernBookNLP artifacts into the output directory: `Book.tokens`, `Book.entities`, `Book.quotes`, and `Book.book`. **It does not create `Working_files/Book/book.csv`.** Run `modernbooknlp_to_csv.py` as the separate Phase 3 exporter described below, then review both the resulting CSV and speaker report before voice assignment.
 
 For an existing container installation made with `DockerFiles/install_modernbooknlp_in_container.sh`, the interpreter inside the container is `/opt/modernbooknlp-env/bin/python`; the installer places the model cache at `/root/booknlp_models`. Run the command from the repository root inside the container, with the repository mounted there. For a native/local installation, set `MODERN_BOOKNLP_PY` to the Python executable where ModernBookNLP is actually installed; the TTS environments are not automatically ModernBookNLP environments.
 
@@ -130,23 +130,37 @@ For the incremental renderer, the prepared CSV must contain at least:
 
 Do not select voices during book preparation. The voice-assignment stage adds `voice_actor` and assignment metadata. The assignment command uses `assigned_gender` as the authoritative speaker-gender field (including for `Narrator`); it does not infer gender from the speaker name. Only older CSVs without an `assigned_gender` column use the legacy `.M` / `.F` suffix fallback.
 
-## 4. Prepare the incremental pipeline CSV (Phase 3)
+## 4. Export the incremental pipeline CSV (Phase 3)
 
-The incremental TTS path consumes `Working_files/Book/book.csv`; it does not consume the ModernBookNLP `.book` or `.quotes` files directly. Before voice assignment, prepare and review a CSV with the columns required by the downstream stages.
+The incremental TTS path consumes `Working_files/Book/book.csv`; it does not consume the ModernBookNLP `.book` or `.quotes` files directly. Use the new exporter after Phase 2:
 
-At minimum, the voice-assignment and renderer stages require:
+```bash
+python modernbooknlp_to_csv.py \
+  --input-text Working_files/Book/Chapter_Book.txt \
+  --modernbooknlp-dir Working_files/BookNLP \
+  --book-id Book \
+  --output Working_files/Book/book.csv
+```
 
-- `Text`
-- `Speaker`
-- `audio_id`
-- `language`
-- `assigned_gender`
+The exporter requires the matching `Book.tokens`, `Book.entities`, `Book.quotes`, and `Book.book` files. Its important options are:
 
-The assembler additionally requires `chapter`, `chapter_title`, and `voice_actor`. Voice assignment adds `voice_actor` and its `voice_assignment_*` audit columns.
+| Parameter | Default | Meaning |
+|---|---|---|
+| `--input-text PATH` | required | Original `Chapter_Book.txt` used as ModernBookNLP input. |
+| `--modernbooknlp-dir PATH` | required | Directory containing the four ModernBookNLP output files. |
+| `--book-id NAME` | `Book` | Prefix used by ModernBookNLP output filenames. |
+| `--output PATH` | `Working_files/Book/book.csv` | Destination CSV. |
+| `--language CODE` | `en` | Language value written to each row. |
+| `--gender-override SPEAKER=GENDER` | none | Explicitly set `Male`, `Female`, or `Unknown`; repeatable. |
+| `--speaker-report PATH` | `<output-stem>.speakers.csv` | Optional destination for the speaker audit report. |
 
-**CSV export is a separate step from `modernbooknlp_process.py`.** That command creates the ModernBookNLP analysis artifacts described above, not `book.csv`. The current `speaker_editor.py` opens and edits an existing `book.csv`; it is not an exporter. This guide does not provide an exporter command because a verified CLI that converts the ModernBookNLP artifacts into the incremental CSV schema is not currently documented. Do not pass `Book.book` or `Book.quotes` to the renderer or voice assignment as though either were the prepared CSV.
+The exporter uses ModernBookNLP token byte offsets to slice the original UTF-8 `Chapter_Book.txt`. This keeps original punctuation, quotation marks, spacing and Unicode text instead of reconstructing passages by joining token strings. It emits the downstream columns `Text`, `Start Location`, `End Location`, `Is Quote`, `Speaker`, `chapter`, `chapter_title`, `language`, `assigned_gender`, and `audio_id`. The chapter title is currently a generic `Chapter N` derived from the `NEWCHAPTERABC` markers, not a semantic title extracted from the book.
 
-Once the CSV is ready, review its row text, speaker labels, chapter information, stable unique `audio_id` values, language, and explicit `assigned_gender` values before continuing.
+The exporter obtains a display name from the most frequent proper mention in `.book`, falling back to the `.entities` file; gender comes from ModernBookNLP's gender inference, with a binary pronoun-count fallback. Use `--gender-override` when that is not sufficient. It writes a companion speaker report such as `Working_files/Book/book.speakers.csv`; review this report together with `book.csv` before voice assignment.
+
+Attributions without a `char_id` are preserved as separate labels such as `UNKNOWN_QUOTE_000001`; they are not silently folded into `Narrator`. A character cluster with no proper name is labelled `UNKNOWN_<char_id>`. **This exporter does not yet perform cross-cluster identity linking** to connect anonymous clusters to named clusters. Do not treat its output as fully resolved character attribution; inspect and correct/alias the speaker labels before unattended audiobook generation.
+
+The CSV must contain at least `Text`, `Speaker`, `audio_id`, `language`, and `assigned_gender`. The assembler additionally uses `chapter`, `chapter_title`, and `voice_actor`; the voice-assignment phase supplies `voice_actor` and its audit metadata. The exporter does not select TTS voices.
 
 ## 5. Assign voices (stage 4)
 
@@ -197,7 +211,13 @@ $PY assign_voices.py --tts-engine pocket --pocket-priority machine_quality --for
 
 The alternative is selected with `--pocket-priority machine_quality`; it is valid only with `--tts-engine pocket`. Override the ranking file with `--pocket-machine-quality-csv PATH` when using a different CSV. The default is `--pocket-priority user_rating`.
 
-The cloned-reference assignment command supports Pocket, XTTS and OpenVoice. Kokoro uses its own preset-voice assignment path in the renderer and is not assigned by this command. The legacy GUI/headless paths remain separate and do not call this command; use the incremental CLI workflow for deterministic voice assignment.
+The cloned-reference assignment command supports Pocket, XTTS and OpenVoice. **Kokoro uses a separate preparation script**, because it assigns built-in preset voices rather than cloned-reference profiles. Run:
+
+```bash
+python assign_kokoro_voices.py --book-csv Working_files/Book/book.csv
+```
+
+This script ranks each canonical speaker by total word count across the full book, separately within the male and female pools, and writes a `voice_actor` key ending in `.M` or `.F`. The renderer then chooses the actual Kokoro preset voices according to those importance ranks. Use `--alias 'ALIAS=CANONICAL'` (repeatable) to combine labels before counting words, or `--dry-run` to preview the assignments without modifying the CSV. Kokoro requires an explicit `Male` or `Female` value in `assigned_gender`; it does not guess unknown gender. Set any required values during CSV export with `--gender-override SPEAKER=Male|Female`.
 
 ## 6. Generate audio (stage 5)
 
@@ -444,7 +464,51 @@ python assemble_voxnovel_incremental.py \
 
 This flag disables the manifest state and hash checks; it does not repair missing or invalid WAVs.
 
-## 8. Legacy Docker launch examples from the upstream README
+## 8. Run all six phases with the orchestrator
+
+`run_book_pipeline.py` invokes the standalone scripts in order and stops if a phase exits unsuccessfully. It can run all six phases from one EPUB input:
+
+```bash
+python run_book_pipeline.py "/path/to/book.epub" \
+  --phase1-python /path/to/python-with-EbookLib \
+  --modernbooknlp-python /path/to/python-with-ModernBookNLP \
+  --tts-engine pocket \
+  --voice-override 'Narrator=approved_profile_id' \
+  --unresolved-voice-profile approved_profile_id
+```
+
+The sequence is:
+
+1. `epub_to_txt.py` — extract the EPUB to `Chapter_Book.txt`.
+2. `modernbooknlp_process.py` — generate the `.tokens`, `.entities`, `.quotes`, and `.book` artifacts.
+3. `modernbooknlp_to_csv.py` — create `book.csv` and its speaker report.
+4. `assign_voices.py` for Pocket/XTTS/OpenVoice, or `assign_kokoro_voices.py` for Kokoro.
+5. `voxnovel_incremental.py` — generate row-level audio and the manifest.
+6. `assemble_voxnovel_incremental.py` — validate and assemble the M4B.
+
+The EPUB title and creator are read for the assembler's metadata by default. Supply `--title TEXT` or `--author TEXT` to override them. Important interpreter and execution options:
+
+| Option | Meaning |
+|---|---|
+| `--phase1-python PATH` | Python for EPUB extraction and CSV export. It needs the relevant Python dependencies; Phase 1 also needs Calibre's `ebook-convert` executable. |
+| `--modernbooknlp-python PATH` | Python environment where ModernBookNLP and its dependencies/models are installed. |
+| `--tts-python PATH` | Python for voice assignment, rendering and assembly. Defaults to `tts_comparison/.venvs/xtts/bin/python` if present, otherwise the active interpreter. |
+| `--dry-run` | Print the phase commands without executing them. |
+| `--skip-text-extraction`, `--skip-modernbooknlp`, `--skip-csv-export` | Reuse the corresponding existing intermediate output. |
+| `--skip-voice-assignment` | Reuse an existing `voice_actor` column; must be paired with `--skip-audio-generation`. |
+| `--skip-audio-generation` | Reuse existing clips/manifest; must be paired with `--skip-voice-assignment`. |
+| `--skip-assembly` | Stop after earlier phases without making the M4B. |
+| `--gender-override SPEAKER=GENDER` | Override a speaker's gender during CSV export; repeatable. |
+| `--voice-override SPEAKER=PROFILE_ID` | Manually choose a cloned-reference voice; repeatable, for Pocket/XTTS/OpenVoice. |
+| `--unresolved-voice-profile PROFILE_ID` | Apply one approved profile to every `UNKNOWN_*` speaker label for cloned-reference engines. It does not merge identities, and does not override the separately named `Narrator`. |
+| `--speaker-alias ALIAS=CANONICAL` | Treat two speaker labels as one identity during voice assignment; repeatable. |
+| `--max-rows N`, `--only-audio-ids IDS` | Targeted/partial generation; either option requires `--skip-assembly`. |
+
+For Kokoro, select `--tts-engine kokoro`; the orchestrator uses `assign_kokoro_voices.py` rather than `assign_voices.py`. Supply gender overrides for speakers whose `assigned_gender` remains unknown. Cloned-profile options such as `--voice-override` and `--unresolved-voice-profile` are not used for Kokoro. The orchestrator also exposes engine-specific generation options; run `python run_book_pipeline.py --help` for the complete current list.
+
+To reuse only some intermediate stages, use the relevant `--skip-*` flags and ensure the reused files correspond to one another. In particular, when assembling previously generated clips, keep the CSV used for those clips by passing `--skip-csv-export` as well as `--skip-voice-assignment` and `--skip-audio-generation`.
+
+## 9. Legacy Docker launch examples from the upstream README
 
 The following commands are documented in this repository's inherited `readme.md`. They are legacy upstream examples, not a guarantee that the current incremental scripts are installed in those images.
 
@@ -490,7 +554,7 @@ docker run --gpus all -v "${env:USERPROFILE}/VoxNovel/:/VoxNovel/" -it athomasso
 
 The README does not provide a current Colima-specific image build/run command for the incremental renderer. Colima deployments using a locally built image must use that image's actual name, mount, working directory and Python environment; those are deployment-specific and are deliberately not fabricated here.
 
-## 9. Checks before assembly
+## 10. Checks before assembly
 
 From the repository root:
 
@@ -510,7 +574,7 @@ ffprobe -version
 
 A matching manifest entry and SHA-256 hash are required by default. If assembly stops on a missing clip, failed manifest status, hash mismatch, or incompatible WAV format, fix or regenerate that clip rather than bypassing validation automatically.
 
-## 10. Scope and non-goals
+## 11. Scope and non-goals
 
 - `voxnovel_incremental.py` is the resumable row-level multi-engine renderer documented here (XTTS, Pocket, Kokoro and OpenVoice).
 - `assemble_voxnovel_incremental.py` assembles that incremental output only.
