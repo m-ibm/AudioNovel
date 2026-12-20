@@ -33,6 +33,7 @@ class ModernBookNLPProcessChapterTests(unittest.TestCase):
             self.assertEqual([r["chapter"] for r in rows], ["1", "2", "3"])
             self.assertEqual([r["start_token_id"] for r in rows], ["0", "3", "6"])
             self.assertEqual([r["chapter_title"] for r in rows], ["Chapter 1", "Chapter 2", "Chapter 3"])
+            self.assertEqual([r["heading_text"] for r in rows], ["", "", ""])
 
     def test_markerless_text_still_writes_one_chapter(self) -> None:
         rows = processor.build_chapter_rows("A short book.", [(0, 0), (1, 2)])
@@ -40,6 +41,7 @@ class ModernBookNLPProcessChapterTests(unittest.TestCase):
             "chapter": 1,
             "start_token_id": 0,
             "chapter_title": "Chapter 1",
+            "heading_text": "",
         }])
 
 
