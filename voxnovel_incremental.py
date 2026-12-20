@@ -47,6 +47,7 @@ from voxnovel_pause_config import DEFAULT_PAUSES, load_pause_config
 from scripts.voice_library.runtime import (
     load_profiles as load_voice_profiles,
     voice_assignment_issues,
+    invalidate_changed_voice_audio,
 )
 
 from voxnovel_tts_engine import (
@@ -760,10 +761,24 @@ def main() -> int:
                 "profiles (for example, ears-p004) or a non-rejected explicit train* original."
             )
 
-        # A render command must never delete existing audio as a side effect of
-        # voice-profile validation. Rejected assignments are blocked above;
-        # existing WAVs and manifest entries are left untouched for every run,
-        # including targeted --only-audio-ids runs.
+        # Invalidate only rows whose assigned actor changed since their last
+        # successful render. df already reflects --only-audio-ids, so a targeted
+        # run cannot invalidate clips outside its explicit allowlist.
+        current_voice_actors = {
+            str(row.audio_id).strip(): str(row.voice_actor).strip()
+            for row in df[["audio_id", "voice_actor"]].itertuples(index=False)
+        }
+        invalidated = invalidate_changed_voice_audio(
+            args.output_dir, manifest_rows, current_voice_actors
+        )
+        if invalidated:
+            atomic_write_json(manifest_path, manifest)
+            deleted = sum(item["deleted"] == "yes" for item in invalidated)
+            print(
+                f"Removed {deleted} existing WAV(s) for {len(invalidated)} row(s) "
+                "whose voice_actor assignment changed.",
+                flush=True,
+            )
 
     ref_hashes: dict[str, list[dict[str, str]]] = {}
     kokoro_assignments: dict[str, dict[str, str]] = {}
