@@ -78,6 +78,16 @@ class GenerateChaptersTests(unittest.TestCase):
         self.assertEqual([row[0] for row in intervals], [1, 2])
         self.assertTrue(source[intervals[0][1]:intervals[0][2]].startswith("Body one"))
         self.assertTrue(source[intervals[1][1]:intervals[1][2]].startswith("Body two"))
+
+    def test_compound_spelled_chapter_heading_is_excluded(self) -> None:
+        source = "Chapter Twenty-Nine\nOpening body text."
+        intervals = chapters.chapter_source_intervals(source)
+        self.assertEqual(len(intervals), 1)
+        self.assertEqual(
+            source[intervals[0][1]:intervals[0][2]],
+            "Opening body text.",
+        )
+
     def test_markerless_text_produces_one_chapter(self) -> None:
         rows = chapters.build_chapter_rows("A short book.", [(0, 0), (1, 2)])
         self.assertEqual(rows, [{
