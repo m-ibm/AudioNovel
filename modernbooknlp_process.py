@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 import tempfile
 
-from generate_chapters import MARKER, build_chapter_rows, read_token_positions, write_chapter_map
+from generate_chapters import MARKER, expected_chapter_count, read_token_positions, write_chapter_map
 
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__)
@@ -60,10 +60,10 @@ def main() -> int:
         if missing: raise RuntimeError("ModernBookNLP did not produce expected outputs: " + ", ".join(missing))
         chapter_path = a.output / f"{a.book_id}.chapters.tsv"
         chapter_count = write_chapter_map(raw, a.output / f"{a.book_id}.tokens", chapter_path)
-        if chapter_count != marker_count + 1:
+        if chapter_count != expected_chapter_count(raw):
             raise RuntimeError(
-                f"Chapter map contains {chapter_count} chapters, but the input contains "
-                f"{marker_count} {MARKER} markers"
+                f"Chapter map contains {chapter_count} chapters, but the source structure "
+                f"requires {expected_chapter_count(raw)} chapters from {marker_count} markers"
             )
         print(
             "ModernBookNLP completed; generated .tokens, .entities, .quotes, .book "
