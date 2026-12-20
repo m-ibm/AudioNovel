@@ -231,7 +231,9 @@ def chapter_source_intervals(
         heading = CHAPTER_HEADING_RE.match(source_text[start:end])
         if heading:
             next_pos = start + heading.end()
-            if next_pos >= end or source_text[next_pos].isupper():
+            matched_heading = source_text[start:next_pos]
+            is_own_heading_line = "\\n" in matched_heading or "\\r" in matched_heading
+            if is_own_heading_line or next_pos >= end or source_text[next_pos].isupper():
                 start = next_pos
                 while start < end and source_text[start].isspace():
                     start += 1
