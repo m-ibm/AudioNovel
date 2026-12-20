@@ -285,6 +285,10 @@ def main() -> int:
     non_quotes_df = process_nonquotes_file(quotes_file, tokens_file)
     quotes_df.to_csv(quotes_csv, index=False)
     non_quotes_df.to_csv(non_quotes_csv, index=False)
+    # The legacy GUI cleanup runs over both intermediate CSVs as well as the
+    # merged book.csv; keep those intermediate artifacts in the same state.
+    clean_csv_text(quotes_csv)
+    clean_csv_text(non_quotes_csv)
 
     # This is the legacy merge: concatenate, drop rows without a start token ID,
     # cast that ID to int, and sort by it.
