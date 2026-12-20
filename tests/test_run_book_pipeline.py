@@ -73,6 +73,59 @@ class RunBookPipelineTests(unittest.TestCase):
             self.assertIn("Example Book", captured[5])
             self.assertIn("Example Author", captured[5])
 
+    def test_skip_modernbooknlp_requires_chapter_sidecar(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for name in (
+                "epub_to_txt.py", "modernbooknlp_process.py", "modernbooknlp_to_csv.py",
+                "assign_voices.py", "assign_kokoro_voices.py", "voxnovel_incremental.py",
+                "assemble_voxnovel_incremental.py",
+            ):
+                (root / name).write_text("# placeholder\\n", encoding="utf-8")
+            epub = root / "source.epub"
+            with zipfile.ZipFile(epub, "w") as archive:
+                archive.writestr(
+                    "META-INF/container.xml",
+                    '<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
+                    '<rootfiles><rootfile full-path="OEBPS/content.opf"/></rootfiles></container>',
+                )
+                archive.writestr(
+                    "OEBPS/content.opf",
+                    '<package xmlns="http://www.idpf.org/2007/opf" '
+                    'xmlns:dc="http://purl.org/dc/elements/1.1/">'
+                    '<metadata><dc:title>Example</dc:title></metadata></package>',
+                )
+            (root / "Working_files/Book").mkdir(parents=True)
+            (root / "Working_files/Book/Chapter_Book.txt").write_text("Book", encoding="utf-8")
+            modern = root / "Working_files/ModernBookNLP"
+            modern.mkdir(parents=True)
+            for suffix in ("tokens", "entities", "quotes"):
+                (modern / f"Book.{suffix}").write_text("header\\n", encoding="utf-8")
+            book_csv = root / "Working_files/Book/book.csv"
+            with book_csv.open("w", encoding="utf-8", newline="") as handle:
+                writer = csv.DictWriter(handle, fieldnames=["Text", "Speaker", "audio_id", "language", "voice_actor"])
+                writer.writeheader()
+                writer.writerow({"Text": "hello", "Speaker": "Narrator", "audio_id": "a1", "language": "en", "voice_actor": "voice"})
+
+            argv = [
+                "run_book_pipeline.py", str(epub),
+                "--phase1-python", sys.executable,
+                "--modernbooknlp-python", sys.executable,
+                "--tts-python", sys.executable,
+                "--skip-text-extraction", "--skip-modernbooknlp", "--skip-csv-export",
+                "--skip-voice-assignment", "--skip-audio-generation", "--skip-assembly",
+            ]
+            with patch.object(run_book_pipeline, "ROOT", root), patch("sys.argv", argv):
+                with self.assertRaisesRegex(FileNotFoundError, "Book.chapters.tsv"):
+                    run_book_pipeline.main()
+
+            (modern / "Book.chapters.tsv").write_text(
+                "chapter\\tstart_token_id\\tchapter_title\\n1\\t0\\tChapter 1\\n",
+                encoding="utf-8",
+            )
+            with patch.object(run_book_pipeline, "ROOT", root), patch("sys.argv", argv):
+                self.assertEqual(run_book_pipeline.main(), 0)
+
 
 if __name__ == "__main__":
     unittest.main()
