@@ -112,9 +112,19 @@ Additional constructor settings can be supplied as a JSON object with `--model-p
 
 The command writes the standard ModernBookNLP artifacts `Book.tokens`, `Book.entities`, `Book.quotes`, and `Book.book`, plus VoxNovel's `Book.chapters.tsv` chapter map. **It does not create `Working_files/Book/book.csv`.**
 
-The `NEWCHAPTERABC` marker is replaced with equal-length spaces in the text sent to ModernBookNLP, so the artificial string is not processed as a word/entity. The wrapper then maps each original marker position to the first ModernBookNLP token after it and writes that mapping to `Book.chapters.tsv`. The sidecar has `chapter`, `start_token_id`, and `chapter_title` columns. The `byte_onset` field emitted by the current spaCy adapter is a source-character index (`tok.idx`), not a UTF-8 byte index; the phase-2 wrapper uses it only to map the marker to token IDs.
+The `NEWCHAPTERABC` marker is replaced with equal-length spaces in the text sent to ModernBookNLP, so the artificial string is not processed as a word/entity. The wrapper then maps each original marker position to the first ModernBookNLP token after it and writes that mapping to `Book.chapters.tsv`. The sidecar has `chapter`, `start_token_id`, and `chapter_title` columns. The `byte_onset` field emitted by the current spaCy adapter is a source-character index (`tok.idx`), not a UTF-8 byte index.
 
-Run `modernbooknlp_to_csv.py` as the separate Phase 3 exporter described below. The Phase 2 outputs, including `Book.chapters.tsv`, are sufficient; Phase 3 does not need the original text file or the `.book` JSON.
+The chapter-map logic is also available separately for older ModernBookNLP runs, without rerunning the models:
+
+```bash
+python generate_chapters.py \
+  --input-text Working_files/Book/Chapter_Book.txt \
+  --tokens-file Working_files/BookNLP/Book.tokens
+```
+
+By default this writes `Book.chapters.tsv` beside `Book.tokens`. Pass `--output PATH` to choose another destination. The generator only reads the original chapter markers and the existing token IDs/source positions; it does not run ModernBookNLP.
+
+Run `modernbooknlp_to_csv.py` as the separate Phase 3 exporter described below. A current Phase 2 run already has the sidecar; for an older run, Phase 3 can create it automatically when given `--input-text`.
 
 For an existing container installation made with `DockerFiles/install_modernbooknlp_in_container.sh`, the interpreter inside the container is `/opt/modernbooknlp-env/bin/python`; the installer places the model cache at `/root/booknlp_models`. Run the command from the repository root inside the container, with the repository mounted there. For a native/local installation, set `MODERN_BOOKNLP_PY` to the Python executable where ModernBookNLP is actually installed; the TTS environments are not automatically ModernBookNLP environments.
 
@@ -150,11 +160,12 @@ The incremental TTS path consumes `Working_files/Book/book.csv`. Run the standal
 python modernbooknlp_to_csv.py \
   --modernbooknlp-dir Working_files/BookNLP \
   --book-id Book \
+  --input-text Working_files/Book/Chapter_Book.txt \
   --output Working_files/Book/book.csv \
   --language en
 ```
 
-Phase 3 consumes the matching `Book.quotes`, `Book.entities`, `Book.tokens`, and `Book.chapters.tsv` files. It does not need `Chapter_Book.txt` or the ModernBookNLP `.book` JSON. An older Phase 2 output without `Book.chapters.tsv` must be regenerated with the current `modernbooknlp_process.py`.
+Phase 3 consumes the matching `Book.quotes`, `Book.entities`, and `Book.tokens` files, plus `Book.chapters.tsv`. If the sidecar is missing from an older ModernBookNLP run, pass `--input-text Chapter_Book.txt`; the exporter creates the sidecar from that text and the existing token positions. It does not rerun ModernBookNLP. Supplying the original text also lets the exporter suppress any `NEWCHAPTERABC` marker tokens that were emitted by older, unmasked runs. Phase 3 does not use the ModernBookNLP `.book` JSON.
 
 The exporter extracts the legacy GUI conversion from `gui_run.py`:
 
@@ -170,14 +181,15 @@ The exporter writes `quotes.csv`, `non_quotes.csv`, and `book.csv` into the sele
 
 | Parameter | Default | Meaning |
 |---|---|---|
-| `--modernbooknlp-dir PATH` | required | Directory containing `.tokens`, `.entities`, `.quotes`, and `.chapters.tsv`. |
+| `--modernbooknlp-dir PATH` | required | Directory containing matching `.tokens`, `.entities`, and `.quotes` files. |
 | `--book-id NAME` | `Book` | Prefix used by ModernBookNLP output filenames. |
-| `--chapters-file PATH` | `<dir>/<book-id>.chapters.tsv` | Optional explicit Phase 2 chapter-map path. |
+| `--chapters-file PATH` | `<dir>/<book-id>.chapters.tsv` | Chapter-map path; created automatically when absent if `--input-text` is provided. |
+| `--input-text PATH` | none | Original `Chapter_Book.txt`; required only when the chapter map is missing, and used to exclude marker tokens from older runs. |
 | `--output PATH` | `Working_files/Book/book.csv` | Destination CSV or directory. |
 | `--language CODE` | `en` | Language value written to each row. |
 | `--gender-override SPEAKER=GENDER` | none | Override the legacy inferred `Male`, `Female`, or `Unknown` gender; repeatable. |
 
-The chapter map is not inferred from text reconstructed out of tokens. It is explicitly supplied by Phase 2, so chapter boundaries survive masking of `NEWCHAPTERABC` for NLP. Review the speaker labels and CSV before voice assignment; the legacy single-quotation speaker heuristic is unchanged.
+Normally Phase 2 creates the chapter map. For a pre-change run, the same map can be generated separately with `generate_chapters.py` or automatically during export when `--input-text` is supplied. Boundaries are mapped from marker positions to token IDs; marker tokens from older unmasked runs are excluded from narration. Review the speaker labels and CSV before voice assignment; the legacy single-quotation speaker heuristic is unchanged.
 
 ## 5. Assign voices (stage 4)
 
