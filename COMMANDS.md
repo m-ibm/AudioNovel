@@ -165,31 +165,34 @@ python modernbooknlp_to_csv.py \
   --language en
 ```
 
-Phase 3 consumes the matching `Book.quotes`, `Book.entities`, and `Book.tokens` files, plus `Book.chapters.tsv`. If the sidecar is missing from an older ModernBookNLP run, pass `--input-text Chapter_Book.txt`; the exporter creates the sidecar from that text and the existing token positions. It does not rerun ModernBookNLP. Supplying the original text also lets the exporter suppress any `NEWCHAPTERABC` marker tokens that were emitted by older, unmasked runs. Phase 3 does not use the ModernBookNLP `.book` JSON.
+Phase 3 consumes the matching \`Book.quotes\`, \`Book.entities\`, and \`Book.tokens\` files, plus the original \`Chapter_Book.txt\`. The source text is required: ModernBookNLP's \`.tokens\` file supplies source-character positions, while \`Chapter_Book.txt\` supplies the exact text that must be written into the CSV. The exporter regenerates \`Book.chapters.tsv\` from this source and the existing token positions; it does not rerun ModernBookNLP.
 
-The exporter extracts the legacy GUI conversion from `gui_run.py`:
+The exporter preserves the source structure rather than reconstructing prose from token words:
 
-1. Build speaker names and pronoun/gender counts from `.quotes` and `.entities`, using the legacy NLTK POS-tag check and pronoun-to-gender mapping.
-2. Write `quotes.csv` using the quotation token IDs and the original single-quote narrator heuristic.
-3. Read `.tokens` with `QUOTE_NONE` and reconstruct narration by joining token `word` values between quotations. If a narrator passage crosses a chapter boundary, split it at the corresponding token ID from `.chapters.tsv`.
-4. Merge and sort the quote/narrator rows, applying the legacy punctuation and text cleanup.
-5. Add `chapter`, `chapter_title`, `language`, `assigned_gender`, and `audio_id` for the downstream incremental stages.
+1. Read \`.quotes\` and \`.entities\` for the existing speaker-name and legacy gender heuristics.
+2. Map each quote's start/end token IDs through \`.tokens\` to a half-open source-character span, then take the exact quotation text from \`Chapter_Book.txt\`.
+3. Subtract those dialogue spans from the source chapters. Split the remaining narration at the original paragraph separators (including the standalone NBSP paragraph spacer), keeping each paragraph as its own narration row.
+4. Exclude the artificial \`NEWCHAPTERABC\` markers and assign chapter numbers from the source boundaries. A conservatively detected, title-like preamble before the first marker is excluded by default; pass \`--include-preamble\` to retain it as chapter 1. This is generic structure/metadata detection, not a title-specific exception.
+5. Merge by source-character position and add \`chapter_title\`, \`language\`, \`assigned_gender\`, and \`audio_id\`.
 
-`Start Location` and `End Location` remain **ModernBookNLP token IDs**, as in the legacy conversion. They are not byte offsets or character offsets into `Chapter_Book.txt`. Chapter titles are currently generic labels (`Chapter 1`, `Chapter 2`, etc.), because Phase 1 exports chapter-group boundaries rather than semantic chapter titles.
+The exporter does not silently drop malformed token rows, strip quotation rows based on their text, normalize source punctuation, or join words to recreate narration. It checks that every output \`Text\` value exactly equals \`Chapter_Book.txt[Start Location:End Location]\`, and rejects overlapping or invalid spans.
 
-The exporter writes `quotes.csv`, `non_quotes.csv`, and `book.csv` into the selected output directory. `--output` may be a CSV filename or a directory; when it is a directory, `book.csv` is created inside it.
+\`Start Location\` and \`End Location\` are **half-open source-character offsets** into the exact supplied \`Chapter_Book.txt\` (the end position is excluded). They are not ModernBookNLP token IDs or UTF-8 byte offsets. Chapter numbers start at 1 for the first content chapter after an excluded title-page preamble.
+
+The exporter writes \`quotes.csv\`, \`non_quotes.csv\`, and \`book.csv\` into the selected output directory. \`--output\` may be a CSV filename or a directory; when it is a directory, \`book.csv\` is created inside it. The number of dialogue rows is the number of in-content rows in \`.quotes\`; if that count differs between two ModernBookNLP runs on the same source, investigate the upstream \`.quotes\` files rather than changing CSV export to force a count.
 
 | Parameter | Default | Meaning |
 |---|---|---|
-| `--modernbooknlp-dir PATH` | required | Directory containing matching `.tokens`, `.entities`, and `.quotes` files. |
-| `--book-id NAME` | `Book` | Prefix used by ModernBookNLP output filenames. |
-| `--chapters-file PATH` | `<dir>/<book-id>.chapters.tsv` | Chapter-map path; created automatically when absent if `--input-text` is provided. |
-| `--input-text PATH` | none | Original `Chapter_Book.txt`; required only when the chapter map is missing, and used to exclude marker tokens from older runs. |
-| `--output PATH` | `Working_files/Book/book.csv` | Destination CSV or directory. |
-| `--language CODE` | `en` | Language value written to each row. |
-| `--gender-override SPEAKER=GENDER` | none | Override the legacy inferred `Male`, `Female`, or `Unknown` gender; repeatable. |
+| \`--modernbooknlp-dir PATH\` | required | Directory containing matching \`.tokens\`, \`.entities\`, and \`.quotes\` files. |
+| \`--book-id NAME\` | \`Book\` | Prefix used by ModernBookNLP output filenames. |
+| \`--chapters-file PATH\` | \`<dir>/<book-id>.chapters.tsv\` | Chapter-map output path; regenerated from the supplied source and matching \`.tokens\` file on every export. |
+| \`--input-text PATH\` | required | Exact \`Chapter_Book.txt\` used for this ModernBookNLP run; required for source-faithful text and character offsets. |
+| \`--include-preamble\` | off | Retain a short, title-like block before the first chapter marker as chapter 1. |
+| \`--output PATH\` | \`Working_files/Book/book.csv\` | Destination CSV or directory. |
+| \`--language CODE\` | \`en\` | Language value written to each row. |
+| \`--gender-override SPEAKER=GENDER\` | none | Override the legacy inferred \`Male\`, \`Female\`, or \`Unknown\` gender; repeatable. |
 
-Normally Phase 2 creates the chapter map. For a pre-change run, the same map can be generated separately with `generate_chapters.py` or automatically during export when `--input-text` is supplied. Boundaries are mapped from marker positions to token IDs; marker tokens from older unmasked runs are excluded from narration. Review the speaker labels and CSV before voice assignment; the legacy single-quotation speaker heuristic is unchanged.
+For an older ModernBookNLP run, the exporter can still create the chapter map without rerunning inference, provided the matching \`.tokens\` file and the exact original \`Chapter_Book.txt\` are available. The same source is also required to reconstruct the correct narration text and source positions. Review the speaker labels and CSV before voice assignment; speaker attribution heuristics are intentionally unchanged by this structural correction.
 
 ## 5. Assign voices (stage 4)
 
