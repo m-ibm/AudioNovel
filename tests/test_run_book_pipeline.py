@@ -16,7 +16,7 @@ class RunBookPipelineTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             for name in (
-                "epub_to_txt.py", "modernbooknlp_process.py", "modernbooknlp_to_csv.py",
+                "epub_to_txt.py", "modernbooknlp_process.py", "modernbooknlp_to_csv.py", "generate_chapters.py",
                 "assign_voices.py", "assign_kokoro_voices.py", "voxnovel_incremental.py", "assemble_voxnovel_incremental.py",
             ):
                 (root / name).write_text("# placeholder\n", encoding="utf-8")
@@ -66,7 +66,9 @@ class RunBookPipelineTests(unittest.TestCase):
             self.assertEqual(captured[0][1], str(root / "epub_to_txt.py"))
             self.assertEqual(captured[1][1], str(root / "modernbooknlp_process.py"))
             self.assertEqual(captured[2][1], str(root / "modernbooknlp_to_csv.py"))
-            self.assertNotIn("--input-text", captured[2])
+            self.assertIn("--input-text", captured[2])
+            self.assertEqual(captured[2][captured[2].index("--input-text") + 1],
+                             str(root / "Working_files/Book/Chapter_Book.txt"))
             self.assertIn("--modernbooknlp-dir", captured[2])
             self.assertEqual(captured[3][1], str(root / "assign_voices.py"))
             self.assertEqual(captured[4][1], str(root / "voxnovel_incremental.py"))
@@ -74,11 +76,11 @@ class RunBookPipelineTests(unittest.TestCase):
             self.assertIn("Example Book", captured[5])
             self.assertIn("Example Author", captured[5])
 
-    def test_skip_modernbooknlp_requires_chapter_sidecar(self) -> None:
+    def test_skip_modernbooknlp_allows_reusing_artifacts_without_chapter_sidecar(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             for name in (
-                "epub_to_txt.py", "modernbooknlp_process.py", "modernbooknlp_to_csv.py",
+                "epub_to_txt.py", "modernbooknlp_process.py", "modernbooknlp_to_csv.py", "generate_chapters.py",
                 "assign_voices.py", "assign_kokoro_voices.py", "voxnovel_incremental.py",
                 "assemble_voxnovel_incremental.py",
             ):
@@ -116,16 +118,11 @@ class RunBookPipelineTests(unittest.TestCase):
                 "--skip-text-extraction", "--skip-modernbooknlp", "--skip-csv-export",
                 "--skip-voice-assignment", "--skip-audio-generation", "--skip-assembly", "--allow-missing-manifest",
             ]
-            with patch.object(run_book_pipeline, "ROOT", root), patch("sys.argv", argv):
-                with self.assertRaisesRegex(FileNotFoundError, "Book.chapters.tsv"):
-                    run_book_pipeline.main()
-
-            (modern / "Book.chapters.tsv").write_text(
-                "chapter\tstart_token_id\tchapter_title\n1\t0\tChapter 1\n",
-                encoding="utf-8",
-            )
+            # When CSV export is skipped too, the existing book.csv already
+            # contains chapter assignments; the sidecar is not required.
             with patch.object(run_book_pipeline, "ROOT", root), patch("sys.argv", argv):
                 self.assertEqual(run_book_pipeline.main(), 0)
+            self.assertFalse((modern / "Book.chapters.tsv").exists())
 
 
 if __name__ == "__main__":
