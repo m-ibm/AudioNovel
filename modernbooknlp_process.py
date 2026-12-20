@@ -25,7 +25,7 @@ def read_token_positions(tokens_path: Path) -> list[tuple[int, int]]:
     contain literal double quotes.
     """
     with tokens_path.open("r", encoding="utf-8-sig", newline="") as handle:
-        reader = csv.reader(handle, delimiter="\\t", quoting=csv.QUOTE_NONE)
+        reader = csv.reader(handle, delimiter="\t", quoting=csv.QUOTE_NONE)
         try:
             header = next(reader)
         except StopIteration as exc:
@@ -96,8 +96,8 @@ def write_chapter_map(source_text: str, tokens_path: Path, output_path: Path) ->
             writer = csv.DictWriter(
                 handle,
                 fieldnames=["chapter", "start_token_id", "chapter_title"],
-                delimiter="\\t",
-                lineterminator="\\n",
+                delimiter="\t",
+                lineterminator="\n",
             )
             writer.writeheader()
             writer.writerows(rows)
