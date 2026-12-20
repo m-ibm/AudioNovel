@@ -22,7 +22,6 @@ uncorrected Chapter_Book text from {input} and writes its corrected result to
 from __future__ import annotations
 
 import argparse
-import csv
 import hashlib
 import os
 import re
@@ -37,7 +36,6 @@ from pathlib import Path
 MARKER = "NEWCHAPTERABC"
 NUMBER_PATTERN = re.compile(r"\b\d{1,3}(,\d{3})+\b")
 CHAPTER_FILE_PATTERN = re.compile(r"chapter_(\d+)\.txt")
-CHAPTER_METADATA_COLUMNS = ["chapter", "chapter_title", "heading_text"]
 
 
 def parse_args() -> argparse.Namespace:
@@ -169,116 +167,6 @@ def space_em_dash_before_opening_quote(text: str) -> str:
     )
 
 
-def flatten_epub_toc_leaf_titles(toc: object) -> list[str]:
-    """Return EPUB TOC leaf titles in navigation order, without parsing prose."""
-    titles: list[str] = []
-
-    def visit(entries: object) -> None:
-        if entries is None:
-            return
-        if isinstance(entries, (list, tuple)):
-            # EbookLib represents nested TOC entries as (parent, children).
-            if (
-                isinstance(entries, tuple)
-                and len(entries) == 2
-                and not isinstance(entries[0], (str, bytes))
-            ):
-                parent, children = entries
-                if children:
-                    visit(children)
-                else:
-                    title = str(getattr(parent, "title", "") or "").strip()
-                    if title:
-                        titles.append(title)
-                return
-            for entry in entries:
-                visit(entry)
-            return
-
-        title = str(getattr(entries, "title", "") or "").strip()
-        children = getattr(entries, "children", None)
-        if children:
-            visit(children)
-        elif title:
-            titles.append(title)
-
-    visit(toc)
-    return titles
-
-
-def normalize_epub_chapter_title(title: str, chapter_number: int) -> tuple[str, str]:
-    """Preserve complete EPUB chapter labels; normalize number-only labels."""
-    value = " ".join(title.split()).strip()
-    if re.fullmatch(r"(?:chapter\s*)?\d+", value, flags=re.IGNORECASE):
-        return f"Chapter {chapter_number}", ""
-    return value or f"Chapter {chapter_number}", value
-
-
-def read_epub_chapter_metadata(
-    epub_path: Path,
-    chapter_count: int,
-) -> list[dict[str, object]]:
-    """Read chapter labels from the source EPUB TOC when it maps unambiguously.
-
-    TOC labels are used only when their leaf-entry count exactly matches the
-    chapter groups emitted by the existing extractor. No chapter labels are
-    inferred from the extracted text.
-    """
-    try:
-        from ebooklib import epub
-    except ImportError as exc:
-        raise RuntimeError(
-            "Missing Phase 1 Python dependency. Install with: "
-            "python -m pip install EbookLib beautifulsoup4"
-        ) from exc
-
-    book = epub.read_epub(str(epub_path))
-    toc_titles = flatten_epub_toc_leaf_titles(getattr(book, "toc", None))
-    if len(toc_titles) != chapter_count:
-        print(
-            "Warning: EPUB TOC has "
-            f"{len(toc_titles)} leaf entries but text extraction produced "
-            f"{chapter_count} chapter groups. Keeping generic chapter titles; "
-            "no chapter names will be guessed from text.",
-            file=sys.stderr,
-        )
-        return [
-            {
-                "chapter": number,
-                "chapter_title": f"Chapter {number}",
-                "heading_text": "",
-            }
-            for number in range(1, chapter_count + 1)
-        ]
-
-    result = []
-    for number, title in enumerate(toc_titles, start=1):
-        chapter_title, heading_text = normalize_epub_chapter_title(title, number)
-        result.append({
-            "chapter": number,
-            "chapter_title": chapter_title,
-            "heading_text": heading_text,
-        })
-    return result
-
-
-def write_chapter_metadata(path: Path, rows: list[dict[str, object]]) -> None:
-    """Atomically write source-EPUB chapter labels beside Chapter_Book.txt."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(path.name + ".tmp")
-    try:
-        with temporary.open("w", encoding="utf-8", newline="") as handle:
-            writer = csv.DictWriter(
-                handle,
-                fieldnames=CHAPTER_METADATA_COLUMNS,
-                delimiter="\t",
-                lineterminator="\n",
-            )
-            writer.writeheader()
-            writer.writerows(rows)
-        temporary.replace(path)
-    finally:
-        temporary.unlink(missing_ok=True)
 
 def normalized_metadata_text(value: str) -> str:
     """Normalize typography/diacritics for conservative metadata comparison."""
@@ -537,7 +425,6 @@ def main() -> int:
 
         source_title, source_author = read_epub_title_author(source)
         chapter_files_created = extract_chapter_text_with_legacy_rules(intermediate_epub, chapter_dir)
-        chapter_metadata = read_epub_chapter_metadata(source, chapter_files_created)
         normalized_count, title_banner_removed = normalize_extracted_chapters(
             chapter_dir, source_title, source_author
         )
@@ -601,11 +488,8 @@ def main() -> int:
         publish_temp = output.with_name(output.name + ".tmp")
         shutil.copyfile(publish_source, publish_temp)
         os.replace(publish_temp, output)
-        chapter_metadata_path = output.with_name(output.stem + ".chapters.tsv")
-        write_chapter_metadata(chapter_metadata_path, chapter_metadata)
 
         print(f"Phase 1 complete: {output}")
-        print(f"EPUB chapter metadata: {chapter_metadata_path}")
         print(f"Bytes: {output.stat().st_size:,}")
         print(f"SHA-256: {sha256_file(output)}")
         if args.typo_correction_command:
