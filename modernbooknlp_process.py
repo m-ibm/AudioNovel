@@ -2,9 +2,9 @@
 """Run the official ModernBookNLP quotation-attribution pipeline on a book.
 
 The NEWCHAPTERABC marker used by VoxNovel is replaced with equal-length spaces
-before tokenization so it is not treated as book text. Phase 2 also writes a
-.chapters.tsv sidecar mapping each content chapter to its first retained token,
-after generic title-page and chapter-heading exclusion.
+before tokenization so it is not treated as book text. Phase 2 also writes
+Book.chapters.tsv from the original text and, when supplied, the EPUB TOC.
+Only EPUB-supplied heading labels that exactly match the source line are removed.
 """
 from __future__ import annotations
 import argparse
