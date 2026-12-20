@@ -248,6 +248,7 @@ def main() -> int:
 
     if not args.skip_modernbooknlp:
         command = [modern_python, str(phase2), "--input", str(chapter_text),
+                   "--epub", str(epub),
                    "--output", str(modern_dir), "--book-id", args.book_id,
                    "--pipeline", args.pipeline, "--model", args.booknlp_model,
                    "--model-params-json", args.model_params_json]
