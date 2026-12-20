@@ -349,6 +349,53 @@ def atomic_write_json(path: Path, value: dict[str, Any]) -> None:
     os.replace(tmp, path)
 
 
+def backfill_manifest_chapter_metadata(
+    book_rows: list[dict[str, Any]],
+    manifest_rows: dict[str, Any],
+    clips_dir: Path,
+) -> int:
+    """Update chapter fields only after every generated WAV/hash is verified."""
+    updates: list[tuple[dict[str, Any], int, str]] = []
+    problems: list[str] = []
+    for row in book_rows:
+        audio_id = str(row.get("audio_id", "")).strip()
+        if not audio_id:
+            problems.append("book.csv contains an empty audio_id")
+            continue
+        state = manifest_rows.get(audio_id)
+        if not isinstance(state, dict) or state.get("status") != "generated":
+            problems.append(f"{audio_id}: no generated manifest entry")
+            continue
+        wav_path = clips_dir / safe_audio_filename(audio_id)
+        if not wav_path.is_file():
+            problems.append(f"{audio_id}: WAV not found ({wav_path})")
+            continue
+        expected_hash = str(state.get("wav_sha256", "")).strip()
+        if not expected_hash or sha256_file(wav_path) != expected_hash:
+            problems.append(f"{audio_id}: WAV hash does not match its existing manifest entry")
+            continue
+        try:
+            chapter = int(row["chapter"])
+        except (KeyError, TypeError, ValueError):
+            problems.append(f"{audio_id}: invalid chapter value in book.csv")
+            continue
+        if chapter < 1:
+            problems.append(f"{audio_id}: chapter must be a positive integer")
+            continue
+        title = str(row.get("chapter_title", "") or "").strip() or f"Chapter {chapter}"
+        updates.append((state, chapter, title))
+
+    if problems:
+        raise ValueError(
+            "Chapter metadata was not changed because the existing audiobook is not "
+            "complete and hash-valid: " + "; ".join(problems[:20])
+        )
+    for state, chapter, title in updates:
+        state["chapter"] = chapter
+        state["chapter_title"] = title
+    return len(updates)
+
+
 def load_manifest(path: Path) -> dict[str, Any]:
     if not path.exists():
         return {"manifest_version": MANIFEST_VERSION, "rows": {}}
@@ -546,6 +593,11 @@ def main() -> int:
     parser.add_argument("--no-padding", action="store_true", help="Disable the short-fragment padding/cropping repair")
     parser.add_argument("--max-rows", type=int, default=0, help="Test only the first N rows that need generation")
     parser.add_argument("--only-audio-ids", default="", help="Optional comma-separated audio_id allowlist for a targeted smoke test")
+    parser.add_argument(
+        "--backfill-chapters-only",
+        action="store_true",
+        help="Update chapter fields in an existing manifest after verifying every WAV hash; do not load a TTS model or regenerate audio",
+    )
     parser.add_argument("--preload-aligner-only", action="store_true", help="Download/load the CTC aligner model, then exit")
     args = parser.parse_args()
     pause_config = load_pause_config(args.pause_config)
@@ -585,6 +637,26 @@ def main() -> int:
     if (df["chapter"] < 1).any():
         raise ValueError("book.csv chapter values must be positive integers")
     df["chapter_title"] = [str(title).strip() or f"Chapter {chapter}" for chapter, title in zip(df["chapter"], df["chapter_title"])]
+    if args.backfill_chapters_only:
+        if args.max_rows or args.only_audio_ids.strip():
+            raise ValueError("--backfill-chapters-only applies to the complete book; do not combine it with partial-run options")
+        args.output_dir.mkdir(parents=True, exist_ok=True)
+        manifest_path = args.output_dir / "manifest.json"
+        if not manifest_path.is_file():
+            raise FileNotFoundError(
+                f"Cannot backfill chapter metadata without an existing manifest: {manifest_path}"
+            )
+        manifest = load_manifest(manifest_path)
+        updated = backfill_manifest_chapter_metadata(
+            df.to_dict(orient="records"), manifest["rows"], args.output_dir
+        )
+        atomic_write_json(manifest_path, manifest)
+        print(
+            f"Backfilled chapter/chapter_title metadata for {updated} hash-verified WAVs. "
+            "No TTS model was loaded and no audio was regenerated.",
+            flush=True,
+        )
+        return 0
     if df.audio_id.astype(str).duplicated().any():
         raise ValueError("book.csv contains duplicate audio_id values")
     if args.tts_engine in {"pocket", "openvoice", "xtts"} and "voice_assignment_engine" in df.columns:
