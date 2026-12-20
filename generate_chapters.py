@@ -562,8 +562,11 @@ def main() -> int:
         raise ValueError(f"Chapter text file is empty: {source_path}")
     positions = read_token_positions(tokens_path)
     epub_path = args.epub.expanduser().resolve() if args.epub else None
-    chapter_count = expected_chapter_count(source_text, args.include_preamble)
-    chapter_metadata = read_epub_chapter_metadata(epub_path, chapter_count)
+    # EPUB TOC chapter entries correspond to content chapters after the
+    # default front-matter exclusion. If --include-preamble is requested,
+    # the builder shifts those labels to chapters 2..N+1.
+    epub_chapter_count = expected_chapter_count(source_text, include_preamble=False)
+    chapter_metadata = read_epub_chapter_metadata(epub_path, epub_chapter_count)
     count = write_chapter_map_from_positions(
         source_text, positions, output_path, args.include_preamble, chapter_metadata
     )
