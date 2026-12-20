@@ -61,7 +61,7 @@ def load_chapter_map(path: Path) -> tuple[list[int], dict[int, str]]:
             "Phase 2 now writes <book-id>.chapters.tsv."
         )
     with path.open("r", encoding="utf-8-sig", newline="") as handle:
-        reader = csv.DictReader(handle, delimiter="\\t", quoting=csv.QUOTE_NONE)
+        reader = csv.DictReader(handle, delimiter="\t", quoting=csv.QUOTE_NONE)
         required = {"chapter", "start_token_id", "chapter_title"}
         missing = required - set(reader.fieldnames or [])
         if missing:
@@ -196,12 +196,12 @@ def process_nonquotes_file(
     chapter_starts: list[int],
 ) -> pd.DataFrame:
     """Extract legacy narration reconstruction, split at Phase 2 chapter starts."""
-    df_quotes = pd.read_csv(quotes_file, delimiter="\\t")
+    df_quotes = pd.read_csv(quotes_file, delimiter="\t")
     # The original GUI used QUOTE_NONE because token words/lemmas can contain
     # literal double quotes. Keep that behavior to parse ModernBookNLP's TSV.
     df_tokens = pd.read_csv(
         tokens_file,
-        delimiter="\\t",
+        delimiter="\t",
         on_bad_lines="skip",
         quoting=csv.QUOTE_NONE,
     )
