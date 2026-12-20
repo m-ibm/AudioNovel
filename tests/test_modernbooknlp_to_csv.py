@@ -114,9 +114,9 @@ class ModernBookNLPToCsvSourceStructureTests(unittest.TestCase):
         ):
             return exporter.main()
 
-    def read_csv(self, path: Path) -> list[dict[str, str]]:
+    def read_csv(self, path: Path, delimiter: str = ",") -> list[dict[str, str]]:
         with path.open("r", encoding="utf-8-sig", newline="") as handle:
-            return list(csv.DictReader(handle))
+            return list(csv.DictReader(handle, delimiter=delimiter))
 
     def test_source_text_paragraphs_and_chapters_are_preserved(self) -> None:
         output_dir = self.root / "Book_output"
@@ -164,7 +164,7 @@ class ModernBookNLPToCsvSourceStructureTests(unittest.TestCase):
             f"audio_{index}_{row['chapter']}" for index, row in enumerate(rows)
         ])
 
-        chapter_map = self.read_csv(self.modern / "Book.chapters.tsv")
+        chapter_map = self.read_csv(self.modern / "Book.chapters.tsv", delimiter="\\t")
         self.assertEqual([row["chapter"] for row in chapter_map], ["1", "2"])
 
     def test_preamble_can_be_retained_explicitly(self) -> None:
