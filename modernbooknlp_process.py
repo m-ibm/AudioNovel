@@ -59,7 +59,13 @@ def main() -> int:
         missing = [str(x) for x in expected if not x.is_file()]
         if missing: raise RuntimeError("ModernBookNLP did not produce expected outputs: " + ", ".join(missing))
         chapter_path = a.output / f"{a.book_id}.chapters.tsv"
-        chapter_count = write_chapter_map(raw, a.output / f"{a.book_id}.tokens", chapter_path)
+        chapter_metadata_path = source.with_name(source.stem + ".chapters.tsv")
+        chapter_count = write_chapter_map(
+            raw,
+            a.output / f"{a.book_id}.tokens",
+            chapter_path,
+            chapter_metadata_file=chapter_metadata_path,
+        )
         if chapter_count != expected_chapter_count(raw):
             raise RuntimeError(
                 f"Chapter map contains {chapter_count} chapters, but the source structure "
