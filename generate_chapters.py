@@ -4,8 +4,8 @@
 This metadata-only command does not run ModernBookNLP. It maps each content
 chapter to its first retained token. A short, title-like preamble before the
 first marker is excluded by default; use --include-preamble to retain it.
-When an adjacent .chapters.tsv contains EPUB-derived chapter labels, those
-labels are retained and an exact matching heading line is omitted from audio.
+Pass --epub to read chapter labels from the EPUB navigation structure; an exact
+matching heading line is omitted from audio.
 """
 from __future__ import annotations
 
@@ -280,7 +280,7 @@ def read_epub_chapter_metadata(
 
     if len(titles) != chapter_count:
         print(
-            f"EPUB TOC contains {len(titles)} leaf entries, while Chapter_Book.txt "
+            f"EPUB TOC contains {len(titles)} chapter-level entries, while Chapter_Book.txt "
             f"contains {chapter_count} chapter groups. Chapter titles/headings will "
             "not be inferred from text.",
         )
