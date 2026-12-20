@@ -77,7 +77,9 @@ class GenerateChaptersTests(unittest.TestCase):
                     '<html xmlns="http://www.w3.org/1999/xhtml" '
                     'xmlns:epub="http://www.idpf.org/2007/ops"><body>'
                     '<nav epub:type="toc"><ol><li><a href="part1.xhtml">Part One</a>'
-                    '<ol><li><a href="ch1.xhtml">Chapter One</a></li>'
+                    '<ol><li><a href="ch1.xhtml">Chapter One</a>'
+                    '<ol><li><a href="section1.xhtml">The Discovery</a></li>'
+                    '<li><a href="section2.xhtml">The Interview</a></li></ol></li>'
                     '<li><a href="ch2.xhtml">Chapter Two: The Crossing</a></li></ol>'
                     '</li></ol></nav></body></html>',
                 )
