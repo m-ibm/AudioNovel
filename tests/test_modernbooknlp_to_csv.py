@@ -164,7 +164,7 @@ class ModernBookNLPToCsvSourceStructureTests(unittest.TestCase):
             f"audio_{index}_{row['chapter']}" for index, row in enumerate(rows)
         ])
 
-        chapter_map = self.read_csv(self.modern / "Book.chapters.tsv", delimiter="\\t")
+        chapter_map = self.read_csv(self.modern / "Book.chapters.tsv", delimiter="\t")
         self.assertEqual([row["chapter"] for row in chapter_map], ["1", "2"])
 
     def test_preamble_can_be_retained_explicitly(self) -> None:
