@@ -2,9 +2,10 @@
 """Generate a ModernBookNLP .chapters.tsv from Chapter_Book.txt and .tokens.
 
 This metadata-only command does not run ModernBookNLP. It maps each content
-chapter to its first retained token after generic title-page preamble and
-leading chapter-heading exclusion. A short, title-like preamble before the
+chapter to its first retained token. A short, title-like preamble before the
 first marker is excluded by default; use --include-preamble to retain it.
+When an adjacent .chapters.tsv contains EPUB-derived chapter labels, those
+labels are retained and an exact matching heading line is omitted from audio.
 """
 from __future__ import annotations
 
@@ -15,21 +16,9 @@ import re
 from pathlib import Path
 
 MARKER = "NEWCHAPTERABC"
-CHAPTER_COLUMNS = ["chapter", "start_token_id", "chapter_title"]
+CHAPTER_COLUMNS = ["chapter", "start_token_id", "chapter_title", "heading_text"]
 PARAGRAPH_BREAK_RE = re.compile(
     r"\r?\n[ \t\u00a0]*\r?\n(?:[ \t\u00a0]*\r?\n)*"
-)
-CHAPTER_HEADING_RE = re.compile(
-    r"^\s*(?:chapter|ch\.?)\s+(?:\d+(?:st|nd|rd|th)?|[ivxlcdm]+|"
-    r"one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|"
-    r"thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|"
-    r"twenty(?:[- ](?:one|two|three|four|five|six|seven|eight|nine))?|"
-    r"thirty(?:[- ](?:one|two|three|four|five|six|seven|eight|nine))?|"
-    r"first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|"
-    r"eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|"
-    r"seventeenth|eighteenth|nineteenth|twentieth)\b"
-    r"[.:—-]?\s*",
-    re.IGNORECASE,
 )
 METADATA_CUE_RE = re.compile(
     r"\b(?:isbn|copyright|all rights reserved|published by|publisher|"
@@ -123,6 +112,37 @@ def is_front_matter_preamble(source_text: str, include_preamble: bool = False) -
     return uppercase_ratio >= 0.28
 
 
+
+def read_chapter_metadata(path: Path | None) -> dict[int, dict[str, str]]:
+    """Read EPUB-derived chapter labels; an absent sidecar means no heading guesses."""
+    if path is None or not path.is_file():
+        return {}
+    with path.open("r", encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle, delimiter="\t")
+        required = {"chapter", "chapter_title"}
+        missing = required - set(reader.fieldnames or [])
+        if missing:
+            raise RuntimeError(
+                f"{path.name} is missing chapter metadata columns: "
+                + ", ".join(sorted(missing))
+            )
+        result: dict[int, dict[str, str]] = {}
+        for line_number, row in enumerate(reader, start=2):
+            try:
+                chapter = int(row["chapter"])
+            except (TypeError, ValueError) as exc:
+                raise RuntimeError(
+                    f"Invalid chapter number on row {line_number} in {path}"
+                ) from exc
+            if chapter in result:
+                raise RuntimeError(f"Duplicate chapter {chapter} in {path}")
+            result[chapter] = {
+                "chapter_title": str(row.get("chapter_title", "") or "").strip()
+                or f"Chapter {chapter}",
+                "heading_text": str(row.get("heading_text", "") or "").strip(),
+            }
+    return result
+
 def expected_chapter_count(source_text: str, include_preamble: bool = False) -> int:
     """Return the chapter count implied by markers and the preamble policy."""
     marker_count = len(marker_spans(source_text))
@@ -182,21 +202,27 @@ def build_chapter_rows(
     source_text: str,
     token_positions: list[tuple[int, int]],
     include_preamble: bool = False,
+    chapter_metadata: dict[int, dict[str, str]] | None = None,
 ) -> list[dict[str, object]]:
     """Map each content chapter to its first retained source token."""
     if not token_positions:
         raise RuntimeError("Cannot create a chapter map without ModernBookNLP tokens")
+    metadata = chapter_metadata or {}
     source_starts = [source_start for _, source_start in token_positions]
-    intervals = chapter_source_intervals(source_text, include_preamble)
+    intervals = chapter_source_intervals(
+        source_text, include_preamble, metadata
+    )
     rows: list[dict[str, object]] = []
     for chapter, source_start, _source_end in intervals:
         next_token_id = _token_at_or_after(
             source_start, source_starts, token_positions
         )
+        entry = metadata.get(chapter, {})
         rows.append({
             "chapter": chapter,
             "start_token_id": next_token_id,
-            "chapter_title": f"Chapter {chapter}",
+            "chapter_title": entry.get("chapter_title") or f"Chapter {chapter}",
+            "heading_text": entry.get("heading_text", ""),
         })
 
     expected = expected_chapter_count(source_text, include_preamble)
@@ -206,17 +232,20 @@ def build_chapter_rows(
         )
     return rows
 
+
 def chapter_source_intervals(
     source_text: str,
     include_preamble: bool = False,
+    chapter_metadata: dict[int, dict[str, str]] | None = None,
 ) -> list[tuple[int, int, int]]:
-    """Return (chapter, source_start, source_end) intervals excluding markers.
+    """Return (chapter, source_start, source_end) ranges excluding markers.
 
-    The marker divides source chapters. A conservatively detected title-page
-    block before the first marker is excluded unless include_preamble=True.
-    Paragraph separators remain inside each interval for the CSV exporter.
+    A leading heading is excluded only when the source EPUB sidecar explicitly
+    supplies its heading text and that exact text occupies the first content
+    line of the chapter. This function does not classify headings from prose.
     """
     spans = marker_spans(source_text)
+    metadata = chapter_metadata or {}
     exclude_preamble = is_front_matter_preamble(source_text, include_preamble)
     if exclude_preamble and spans:
         starts = [spans[0][1]] + [end for _, end in spans[1:]]
@@ -229,23 +258,22 @@ def chapter_source_intervals(
     for chapter, (start, end) in enumerate(zip(starts, ends), start=1):
         while start < end and source_text[start].isspace():
             start += 1
-        # A syntactic chapter heading at the beginning of a chapter is
-        # structural text, not audiobook narration. Remove only the heading
-        # prefix; following prose remains at its original source offsets.
-        heading = CHAPTER_HEADING_RE.match(source_text[start:end])
-        if heading:
-            next_pos = start + heading.end()
-            matched_heading = source_text[start:next_pos]
-            is_own_heading_line = "\n" in matched_heading or "\r" in matched_heading
-            if is_own_heading_line or next_pos >= end or source_text[next_pos].isupper():
-                start = next_pos
+
+        heading_text = metadata.get(chapter, {}).get("heading_text", "").strip()
+        if heading_text:
+            line_end = source_text.find("\n", start, end)
+            if line_end < 0:
+                line_end = end
+            first_line = source_text[start:line_end].strip(" \t\u00a0\r")
+            if first_line.casefold() == heading_text.casefold():
+                start = line_end
                 while start < end and source_text[start].isspace():
                     start += 1
+
         while end > start and source_text[end - 1].isspace():
             end -= 1
         intervals.append((chapter, start, end))
     return intervals
-
 
 def marker_token_ids(
     source_text: str,
@@ -273,9 +301,13 @@ def write_chapter_map_from_positions(
     token_positions: list[tuple[int, int]],
     output_path: Path,
     include_preamble: bool = False,
+    chapter_metadata_file: Path | None = None,
 ) -> int:
     """Write the chapter TSV from already-parsed token positions."""
-    rows = build_chapter_rows(source_text, token_positions, include_preamble)
+    chapter_metadata = read_chapter_metadata(chapter_metadata_file)
+    rows = build_chapter_rows(
+        source_text, token_positions, include_preamble, chapter_metadata
+    )
     output_path.parent.mkdir(parents=True, exist_ok=True)
     temporary = output_path.with_name(output_path.name + ".tmp")
     try:
@@ -299,6 +331,7 @@ def write_chapter_map(
     tokens_path: Path,
     output_path: Path,
     include_preamble: bool = False,
+    chapter_metadata_file: Path | None = None,
 ) -> int:
     """Write <book-id>.chapters.tsv without running ModernBookNLP."""
     return write_chapter_map_from_positions(
@@ -306,6 +339,7 @@ def write_chapter_map(
         read_token_positions(tokens_path),
         output_path,
         include_preamble,
+        chapter_metadata_file,
     )
 
 
@@ -324,6 +358,10 @@ def main() -> int:
         help="Matching existing ModernBookNLP .tokens file",
     )
     parser.add_argument("--output", type=Path, help="Output .chapters.tsv (default: beside the .tokens file)")
+    parser.add_argument(
+        "--chapter-metadata-file", type=Path,
+        help="Optional EPUB-derived .chapters.tsv beside Chapter_Book.txt; auto-detected when present",
+    )
     parser.add_argument(
         "--include-preamble",
         action="store_true",
@@ -346,8 +384,13 @@ def main() -> int:
     if not source_text.strip():
         raise ValueError(f"Chapter text file is empty: {source_path}")
     positions = read_token_positions(tokens_path)
+    metadata_path = (
+        args.chapter_metadata_file.expanduser().resolve()
+        if args.chapter_metadata_file
+        else source_path.with_name(source_path.stem + ".chapters.tsv")
+    )
     count = write_chapter_map_from_positions(
-        source_text, positions, output_path, args.include_preamble
+        source_text, positions, output_path, args.include_preamble, metadata_path
     )
     print(
         f"Wrote {output_path} ({count} chapters from "
