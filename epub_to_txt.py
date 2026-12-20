@@ -22,6 +22,7 @@ uncorrected Chapter_Book text from {input} and writes its corrected result to
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
 import os
 import re
