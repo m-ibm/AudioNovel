@@ -143,6 +143,23 @@ def read_chapter_metadata(path: Path | None) -> dict[int, dict[str, str]]:
             }
     return result
 
+
+def chapter_metadata_for_layout(
+    source_text: str,
+    include_preamble: bool,
+    metadata: dict[int, dict[str, str]] | None,
+) -> dict[int, dict[str, str]]:
+    """Shift EPUB chapter labels when an excluded preamble is explicitly retained."""
+    result = metadata or {}
+    marker_count = len(marker_spans(source_text))
+    if (
+        include_preamble
+        and marker_count > 0
+        and set(result) == set(range(1, marker_count + 1))
+    ):
+        return {chapter + 1: value for chapter, value in result.items()}
+    return result
+
 def expected_chapter_count(source_text: str, include_preamble: bool = False) -> int:
     """Return the chapter count implied by markers and the preamble policy."""
     marker_count = len(marker_spans(source_text))
@@ -207,7 +224,9 @@ def build_chapter_rows(
     """Map each content chapter to its first retained source token."""
     if not token_positions:
         raise RuntimeError("Cannot create a chapter map without ModernBookNLP tokens")
-    metadata = chapter_metadata or {}
+    metadata = chapter_metadata_for_layout(
+        source_text, include_preamble, chapter_metadata
+    )
     source_starts = [source_start for _, source_start in token_positions]
     intervals = chapter_source_intervals(
         source_text, include_preamble, metadata
@@ -245,7 +264,9 @@ def chapter_source_intervals(
     line of the chapter. This function does not classify headings from prose.
     """
     spans = marker_spans(source_text)
-    metadata = chapter_metadata or {}
+    metadata = chapter_metadata_for_layout(
+        source_text, include_preamble, chapter_metadata
+    )
     exclude_preamble = is_front_matter_preamble(source_text, include_preamble)
     if exclude_preamble and spans:
         starts = [spans[0][1]] + [end for _, end in spans[1:]]
