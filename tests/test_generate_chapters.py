@@ -51,6 +51,24 @@ class GenerateChaptersTests(unittest.TestCase):
                 {1},
             )
 
+    def test_generic_title_page_preamble_is_excluded_and_chapters_are_renumbered(self) -> None:
+        source = (
+            "EXAMPLE NOVEL BY A WRITER PUBLISHED BY EXAMPLE PRESS\n"
+            "NEWCHAPTERABC\n"
+            "Chapter One\n"
+            "NEWCHAPTERABC\n"
+            "Chapter Two\n"
+        )
+        self.assertTrue(chapters.is_front_matter_preamble(source))
+        self.assertEqual(chapters.expected_chapter_count(source), 2)
+        positions = [(0, 0), (1, 60), (2, 95), (3, 125)]
+        rows = chapters.build_chapter_rows(source, positions)
+        self.assertEqual([row["chapter"] for row in rows], [1, 2])
+        self.assertEqual([row["start_token_id"] for row in rows], [1, 2])
+        intervals = chapters.chapter_source_intervals(source)
+        self.assertEqual([row[0] for row in intervals], [1, 2])
+        self.assertTrue(source[intervals[0][1]:intervals[0][2]].startswith("Chapter One"))
+
     def test_markerless_text_produces_one_chapter(self) -> None:
         rows = chapters.build_chapter_rows("A short book.", [(0, 0), (1, 2)])
         self.assertEqual(rows, [{
@@ -58,6 +76,14 @@ class GenerateChaptersTests(unittest.TestCase):
             "start_token_id": 0,
             "chapter_title": "Chapter 1",
         }])
+        self.assertEqual(chapters.chapter_source_intervals("A short book."), [
+            (1, 0, len("A short book."))
+        ])
+
+    def test_short_prose_before_first_marker_is_not_automatically_dropped(self) -> None:
+        source = "A short opening sentence.\nNEWCHAPTERABC\nThen the book."
+        self.assertFalse(chapters.is_front_matter_preamble(source))
+        self.assertEqual(chapters.expected_chapter_count(source), 2)
 
 
 if __name__ == "__main__":
