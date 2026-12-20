@@ -108,7 +108,7 @@ The defaults are:
 - `--model-path ~/booknlp_models`
 - `--book-id Book`
 
-Additional constructor settings can be supplied as a JSON object with `--model-params-json`. The wrapper enables ModernBookNLP quotation attribution and disables the older direct quotation-attribution path. It replaces each `NEWCHAPTERABC` marker with an equal-length run of spaces in a temporary input copy, preserving subsequent byte offsets; the original `Chapter_Book.txt` is not modified.
+Additional constructor settings can be supplied as a JSON object with `--model-params-json`. The wrapper enables ModernBookNLP quotation attribution and disables the older direct quotation-attribution path. It replaces each `NEWCHAPTERABC` marker with an equal-length run of spaces in a temporary input copy, preserving subsequent character positions; the original `Chapter_Book.txt` is not modified.
 
 The command writes the standard ModernBookNLP artifacts `Book.tokens`, `Book.entities`, `Book.quotes`, and `Book.book`, plus VoxNovel's `Book.chapters.tsv` chapter map. **It does not create `Working_files/Book/book.csv`.**
 
@@ -496,7 +496,7 @@ The sequence is:
 
 1. `epub_to_txt.py` — extract the EPUB to `Chapter_Book.txt`.
 2. `modernbooknlp_process.py` — generate the `.tokens`, `.entities`, `.quotes`, and `.book` artifacts.
-3. `modernbooknlp_to_csv.py` — create `book.csv` and its speaker report.
+3. `modernbooknlp_to_csv.py` — create `quotes.csv`, `non_quotes.csv`, and `book.csv`, carrying chapter numbers/titles from the Phase 2 `.chapters.tsv` sidecar.
 4. `assign_voices.py` for Pocket/XTTS/OpenVoice, or `assign_kokoro_voices.py` for Kokoro.
 5. `voxnovel_incremental.py` — generate row-level audio and the manifest.
 6. `assemble_voxnovel_incremental.py` — validate and assemble the M4B.
