@@ -19,6 +19,12 @@ import nltk
 import numpy as np
 import pandas as pd
 
+from generate_chapters import (
+    marker_token_ids as find_marker_token_ids,
+    read_token_positions,
+    write_chapter_map_from_positions,
+)
+
 CHAPTER_DELIMITER = "NEWCHAPTERABC"
 BOOK_COLUMNS = [
     "Text",
@@ -57,8 +63,7 @@ def load_chapter_map(path: Path) -> tuple[list[int], dict[int, str]]:
     """Read Phase 2's token-ID chapter boundaries."""
     if not path.is_file():
         raise FileNotFoundError(
-            f"Chapter map not found: {path}. Re-run modernbooknlp_process.py; "
-            "Phase 2 now writes <book-id>.chapters.tsv."
+            f"Chapter map not found: {path}. Generate it from Chapter_Book.txt and the existing .tokens file with generate_chapters.py, or rerun CSV export with --input-text."
         )
     with path.open("r", encoding="utf-8-sig", newline="") as handle:
         reader = csv.DictReader(handle, delimiter="\t", quoting=csv.QUOTE_NONE)
@@ -194,6 +199,7 @@ def process_nonquotes_file(
     quotes_file: Path,
     tokens_file: Path,
     chapter_starts: list[int],
+    excluded_token_ids: set[int] | None = None,
 ) -> pd.DataFrame:
     """Extract legacy narration reconstruction, split at Phase 2 chapter starts."""
     df_quotes = pd.read_csv(quotes_file, delimiter="\t")
@@ -205,6 +211,10 @@ def process_nonquotes_file(
         on_bad_lines="skip",
         quoting=csv.QUOTE_NONE,
     )
+    if excluded_token_ids:
+        df_tokens = df_tokens[
+            ~df_tokens["token_ID_within_document"].isin(excluded_token_ids)
+        ].copy()
 
     last_end_id = 0
     nonquotes_data: list[list[Any]] = []
@@ -334,7 +344,11 @@ def main() -> int:
         help="Directory containing the matching .quotes, .entities and .tokens files",
     )
     parser.add_argument("--book-id", default="Book", help="ModernBookNLP output filename prefix")
-    parser.add_argument("--chapters-file", type=Path, help="Optional explicit Phase 2 chapter map path")
+    parser.add_argument("--chapters-file", type=Path, help="Chapter map path (default: <modernbooknlp-dir>/<book-id>.chapters.tsv)")
+    parser.add_argument(
+        "--input-text", type=Path,
+        help="Original Chapter_Book.txt; used to generate a missing chapter map and suppress marker tokens in older .tokens runs",
+    )
     parser.add_argument(
         "--output", type=Path, default=Path("Working_files/Book/book.csv"),
         help="book.csv path or output directory (directory form writes book.csv inside it)",
@@ -359,9 +373,29 @@ def main() -> int:
         args.chapters_file.expanduser().resolve()
         if args.chapters_file else modern_dir / f"{args.book_id}.chapters.tsv"
     )
-    for path in (quotes_file, entities_file, tokens_file, chapters_file):
+    for path in (quotes_file, entities_file, tokens_file):
         if not path.is_file():
             raise FileNotFoundError(f"Required ModernBookNLP output not found: {path}")
+
+    excluded_marker_tokens: set[int] = set()
+    source_text = None
+    token_positions = None
+    if args.input_text:
+        source_text_path = args.input_text.expanduser().resolve()
+        if not source_text_path.is_file():
+            raise FileNotFoundError(f"Chapter text file not found: {source_text_path}")
+        source_text = source_text_path.read_text(encoding="utf-8")
+        token_positions = read_token_positions(tokens_file)
+        excluded_marker_tokens = find_marker_token_ids(source_text, token_positions)
+
+    if not chapters_file.is_file():
+        if source_text is None or token_positions is None:
+            raise FileNotFoundError(
+                f"Chapter map not found: {chapters_file}. To create it for this existing run, "
+                f"pass --input-text /path/to/Chapter_Book.txt to the CSV exporter."
+            )
+        chapter_count = write_chapter_map_from_positions(source_text, token_positions, chapters_file)
+        print(f"Generated missing chapter map: {chapters_file} ({chapter_count} chapters)")
 
     book_csv, output_dir = resolve_output_path(args.output)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -373,7 +407,7 @@ def main() -> int:
         quotes_file, entities_file, chapter_starts
     )
     non_quotes_df = process_nonquotes_file(
-        quotes_file, tokens_file, chapter_starts
+        quotes_file, tokens_file, chapter_starts, excluded_marker_tokens
     )
     quotes_df.to_csv(quotes_csv, index=False)
     non_quotes_df.to_csv(non_quotes_csv, index=False)
@@ -439,6 +473,6 @@ def main() -> int:
 if __name__ == "__main__":
     try:
         raise SystemExit(main())
-    except (ExportError, OSError, KeyError, ValueError) as exc:
+    except (ExportError, OSError, KeyError, RuntimeError, ValueError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         raise SystemExit(1)
