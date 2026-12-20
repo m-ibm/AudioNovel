@@ -175,7 +175,7 @@ The exporter preserves the source structure rather than reconstructing prose fro
 4. Exclude the artificial `NEWCHAPTERABC` markers and assign chapter numbers from the source boundaries. A conservatively detected, title-like preamble before the first marker is excluded by default; pass `--include-preamble` to retain it as chapter 1. This is generic structure/metadata detection, not a title-specific exception.
 5. Merge by source-character position and add `chapter_title`, `language`, `assigned_gender`, and `audio_id`.
 
-The exporter does not silently drop malformed token rows, strip quotation rows based on their text, normalize source punctuation, or join words to recreate narration. It checks that every output `Text` value exactly equals `Chapter_Book.txt[Start Location:End Location]`, and rejects overlapping or invalid spans.
+The exporter verifies that every `.tokens` word matches the same source-character slice in the supplied `Chapter_Book.txt`; this prevents accidentally combining outputs from different text revisions. It does not silently drop malformed token rows, strip quotation rows based on their text, normalize source punctuation, or join words to recreate narration. It also checks that every output `Text` value exactly equals `Chapter_Book.txt[Start Location:End Location]`, and rejects overlapping or invalid spans.
 
 `Start Location` and `End Location` are **half-open source-character offsets** into the exact supplied `Chapter_Book.txt` (the end position is excluded). They are not ModernBookNLP token IDs or UTF-8 byte offsets. Chapter numbers start at 1 for the first content chapter after an excluded title-page preamble.
 
