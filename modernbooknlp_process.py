@@ -8,116 +8,11 @@ following chapter, so downstream stages retain chapter boundaries.
 """
 from __future__ import annotations
 import argparse
-import csv
 import json
-import re
 from pathlib import Path
 import tempfile
 
-MARKER = "NEWCHAPTERABC"
-
-
-def read_token_positions(tokens_path: Path) -> list[tuple[int, int]]:
-    """Read token IDs and source-character offsets from ModernBookNLP TSV.
-
-    The current spaCy adapter writes tok.idx (a Python string index) in the
-    legacy byte_onset column. QUOTE_NONE is required because token strings can
-    contain literal double quotes.
-    """
-    with tokens_path.open("r", encoding="utf-8-sig", newline="") as handle:
-        reader = csv.reader(handle, delimiter="\t", quoting=csv.QUOTE_NONE)
-        try:
-            header = next(reader)
-        except StopIteration as exc:
-            raise RuntimeError(f"ModernBookNLP token file is empty: {tokens_path}") from exc
-        required = {"token_ID_within_document", "byte_onset"}
-        missing = required - set(header)
-        if missing:
-            raise RuntimeError(
-                f"{tokens_path.name} is missing token columns: {', '.join(sorted(missing))}"
-            )
-        token_index = header.index("token_ID_within_document")
-        onset_index = header.index("byte_onset")
-        positions: list[tuple[int, int]] = []
-        for line_number, row in enumerate(reader, start=2):
-            if not row:
-                continue
-            if len(row) <= max(token_index, onset_index):
-                raise RuntimeError(
-                    f"Malformed token row {line_number} in {tokens_path}: "
-                    f"found {len(row)} columns"
-                )
-            try:
-                positions.append((int(row[token_index]), int(row[onset_index])))
-            except (TypeError, ValueError) as exc:
-                raise RuntimeError(
-                    f"Invalid token ID/source position on row {line_number} in {tokens_path}: {row!r}"
-                ) from exc
-    if not positions:
-        raise RuntimeError(f"No tokens found in ModernBookNLP output: {tokens_path}")
-    if positions != sorted(positions, key=lambda item: item[0]):
-        raise RuntimeError(f"Token IDs are not in document order in {tokens_path}")
-    if positions != sorted(positions, key=lambda item: item[1]):
-        raise RuntimeError(f"Token source positions are not in document order in {tokens_path}")
-    return positions
-
-
-def build_chapter_rows(
-    source_text: str,
-    token_positions: list[tuple[int, int]],
-) -> list[dict[str, object]]:
-    """Map original chapter markers to the first token after each marker."""
-    if not token_positions:
-        raise RuntimeError("Cannot create a chapter map without ModernBookNLP tokens")
-    chapter_rows: list[dict[str, object]] = [{
-        "chapter": 1,
-        "start_token_id": token_positions[0][0],
-        "chapter_title": "Chapter 1",
-    }]
-    previous_start = token_positions[0][0]
-    marker_positions = [
-        match.start() for match in re.finditer(re.escape(MARKER), source_text)
-    ]
-    for chapter_number, marker_start in enumerate(marker_positions, start=2):
-        marker_end = marker_start + len(MARKER)
-        next_token_id = next(
-            (token_id for token_id, token_start in token_positions if token_start >= marker_end),
-            token_positions[-1][0] + 1,
-        )
-        if next_token_id < previous_start:
-            raise RuntimeError(
-                f"Chapter marker {chapter_number - 1} maps before the previous boundary"
-            )
-        chapter_rows.append({
-            "chapter": chapter_number,
-            "start_token_id": next_token_id,
-            "chapter_title": f"Chapter {chapter_number}",
-        })
-        previous_start = next_token_id
-    return chapter_rows
-
-
-def write_chapter_map(source_text: str, tokens_path: Path, output_path: Path) -> int:
-    """Write <book-id>.chapters.tsv as a standalone Phase 2 output artifact."""
-    token_positions = read_token_positions(tokens_path)
-    rows = build_chapter_rows(source_text, token_positions)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = output_path.with_name(output_path.name + ".tmp")
-    try:
-        with temporary.open("w", encoding="utf-8", newline="") as handle:
-            writer = csv.DictWriter(
-                handle,
-                fieldnames=["chapter", "start_token_id", "chapter_title"],
-                delimiter="\t",
-                lineterminator="\n",
-            )
-            writer.writeheader()
-            writer.writerows(rows)
-        temporary.replace(output_path)
-    finally:
-        temporary.unlink(missing_ok=True)
-    return len(rows)
-
+from generate_chapters import MARKER, build_chapter_rows, read_token_positions, write_chapter_map
 
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__)
