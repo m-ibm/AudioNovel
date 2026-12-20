@@ -441,20 +441,18 @@ def main() -> int:
     token_positions = read_token_positions(tokens_file)
     token_offsets = read_token_offsets(tokens_file, source_text)
 
-    # Preserve EPUB-derived chapter labels from Phase 1/2 while regenerating
-    # token starts from this run's .tokens file.
-    source_metadata = source_path.with_name(source_path.stem + ".chapters.tsv")
-    metadata_source = (
-        source_metadata
-        if source_metadata.is_file()
-        else chapters_file if chapters_file.is_file() else None
+    # Preserve EPUB-derived labels already written by Phase 2 while refreshing
+    # token starts from this run's .tokens file. Older runs without a sidecar
+    # receive generic chapter labels; headings are never guessed from prose.
+    chapter_metadata = (
+        load_chapter_titles(chapters_file) if chapters_file.is_file() else {}
     )
     write_chapter_map_from_positions(
         source_text,
         token_positions,
         chapters_file,
         args.include_preamble,
-        metadata_source,
+        chapter_metadata,
     )
     chapter_metadata = load_chapter_titles(chapters_file)
     chapter_intervals = chapter_source_intervals(
