@@ -254,13 +254,13 @@ def main() -> int:
             command += ["--model-path", str(model_path)]
         run_stage("Phase 2: ModernBookNLP analysis", command, root, args.dry_run)
     elif not args.dry_run:
-        required = [modern_dir / f"{args.book_id}.{suffix}" for suffix in ("tokens", "entities", "quotes", "book")]
+        required = [modern_dir / f"{args.book_id}.{suffix}" for suffix in ("tokens", "entities", "quotes")]
         missing = [str(path) for path in required if not path.is_file()]
         if missing:
             raise FileNotFoundError("--skip-modernbooknlp requested but output files are missing: " + ", ".join(missing))
 
     if not args.skip_csv_export:
-        command = [phase1_python, str(phase3), "--input-text", str(chapter_text),
+        command = [phase1_python, str(phase3),
                    "--modernbooknlp-dir", str(modern_dir), "--book-id", args.book_id,
                    "--output", str(book_csv), "--language", args.language]
         for value in args.gender_override:
