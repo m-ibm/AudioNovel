@@ -7,7 +7,7 @@ The repository contains two different audiobook paths:
 1. **Legacy VoxNovel workflow** — GUI/headless scripts and the upstream README's CPU/GPU/Docker launch examples.
 2. **Incremental audiobook workflow** — the resumable `voxnovel_incremental.py` renderer and `assemble_voxnovel_incremental.py` M4B assembler. This is the recommended path for the current *The City & The City* project when using the incremental WAV directory and its manifest.
 
-Do not mix the legacy `Working_files/generated_audio_clips` output with the incremental assembler. The incremental assembler expects one WAV per `audio_id` in `Working_files/generated_audio_clips_incremental`, plus `manifest.json` unless explicitly bypassed.
+Do not mix the legacy `Working_files/generated_audio_clips` output with the incremental assembler. The incremental assembler expects one WAV per `audio_id` in `Working_files/generated_audio_clips_incremental`, plus `manifest.json` unless explicitly bypassed. Chapter numbers and titles in `book.csv` determine M4B chapter start/end times; the manifest must carry matching chapter metadata for each clip.
 
 ## 1. Get the repository and enter its root
 
@@ -110,7 +110,11 @@ The defaults are:
 
 Additional constructor settings can be supplied as a JSON object with `--model-params-json`. The wrapper enables ModernBookNLP quotation attribution and disables the older direct quotation-attribution path. It replaces each `NEWCHAPTERABC` marker with an equal-length run of spaces in a temporary input copy, preserving subsequent byte offsets; the original `Chapter_Book.txt` is not modified.
 
-The command writes four ModernBookNLP artifacts into the output directory: `Book.tokens`, `Book.entities`, `Book.quotes`, and `Book.book`. **It does not create `Working_files/Book/book.csv`.** Run `modernbooknlp_to_csv.py` as the separate Phase 3 exporter described below, then review both the resulting CSV and speaker report before voice assignment.
+The command writes the standard ModernBookNLP artifacts `Book.tokens`, `Book.entities`, `Book.quotes`, and `Book.book`, plus VoxNovel's `Book.chapters.tsv` chapter map. **It does not create `Working_files/Book/book.csv`.**
+
+The `NEWCHAPTERABC` marker is replaced with equal-length spaces in the text sent to ModernBookNLP, so the artificial string is not processed as a word/entity. The wrapper then maps each original marker position to the first ModernBookNLP token after it and writes that mapping to `Book.chapters.tsv`. The sidecar has `chapter`, `start_token_id`, and `chapter_title` columns. The `byte_onset` field emitted by the current spaCy adapter is a source-character index (`tok.idx`), not a UTF-8 byte index; the phase-2 wrapper uses it only to map the marker to token IDs.
+
+Run `modernbooknlp_to_csv.py` as the separate Phase 3 exporter described below. The Phase 2 outputs, including `Book.chapters.tsv`, are sufficient; Phase 3 does not need the original text file or the `.book` JSON.
 
 For an existing container installation made with `DockerFiles/install_modernbooknlp_in_container.sh`, the interpreter inside the container is `/opt/modernbooknlp-env/bin/python`; the installer places the model cache at `/root/booknlp_models`. Run the command from the repository root inside the container, with the repository mounted there. For a native/local installation, set `MODERN_BOOKNLP_PY` to the Python executable where ModernBookNLP is actually installed; the TTS environments are not automatically ModernBookNLP environments.
 
@@ -138,7 +142,7 @@ Do not select voices during book preparation. The voice-assignment stage adds `v
 
 ## 4. Export the incremental pipeline CSV (Phase 3)
 
-The incremental TTS path consumes `Working_files/Book/book.csv`; it does not consume the ModernBookNLP files directly. After Phase 2, run the standalone exporter:
+The incremental TTS path consumes `Working_files/Book/book.csv`. Run the standalone exporter after Phase 2:
 
 ```bash
 python modernbooknlp_to_csv.py \
@@ -148,31 +152,30 @@ python modernbooknlp_to_csv.py \
   --language en
 ```
 
-The exporter extracts the conversion code already used by the legacy GUI workflow in `gui_run.py`. It requires only the matching `Book.quotes`, `Book.entities`, and `Book.tokens` files. It does **not** read `Chapter_Book.txt`, token byte offsets, or the ModernBookNLP `.book` JSON.
+Phase 3 consumes the matching `Book.quotes`, `Book.entities`, `Book.tokens`, and `Book.chapters.tsv` files. It does not need `Chapter_Book.txt` or the ModernBookNLP `.book` JSON. An older Phase 2 output without `Book.chapters.tsv` must be regenerated with the current `modernbooknlp_process.py`.
 
-The standalone script follows the original conversion steps:
+The exporter extracts the legacy GUI conversion from `gui_run.py`:
 
-1. Build character name and pronoun counts from `.quotes` and `.entities`, using the legacy NLTK POS-tag check and pronoun-to-gender mapping.
-2. Write `quotes.csv` using each quotation's `quote_start` and `quote_end` token IDs.
-3. Reconstruct narrator passages between quotations from `.tokens`, joining the `word` values for token IDs between the previous quote end and the next quote start. The token file is read with `QUOTE_NONE`, as in the original implementation; this matters because token rows can contain literal double-quote characters.
-4. Merge and sort quote and narrator rows by `Start Location`, apply the legacy punctuation/text cleanup, and split `NEWCHAPTERABC` markers when they occur in reconstructed text.
-5. Add the columns required by the current incremental renderer and assembler: `chapter`, `chapter_title`, `language`, `assigned_gender`, and `audio_id`.
+1. Build speaker names and pronoun/gender counts from `.quotes` and `.entities`, using the legacy NLTK POS-tag check and pronoun-to-gender mapping.
+2. Write `quotes.csv` using the quotation token IDs and the original single-quote narrator heuristic.
+3. Read `.tokens` with `QUOTE_NONE` and reconstruct narration by joining token `word` values between quotations. If a narrator passage crosses a chapter boundary, split it at the corresponding token ID from `.chapters.tsv`.
+4. Merge and sort the quote/narrator rows, applying the legacy punctuation and text cleanup.
+5. Add `chapter`, `chapter_title`, `language`, `assigned_gender`, and `audio_id` for the downstream incremental stages.
 
-`Start Location` and `End Location` remain **ModernBookNLP token IDs**, exactly as in the legacy code. They are not character offsets or byte offsets into `Chapter_Book.txt`. The legacy speaker heuristic is also preserved, including its treatment of a speaker with exactly one attributed quotation as `Narrator`. The old narration reconstruction creates passages between quotations, not a new trailing passage after the final quote.
+`Start Location` and `End Location` remain **ModernBookNLP token IDs**, as in the legacy conversion. They are not byte offsets or character offsets into `Chapter_Book.txt`. Chapter titles are currently generic labels (`Chapter 1`, `Chapter 2`, etc.), because Phase 1 exports chapter-group boundaries rather than semantic chapter titles.
 
-The output path can be a CSV filename or a directory. When a directory is supplied, the script writes `book.csv` inside it. The script also writes `quotes.csv` and `non_quotes.csv` beside `book.csv` for inspection.
+The exporter writes `quotes.csv`, `non_quotes.csv`, and `book.csv` into the selected output directory. `--output` may be a CSV filename or a directory; when it is a directory, `book.csv` is created inside it.
 
 | Parameter | Default | Meaning |
 |---|---|---|
-| `--modernbooknlp-dir PATH` | required | Directory containing the matching `.tokens`, `.entities`, and `.quotes` files. |
+| `--modernbooknlp-dir PATH` | required | Directory containing `.tokens`, `.entities`, `.quotes`, and `.chapters.tsv`. |
 | `--book-id NAME` | `Book` | Prefix used by ModernBookNLP output filenames. |
+| `--chapters-file PATH` | `<dir>/<book-id>.chapters.tsv` | Optional explicit Phase 2 chapter-map path. |
 | `--output PATH` | `Working_files/Book/book.csv` | Destination CSV or directory. |
 | `--language CODE` | `en` | Language value written to each row. |
 | `--gender-override SPEAKER=GENDER` | none | Override the legacy inferred `Male`, `Female`, or `Unknown` gender; repeatable. |
 
-The legacy chapter split only works when `NEWCHAPTERABC` is present in reconstructed token text. Note that the current `modernbooknlp_process.py` masks this marker with spaces before running ModernBookNLP, so outputs from that wrapper will not contain the marker token. Consequently this exporter will number such output as a single chapter unless that upstream marker handling is changed. This limitation is retained rather than introducing a new byte-offset-based chapter reconstruction.
-
-The exporter does not choose voices. Review the resulting speaker labels and CSV before voice assignment.
+The chapter map is not inferred from text reconstructed out of tokens. It is explicitly supplied by Phase 2, so chapter boundaries survive masking of `NEWCHAPTERABC` for NLP. Review the speaker labels and CSV before voice assignment; the legacy single-quotation speaker heuristic is unchanged.
 
 ## 5. Assign voices (stage 4)
 
@@ -233,7 +236,7 @@ This script ranks each canonical speaker by total word count across the full boo
 
 ## 6. Generate audio (stage 5)
 
-The incremental renderer does **not** infer speaker/voice assignments. It consumes the prepared CSV and validates that every `voice_actor` is usable for the selected engine. When `voice_assignment_engine` is present, it also refuses to render with a different engine; rerun the assignment command for the new engine first.
+The incremental renderer does **not** infer speaker/voice assignments. It consumes the prepared CSV and validates that every `voice_actor` is usable for the selected engine. It also requires the `chapter` and `chapter_title` columns and records both on every generated/failed manifest row. Existing valid WAVs are not rerendered solely to add this metadata; a rerun of the renderer backfills chapter information into their manifest entries. When `voice_assignment_engine` is present, it also refuses to render with a different engine; rerun the assignment command for the new engine first.
 
 ### Standard full-book generation
 
