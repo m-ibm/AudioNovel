@@ -426,7 +426,8 @@ def score_audition_result(
         for boundary in alignment.get("boundaries") or []:
             expected_ms = max(1.0, float(boundary.get("expected_pause_ms") or 0))
             actual_ms = max(0.0, float(boundary.get("actual_pause_ms") or 0))
-            detected_score = 100.0 if boundary.get("pause_detected") else 0.0
+            detection_threshold_ms = max(80.0, expected_ms * 0.50)
+            detected_score = min(100.0, actual_ms * 100.0 / detection_threshold_ms)
             timing_score = max(
                 0.0,
                 100.0 * (1.0 - abs(actual_ms - expected_ms) / max(200.0, expected_ms)),
