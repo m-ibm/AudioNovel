@@ -206,6 +206,26 @@ class CharacterVoiceFitTests(unittest.TestCase):
         self.assertEqual(score_for_cast(result, "pace")["audition_score"], 100.0)
         self.assertEqual(score_for_cast(result, "acting")["audition_score"], 75.0)
 
+    def test_acting_detection_strength_is_continuous_below_pause_threshold(self) -> None:
+        result = score_audition_result({
+            "line_metrics": [{
+                "text": "Wait, stop.",
+                "duration_seconds": 2 * 60.0 / 155.0,
+                "pause_alignment": {
+                    "expected_punctuation_boundaries": 1,
+                    "aligned_punctuation_boundaries": 1,
+                    "boundaries": [{
+                        "expected_pause_ms": 180,
+                        "actual_pause_ms": 45,
+                        "pause_detected": False,
+                    }],
+                },
+            }]
+        })
+        self.assertAlmostEqual(result["pace_score"], 100.0, places=2)
+        self.assertAlmostEqual(result["acting_score"], 44.75, places=2)
+        self.assertAlmostEqual(result["acting_composite_score"], 72.375, places=2)
+
     def test_acting_score_penalizes_unaligned_expected_pause_boundaries(self) -> None:
         result = score_audition_result({
             "line_metrics": [{
