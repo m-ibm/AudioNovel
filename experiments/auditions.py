@@ -411,9 +411,16 @@ def score_audition_result(
 
     expected_boundaries = 0
     aligned_boundaries = 0
+    unmeasured_expected_boundaries = 0
     boundary_scores: list[float] = []
     for item in line_metrics:
-        alignment = item.get("pause_alignment") or {}
+        alignment = item.get("pause_alignment")
+        if alignment is None:
+            unmeasured_expected_boundaries += sum(
+                1 for boundary in text_word_boundaries(item.get("text", ""))
+                if boundary["punctuation_expected"]
+            )
+            continue
         expected_boundaries += int(alignment.get("expected_punctuation_boundaries") or 0)
         aligned_boundaries += int(alignment.get("aligned_punctuation_boundaries") or 0)
         for boundary in alignment.get("boundaries") or []:
@@ -426,7 +433,11 @@ def score_audition_result(
             )
             boundary_scores.append(0.70 * detected_score + 0.30 * timing_score)
 
-    if expected_boundaries == 0:
+    if unmeasured_expected_boundaries:
+        acting_score = None
+        acting_coverage = None
+        acting_status = "alignment_not_run"
+    elif expected_boundaries == 0:
         acting_score = 50.0
         acting_coverage = None
         acting_status = "no_expected_punctuation_neutral"
@@ -448,10 +459,11 @@ def score_audition_result(
         "gross_wpm": round(gross_wpm, 2) if gross_wpm is not None else None,
         "pace_error_percent": round(pace_error_percent, 2) if pace_error_percent is not None else None,
         "pace_score": round(pace_score, 2) if pace_score is not None else None,
-        "acting_score": round(acting_score, 2),
+        "acting_score": round(acting_score, 2) if acting_score is not None else None,
         "acting_coverage": round(acting_coverage, 4) if acting_coverage is not None else "",
         "acting_expected_boundaries": expected_boundaries,
         "acting_aligned_boundaries": aligned_boundaries,
+        "acting_unmeasured_boundaries": unmeasured_expected_boundaries,
         "acting_status": acting_status,
         "acting_composite_score": round(acting_composite, 2) if acting_composite is not None else None,
         "audition_score": round(pace_score, 2) if pace_score is not None else None,
