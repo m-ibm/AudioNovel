@@ -805,8 +805,38 @@ def text_word_boundaries(text: str) -> list[dict[str, Any]]:
 
 
 def load_pause_aligner(model_name: str) -> Any:
-    """Load local faster-whisper once for optional word-timed punctuation checks."""
+    """Load Faster-Whisper on MPS when available, otherwise use CPU/int8."""
     from faster_whisper import WhisperModel
+    import ctranslate2
+
+    # Do not rely on device="auto": CTranslate2 deliberately maps that to CPU
+    # on Apple Silicon. Check the CTranslate2 runtime itself, not just whether
+    # this machine has an Apple GPU, because MPS support is build-dependent.
+    get_mps_device_count = getattr(ctranslate2, "get_mps_device_count", None)
+    try:
+        mps_device_count = int(get_mps_device_count()) if callable(get_mps_device_count) else 0
+    except Exception as exc:
+        mps_device_count = 0
+        print(
+            f"WARNING: Could not query CTranslate2 MPS availability ({exc}); falling back to CPU.",
+            file=sys.stderr,
+        )
+
+    if mps_device_count > 0:
+        try:
+            model = WhisperModel(model_name, device="mps", compute_type="auto")
+        except Exception as exc:
+            print(
+                f"WARNING: Faster-Whisper could not initialize on MPS ({exc}); falling back to CPU/int8.",
+                file=sys.stderr,
+            )
+        else:
+            print(
+                f"Using Faster-Whisper {model_name} on MPS ({mps_device_count} device(s), compute_type=auto).",
+                file=sys.stderr,
+            )
+            return model
+
     return WhisperModel(
         model_name,
         device="cpu",
