@@ -86,7 +86,7 @@ Among safe candidates, the script maximizes the minimum chapter distance between
 
 The script uses `pause_defaults.json` to identify expected internal breaks. For the acting cast, it runs local Faster-Whisper word timestamps on **every 1.00 baseline audition**, not just the speed-refined shortlist, so that the 50% acting component is available for every candidate. It also aligns the speed-refined variants for the acting cast. The pace cast does not need word-level alignment for ranking.
 
-This is a diagnostic rather than forced alignment: speech-recognition substitutions or timestamp errors can make individual boundaries unmatched. By default, the script loads Faster-Whisper `base.en` on CPU/int8. If the package/model is unavailable, it stops before Pocket generation and explains the issue. Alignment cannot be skipped because the acting cast depends on it.
+This is a diagnostic rather than forced alignment: speech-recognition substitutions or timestamp errors can make individual boundaries unmatched. By default, the script loads Faster-Whisper `base.en` on Apple MPS when the installed CTranslate2 runtime reports an MPS device, using its automatic compute type (FP16 on MPS). It falls back to CPU/int8 when MPS is unavailable or cannot initialize. On other systems, it uses CPU/int8. If the package/model is unavailable, it stops before Pocket generation and explains the issue. Alignment cannot be skipped because the acting cast depends on it.
 
 ## Outputs
 
