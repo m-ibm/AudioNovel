@@ -1,25 +1,34 @@
 from __future__ import annotations
 
+import csv
+import json
 import tempfile
 import unittest
 import wave
 from array import array
 from pathlib import Path
+from types import SimpleNamespace
 
 from experiments.character_voice_fit import (
-    _rank_percentiles,
     analyze_speakers,
-    reference_speed_options,
+    approved_profiles,
     classify_delivery,
     expected_pause_seconds,
-    representative_lines,
-    select_speaker_rows,
-    reference_speed,
+    minimum_row_gap,
     order_candidates,
-    choose_best_trial,
-    speed_rows_from_cadence,
+    pause_alignment_metrics,
+    reference_speed_options,
+    representative_lines,
+    reusable_actor_is_safe,
+    select_speaker_rows,
+    text_word_boundaries,
     wav_metrics,
     write_outputs,
+)
+from scripts.voice_library.assignment import (
+    canonicalize_speaker_rows,
+    resolve_speaker_aliases,
+    speaker_genders,
 )
 
 
@@ -27,13 +36,26 @@ class CharacterVoiceFitTests(unittest.TestCase):
     def test_classifies_delivery_types(self) -> None:
         self.assertEqual(classify_delivery("Wait here. Keep the door closed."), "B03")
         self.assertEqual(classify_delivery("Who called? When did they arrive?"), "B04")
-        self.assertEqual(classify_delivery("If he arrived before noon, and the meeting was cancelled, why did nobody from the office call the inspector?"), "B05")
+        self.assertEqual(
+            classify_delivery(
+                "If he arrived before noon, and the meeting was cancelled, why did nobody from the office call the inspector?"
+            ),
+            "B05",
+        )
         self.assertEqual(classify_delivery("I thought I knew—well, perhaps not..."), "B06")
         self.assertEqual(classify_delivery("Stop! We have no time!"), "B07")
-        self.assertEqual(classify_delivery("The door stood open, its hinges moved, and the rain came in."), "B02")
-        self.assertEqual(classify_delivery("I suppose I knew it was coming. There had been signs for weeks, small things I had chosen not to notice. It is easier to explain them away when you still believe tomorrow will be different."), "B08")
+        self.assertEqual(
+            classify_delivery("The door stood open, its hinges moved, and the rain came in."),
+            "B02",
+        )
+        self.assertEqual(
+            classify_delivery(
+                "I suppose I knew it was coming. There had been signs for weeks, small things I had chosen not to notice. It is easier to explain them away when you still believe tomorrow will be different."
+            ),
+            "B08",
+        )
 
-    def test_analysis_ignores_existing_voice_actor_column(self) -> None:
+    def test_analysis_ignores_existing_voice_actor_and_has_no_target_wpm(self) -> None:
         rows = [
             {"Speaker": "A", "Text": "Wait here.", "assigned_gender": "male", "voice_actor": "wrong-voice"},
             {"Speaker": "A", "Text": "Why did you leave?", "assigned_gender": "male", "voice_actor": "another-wrong-voice"},
@@ -47,183 +69,243 @@ class CharacterVoiceFitTests(unittest.TestCase):
         self.assertIn("B03", profiles["A"]["delivery_types"])
         self.assertIn("B04", profiles["A"]["delivery_types"])
         self.assertEqual(len(summary), 2)
+        self.assertNotIn("target_gross_wpm", profiles["A"])
+        self.assertNotIn("target_gross_wpm", summary[0])
+        self.assertGreaterEqual(profiles["A"]["expected_internal_pause_seconds"], 0)
 
-    def test_max_speakers_selects_highest_word_counts(self) -> None:
+    def test_aliases_merge_rows_before_role_analysis(self) -> None:
         rows = [
-            {"speaker": "A", "word_count": 10},
-            {"speaker": "B", "word_count": 100},
-            {"speaker": "C", "word_count": 50},
+            {"Speaker": "Narrator", "Text": "The first line.", "assigned_gender": "Male", "voice_actor": "ignored"},
+            {"Speaker": "Inspector Borlú", "Text": "The second line?", "assigned_gender": "Male", "voice_actor": "ignored-too"},
+            {"Speaker": "Other", "Text": "One short line.", "assigned_gender": "Female"},
+        ]
+        alias_map = resolve_speaker_aliases(rows, ["Inspector Borlú=Narrator"])
+        canonical = canonicalize_speaker_rows(rows, alias_map)
+        genders = speaker_genders(canonical)
+        _summary, profiles = analyze_speakers(canonical)
+        self.assertEqual(alias_map["Inspector Borlú"], "Narrator")
+        self.assertEqual(profiles["Narrator"]["line_count"], 2)
+        self.assertEqual(profiles["Narrator"]["word_count"], 7)
+        self.assertEqual(genders["Narrator"], "male")
+        self.assertNotIn("Inspector Borlú", profiles)
+
+    def test_alias_resolution_rejects_unknown_and_conflicting_gender(self) -> None:
+        rows = [
+            {"Speaker": "Narrator", "Text": "Hello.", "assigned_gender": "Female"},
+            {"Speaker": "Inspector Borlú", "Text": "There.", "assigned_gender": "Male"},
+        ]
+        with self.assertRaises(ValueError):
+            resolve_speaker_aliases(rows, ["Unknown=Narrator"])
+        aliases = resolve_speaker_aliases(rows, ["Inspector Borlú=Narrator"])
+        with self.assertRaisesRegex(ValueError, "conflicting assigned_gender"):
+            speaker_genders(canonicalize_speaker_rows(rows, aliases))
+
+    def test_character_smoke_limit_uses_line_count_before_word_count(self) -> None:
+        rows = [
+            {"speaker": "A", "line_count": 100, "word_count": 100},
+            {"speaker": "B", "line_count": 120, "word_count": 50},
+            {"speaker": "C", "line_count": 90, "word_count": 1000},
         ]
         selected = select_speaker_rows(rows, 2)
-        self.assertEqual([row["speaker"] for row in selected], ["B", "C"])
+        self.assertEqual([row["speaker"] for row in selected], ["A", "B"])
         self.assertEqual(len(select_speaker_rows(rows, 0)), 3)
 
-    def test_expected_pause_excludes_final_punctuation(self) -> None:
-        self.assertAlmostEqual(expected_pause_seconds("Wait, stop."), 0.18)
-        self.assertAlmostEqual(expected_pause_seconds("Wait, stop?"), 0.18)
-        self.assertAlmostEqual(expected_pause_seconds("Wait..."), 0.0)
-
-    def test_representative_lines_cover_required_types(self) -> None:
+    def test_representative_lines_cover_delivery_and_diverse_punctuation(self) -> None:
         lines = representative_lines([
-            "Wait here. The door is open, and the lights are still on.",
+            "Wait here.",
+            "The door is open, and the lights are still on.",
             "Where did you go?",
             "I thought I recognised the voice—well, almost recognised it.",
             "If this was planned before midnight, why did nobody tell me what was happening?",
+            "Stop; the building is empty!",
         ])
         kinds = {kind for line in lines for kind in line["line_types"]}
         self.assertIn("short_statement", kinds)
         self.assertIn("long_sentence", kinds)
         self.assertIn("question", kinds)
-        self.assertTrue(any(kind.startswith("punctuation:") for kind in kinds))
+        punctuation_kinds = {kind for kind in kinds if kind.startswith("punctuation:")}
+        self.assertTrue(punctuation_kinds)
+        self.assertLessEqual(len(lines), 5)
+        self.assertEqual(len({line["text"] for line in lines}), len(lines))
         self.assertTrue(all(line["expected_pause_seconds"] >= 0 for line in lines))
 
-    def test_percentile_ranking_is_normalized_and_fastest_is_one(self) -> None:
-        result = _rank_percentiles({"slow": 100.0, "middle": 150.0, "fast": 200.0})
-        self.assertEqual(result["slow"], 0.0)
-        self.assertEqual(result["middle"], 0.5)
-        self.assertEqual(result["fast"], 1.0)
-
-    def test_cadence_rows_build_per_delivery_percentiles(self) -> None:
-        rows = [
-            {"voice_actor": "a", "sample_id": "B03", "gross_wpm": "100"},
-            {"voice_actor": "a", "sample_id": "B03", "gross_wpm": "110"},
-            {"voice_actor": "b", "sample_id": "B03", "gross_wpm": "180"},
-            {"voice_actor": "a", "sample_id": "B04", "gross_wpm": "140"},
-            {"voice_actor": "b", "sample_id": "B04", "gross_wpm": "120"},
-        ]
-        result = speed_rows_from_cadence(rows)
-        self.assertAlmostEqual(result["a"]["B03_gross_wpm"], 105.0)
-        self.assertEqual(result["a"]["B03_speed_percentile"], 0.0)
-        self.assertEqual(result["b"]["B03_speed_percentile"], 1.0)
-        self.assertEqual(result["a"]["B04_speed_percentile"], 1.0)
-        self.assertEqual(result["b"]["B04_speed_percentile"], 0.0)
-
-    def test_candidate_test_order_uses_character_delivery_weights(self) -> None:
-        profile = {
-            "speaker": "questioner",
-            "gender": "female",
-            "target_gross_wpm": 150.0,
-            "delivery_types": {
-                sample: {"target_gross_wpm": 150.0 if sample == "B04" else None}
-                for sample in ("B01", "B02", "B03", "B04", "B05", "B06", "B07", "B08")
-            },
-            "delivery_word_weights": {sample: (100 if sample == "B04" else 0) for sample in
-                                      ("B01", "B02", "B03", "B04", "B05", "B06", "B07", "B08")},
-        }
-        candidates = {
-            "question-fit": {"voice_actor": "question-fit", "gender": "female", "user_rating": 8},
-            "wrong-fit": {"voice_actor": "wrong-fit", "gender": "female", "user_rating": 8},
-            "male": {"voice_actor": "male", "gender": "male", "user_rating": 10},
-            "unbenchmarked": {"voice_actor": "unbenchmarked", "gender": "female", "user_rating": 10},
-        }
-        speed = {
-            "question-fit": {"B04_speed_percentile": 0.5, "B04_gross_wpm": 150},
-            "wrong-fit": {"B04_speed_percentile": 1.0, "B04_gross_wpm": 190},
-            "male": {"B04_speed_percentile": 0.5, "B04_gross_wpm": 150},
-        }
-        quality = {"question-fit": {"machine_quality_percentile": 0.8},
-                   "wrong-fit": {"machine_quality_percentile": 0.8},
-                   "male": {"machine_quality_percentile": 1.0}}
-        ordered = order_candidates(profile, candidates, speed, quality)
-        self.assertEqual(ordered[0]["voice_actor"], "question-fit")
-        self.assertNotIn("male", [row["voice_actor"] for row in ordered])
-        self.assertEqual(ordered[-1]["voice_actor"], "unbenchmarked")
-        self.assertFalse(ordered[-1]["benchmark_order_data_available"])
-        self.assertEqual(ordered[-1]["estimated_reference_speed"], 1.0)
-        self.assertIsNone(ordered[-1]["benchmark_weighted_gross_wpm"])
-        self.assertIn("test_order", ordered[0])
-        self.assertNotIn("rank", ordered[0])
-        self.assertIn("benchmark_order_score", ordered[0])
-        self.assertNotIn("book_trial_score", ordered[0])
-
-    def test_reference_speed_stays_in_80_to_100_percent_band(self) -> None:
-        self.assertEqual(reference_speed(120, 100), 1.0)
-        self.assertEqual(reference_speed(100, 200), 0.8)
-        self.assertEqual(reference_speed(190, 200), 0.95)
-        self.assertEqual(reference_speed_options(0.90, attempts=3), [1.00, 0.90, 0.85])
-        self.assertEqual(reference_speed_options(0.80, attempts=5), [1.00, 0.80, 0.85, 0.90, 0.95])
-        self.assertEqual(reference_speed_options(0.91, attempts=3, refine=False), [1.00])
-        self.assertTrue(all(0.80 <= value <= 1.00 for value in reference_speed_options(0.99, 5)))
-        self.assertEqual(reference_speed_options(0.83, attempts=1), [1.00])
+    def test_fixed_speed_grid_always_starts_with_original_reference(self) -> None:
+        self.assertEqual(
+            reference_speed_options(attempts=5),
+            [1.00, 0.95, 0.90, 0.85, 0.80],
+        )
+        self.assertEqual(
+            reference_speed_options(attempts=3),
+            [1.00, 0.95, 0.90],
+        )
+        self.assertEqual(reference_speed_options(attempts=1), [1.00])
+        self.assertEqual(reference_speed_options(attempts=3, refine=False), [1.00])
         with self.assertRaises(ValueError):
-            reference_speed_options(0.90, attempts=6)
+            reference_speed_options(attempts=6)
 
-    def test_original_reference_wins_unless_variant_is_materially_better(self) -> None:
-        trials = [
-            {"reference_speed": 1.00, "trial_score": 0.200},
-            {"reference_speed": 0.90, "trial_score": 0.196},
-            {"reference_speed": 0.85, "trial_score": 0.180},
-        ]
-        self.assertEqual(choose_best_trial(trials, 0.05)["reference_speed"], 1.00)
-        self.assertEqual(choose_best_trial(trials, 0.04)["reference_speed"], 0.85)
-        self.assertIsNone(choose_best_trial([
-            {"reference_speed": 0.90, "trial_score": 0.10},
-        ]))
+    def test_static_user_rating_cast_order_uses_assign_voices_tiers(self) -> None:
+        profile = {"speaker": "role", "gender": "male"}
+        candidates = {
+            "vctk-9": {
+                "voice_actor": "vctk-9", "gender": "male",
+                "priority_tier": "vctk_rating_9", "user_rating": 9,
+            },
+            "train-original": {
+                "voice_actor": "train-original", "gender": "male",
+                "priority_tier": "train_original", "user_rating": 0,
+            },
+            "vctk-8": {
+                "voice_actor": "vctk-8", "gender": "male",
+                "priority_tier": "vctk_rating_8", "user_rating": 8,
+            },
+            "female": {
+                "voice_actor": "female", "gender": "female",
+                "priority_tier": "vctk_rating_9", "user_rating": 9,
+            },
+            "unknown": {
+                "voice_actor": "unknown", "gender": "unknown",
+                "priority_tier": "vctk_rating_9", "user_rating": 9,
+            },
+        }
+        ordered = order_candidates(profile, candidates, {}, "user_rating")
+        self.assertEqual(
+            [item["voice_actor"] for item in ordered],
+            ["vctk-9", "train-original", "vctk-8"],
+        )
+        self.assertEqual([item["static_rank"] for item in ordered], [1, 2, 3])
 
-    def test_outputs_persist_profile_rankings_and_auditions(self) -> None:
+    def test_machine_quality_cast_order_uses_rank_and_unranked_fallback(self) -> None:
+        profile = {"speaker": "role", "gender": "female"}
+        candidates = {
+            "measured-2": {
+                "voice_actor": "measured-2", "gender": "female",
+                "priority_tier": "other_approved", "user_rating": 9,
+            },
+            "measured-1": {
+                "voice_actor": "measured-1", "gender": "female",
+                "priority_tier": "other_approved", "user_rating": 7,
+            },
+            "unranked": {
+                "voice_actor": "unranked", "gender": "female",
+                "priority_tier": "other_approved", "user_rating": 9,
+            },
+        }
+        quality = {
+            "measured-2": {"machine_quality_rank": 2},
+            "measured-1": {"machine_quality_rank": 1},
+        }
+        ordered = order_candidates(profile, candidates, quality, "machine_quality")
+        self.assertEqual(
+            [item["voice_actor"] for item in ordered],
+            ["measured-1", "measured-2", "unranked"],
+        )
+
+    def test_approved_roster_includes_approved_pocket_and_local_train_controls(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
-            output_dir = Path(temp)
-            speaker_rows = [{
-                "speaker": "A",
-                "line_count": 1,
-                "word_count": 4,
-                "gender": "female",
-                "target_gross_wpm": 150.0,
-            }]
-            profiles = {"A": {"speaker": "A", "word_count": 4}}
-            test_order = {"A": [{
-                "speaker": "A",
-                "test_order": 1,
-                "voice_actor": "vctk-p232",
-                "benchmark_order_score": 0.9,
-                "estimated_reference_speed": 0.8,
-            }]}
-            auditions = [{
-                "speaker": "A",
-                "candidate_test_order": 1,
-                "voice_actor": "vctk-p232",
-                "phase": "baseline",
-                "reference_speed": 1.00,
-                "try_number": 1,
-                "line_id": "A01",
-                "line_types": "short_statement",
-                "text": "Wait here.",
-                "output_file": "auditions/A/vctk-p232/tempo_1.00/A01.wav",
-                "status": "generated",
-                "duration_seconds": 1.5,
-                "estimated_internal_pause_seconds": 0.0,
-                "expected_internal_pause_seconds": 0.0,
-                "gross_wpm": 80.0,
-                "articulation_wpm": 80.0,
-                "trial_score": 0.1,
-                "error": "",
-            }]
-            results = {"script_version": 2}
-            write_outputs(output_dir, speaker_rows, profiles, test_order, None, auditions, results)
-            self.assertFalse((output_dir / "candidate_rankings.csv").exists())
-            with (output_dir / "results.json").open(encoding="utf-8") as handle:
-                saved = __import__("json").load(handle)
-            self.assertNotIn("candidate_rankings", saved)
-            self.assertEqual(saved["candidate_test_order"]["A"][0]["voice_actor"], "vctk-p232")
-            self.assertEqual(saved["auditions"][0]["text"], "Wait here.")
-            with (output_dir / "candidate_test_order.csv").open(encoding="utf-8-sig", newline="") as handle:
-                order_rows = list(__import__("csv").DictReader(handle))
-            self.assertEqual(order_rows[0]["voice_actor"], "vctk-p232")
-            measured_rankings = {"A": [{
-                "speaker": "A",
-                "rank": 1,
-                "voice_actor": "vctk-p232",
-                "book_trial_score": 0.1,
-                "best_reference_speed": 1.00,
-                "render_status": "measured",
-            }]}
-            write_outputs(output_dir, speaker_rows, profiles, test_order, measured_rankings, auditions, results)
-            with (output_dir / "candidate_rankings.csv").open(encoding="utf-8-sig", newline="") as handle:
-                ranking_rows = list(__import__("csv").DictReader(handle))
-            self.assertEqual(ranking_rows[0]["voice_actor"], "vctk-p232")
-            with (output_dir / "auditions.csv").open(encoding="utf-8-sig", newline="") as handle:
-                audition_rows = list(__import__("csv").DictReader(handle))
-            self.assertEqual(audition_rows[0]["status"], "generated")
+            root = Path(temp)
+            (root / "legacy" / "train_atkins.F").mkdir(parents=True)
+            (root / "legacy" / "train_atkins.F" / "ref.wav").write_bytes(b"RIFF")
+            registry = {
+                "engines": {"pocket": {"assignment_ready_profile_ids": ["approved-male"]}},
+                "profiles": {
+                    "approved-male": {
+                        "profile_type": "external",
+                        "engines": {"pocket": {
+                            "assignment_ready": True,
+                            "generation_test": "passed",
+                            "user_review": "approved",
+                        }},
+                        "source": {"pool": "vctk", "assignment_permitted": True},
+                        "user_assessments": {"pocket": {"perceived_gender": "male", "rating": 9}},
+                        "reference": {
+                            "url": "https://example.invalid/ref.wav",
+                            "sha256": "abc",
+                            "local_path": "cache/approved-male/ref.wav",
+                        },
+                    },
+                    "train_atkins.F": {
+                        "profile_type": "legacy",
+                        "engines": {"pocket": {
+                            "assignment_ready": False,
+                            "generation_test": "not_run",
+                            "user_review": "pending",
+                        }},
+                        "source": {
+                            "pool": "legacy",
+                            "assignment_permitted": False,
+                            "usage_status": "hold_pending_provenance_review",
+                        },
+                        "reference": {"local_path": "legacy/train_atkins.F"},
+                    },
+                    "rejected": {
+                        "profile_type": "external",
+                        "engines": {"pocket": {
+                            "assignment_ready": False,
+                            "generation_test": "failed",
+                            "user_review": "rejected",
+                        }},
+                        "source": {"assignment_permitted": True},
+                    },
+                },
+            }
+            path = root / "voice_registry.json"
+            path.write_text(json.dumps(registry), encoding="utf-8")
+            candidates = approved_profiles(path, root)
+            self.assertEqual(set(candidates), {"approved-male", "train_atkins.F"})
+            self.assertEqual(candidates["train_atkins.F"]["gender"], "female")
+            self.assertFalse(candidates["train_atkins.F"]["assignment_permitted"])
+            self.assertEqual(
+                candidates["train_atkins.F"]["usage_status"],
+                "hold_pending_provenance_review",
+            )
+
+    def test_minimum_row_gap_controls_minor_role_reuse(self) -> None:
+        self.assertEqual(minimum_row_gap([1, 20], [4, 25]), 3)
+        assigned = {"vctk-p240": ["Lead"]}
+        positions = {"Lead": [1, 20], "Minor-close": [4, 25], "Minor-far": [60]}
+        safe, gap, roles = reusable_actor_is_safe(
+            "vctk-p240", "Minor-close", assigned, positions, 5
+        )
+        self.assertFalse(safe)
+        self.assertEqual(gap, 3)
+        self.assertEqual(roles, ["Lead"])
+        safe, gap, _ = reusable_actor_is_safe(
+            "vctk-p240", "Minor-far", assigned, positions, 5
+        )
+        self.assertTrue(safe)
+        self.assertEqual(gap, 40)
+
+    def test_word_boundaries_attach_pause_budget_to_internal_punctuation(self) -> None:
+        boundaries = text_word_boundaries("Wait, stop; now!")
+        self.assertEqual(
+            [(b["left_word"], b["right_word"], b["expected_pause_ms"]) for b in boundaries],
+            [("Wait", "stop", 180), ("stop", "now", 240)],
+        )
+        self.assertAlmostEqual(expected_pause_seconds("Wait, stop."), 0.18)
+        self.assertAlmostEqual(expected_pause_seconds("Wait..."), 0.0)
+
+    def test_word_timestamp_pause_alignment_checks_punctuation_locations(self) -> None:
+        class FakeModel:
+            def transcribe(self, _wav, **kwargs):
+                self.assert_word_timestamps = kwargs.get("word_timestamps")
+                timed = [
+                    SimpleNamespace(word="Wait", start=0.0, end=0.50),
+                    SimpleNamespace(word="stop", start=0.72, end=1.00),
+                    SimpleNamespace(word="now", start=1.05, end=1.30),
+                ]
+                return ([SimpleNamespace(words=timed)], SimpleNamespace())
+
+        model = FakeModel()
+        with tempfile.TemporaryDirectory() as temp:
+            wav = Path(temp) / "test.wav"
+            wav.write_bytes(b"fake wav path is not read by fake ASR")
+            result = pause_alignment_metrics(model, wav, "Wait, stop now.")
+        self.assertTrue(model.assert_word_timestamps)
+        self.assertEqual(result["expected_punctuation_boundaries"], 1)
+        self.assertEqual(result["aligned_punctuation_boundaries"], 1)
+        self.assertEqual(result["pause_detected_at_expected_boundaries"], 1)
+        self.assertEqual(result["unexpected_pause_count"], 0)
+        self.assertEqual(result["boundaries"][0]["actual_pause_ms"], 220.0)
 
     def test_wav_metrics_detects_a_bounded_internal_pause(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
@@ -242,6 +324,61 @@ class CharacterVoiceFitTests(unittest.TestCase):
             self.assertGreaterEqual(measured["estimated_internal_pause_seconds"], 0.20)
             self.assertLessEqual(measured["estimated_internal_pause_seconds"], 0.30)
             self.assertGreater(measured["gross_wpm"], 0)
+
+    def test_outputs_keep_test_order_auditions_and_two_cast_suggestions(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp)
+            speaker_rows = [{
+                "speaker": "Narrator", "line_count": 2, "word_count": 7,
+                "gender": "male", "expected_internal_pause_seconds": 0.18,
+            }]
+            profiles = {"Narrator": {"speaker": "Narrator", "line_count": 2, "word_count": 7}}
+            test_order = [{
+                "cast_priority": "user_rating", "speaker": "Narrator",
+                "role_order": 1, "line_count": 2, "word_count": 7,
+                "gender": "male", "test_order": 1, "voice_actor": "vctk-p292",
+                "static_rank": 1, "priority_tier": "vctk_rating_9",
+                "user_rating": 9, "baseline_status": "complete",
+            }]
+            auditions = [{
+                "speaker": "Narrator", "cast_priorities": "user_rating",
+                "candidate_test_order": 1, "voice_actor": "vctk-p292",
+                "phase": "baseline", "reference_speed": 1.0,
+                "line_id": "A01", "line_types": "short_statement",
+                "text": "Wait here.", "output_file": "auditions/Narrator/vctk-p292/tempo_1.00/A01.wav",
+                "status": "generated", "generation_seconds": 0.8,
+                "gross_wpm": 150.0, "pause_alignment_status": "ok",
+                "pause_alignment_json": "{\"pause_detected_at_expected_boundaries\": 1}",
+            }]
+            casts = [
+                {
+                    "cast_priority": "user_rating", "role_order": 1,
+                    "speaker": "Narrator", "voice_actor": "vctk-p292",
+                    "assignment_kind": "unique", "assignment_permitted": True,
+                    "usage_status": "",
+                },
+                {
+                    "cast_priority": "machine_quality", "role_order": 1,
+                    "speaker": "Narrator", "voice_actor": "vctk-p232",
+                    "assignment_kind": "unique", "assignment_permitted": True,
+                    "usage_status": "",
+                },
+            ]
+            stale = output / "candidate_rankings.csv"
+            stale.write_text("stale", encoding="utf-8")
+            results = {"script_version": 3}
+            write_outputs(output, speaker_rows, profiles, test_order, auditions, casts, results)
+
+            self.assertTrue((output / "candidate_test_order.csv").exists())
+            self.assertTrue((output / "auditions.csv").exists())
+            self.assertTrue((output / "cast_suggestions.csv").exists())
+            self.assertFalse(stale.exists())
+            saved = json.loads((output / "results.json").read_text(encoding="utf-8"))
+            self.assertEqual(len(saved["cast_suggestions"]), 2)
+            self.assertEqual(saved["auditions"][0]["reference_speed"], 1.0)
+            with (output / "cast_suggestions.csv").open(encoding="utf-8-sig", newline="") as handle:
+                rows = list(csv.DictReader(handle))
+            self.assertEqual({row["cast_priority"] for row in rows}, {"user_rating", "machine_quality"})
 
 
 if __name__ == "__main__":
