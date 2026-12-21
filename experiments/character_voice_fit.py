@@ -1044,8 +1044,7 @@ def main() -> int:
         })
         if not actor_ids:
             raise RuntimeError(
-                "No gender-compatible approved Pocket candidates with benchmark measurements "
-                "were available to audition."
+                "No gender-compatible approved Pocket candidates were available to audition."
             )
 
         base_assets = prepare_reference_assets(
