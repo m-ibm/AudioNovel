@@ -98,7 +98,7 @@ class CharacterVoiceFitTests(unittest.TestCase):
         self.assertEqual(result["a"]["B04_speed_percentile"], 1.0)
         self.assertEqual(result["b"]["B04_speed_percentile"], 0.0)
 
-    def test_candidate_ranking_uses_character_delivery_weights(self) -> None:
+    def test_candidate_test_order_uses_character_delivery_weights(self) -> None:
         profile = {
             "speaker": "questioner",
             "gender": "female",
@@ -114,6 +114,7 @@ class CharacterVoiceFitTests(unittest.TestCase):
             "question-fit": {"voice_actor": "question-fit", "gender": "female", "user_rating": 8},
             "wrong-fit": {"voice_actor": "wrong-fit", "gender": "female", "user_rating": 8},
             "male": {"voice_actor": "male", "gender": "male", "user_rating": 10},
+            "unbenchmarked": {"voice_actor": "unbenchmarked", "gender": "female", "user_rating": 10},
         }
         speed = {
             "question-fit": {"B04_speed_percentile": 0.5, "B04_gross_wpm": 150},
@@ -126,6 +127,10 @@ class CharacterVoiceFitTests(unittest.TestCase):
         ordered = order_candidates(profile, candidates, speed, quality)
         self.assertEqual(ordered[0]["voice_actor"], "question-fit")
         self.assertNotIn("male", [row["voice_actor"] for row in ordered])
+        self.assertEqual(ordered[-1]["voice_actor"], "unbenchmarked")
+        self.assertFalse(ordered[-1]["benchmark_order_data_available"])
+        self.assertEqual(ordered[-1]["estimated_reference_speed"], 1.0)
+        self.assertIsNone(ordered[-1]["benchmark_weighted_gross_wpm"])
         self.assertIn("test_order", ordered[0])
         self.assertNotIn("rank", ordered[0])
         self.assertIn("benchmark_order_score", ordered[0])
