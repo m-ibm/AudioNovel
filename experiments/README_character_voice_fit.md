@@ -73,11 +73,11 @@ All measurements are recorded per line and per speed: generation time, WAV durat
 
 ## Punctuation-to-pause checks
 
-The experiment uses the configured durations in `pause_defaults.json` to identify expected internal breaks in the source text. For each speed-refined excerpt, local `faster-whisper` word timestamps are aligned to the source words. The report checks whether a measurable gap follows the word before punctuation (for example, at a comma), compares actual and expected gap durations, and identifies long gaps that do not correspond to source punctuation.
+The experiment uses the configured durations in `pause_defaults.json` to identify expected internal breaks in the source text. For **every 1.00 baseline excerpt** and every speed-refined excerpt, local `faster-whisper` word timestamps are aligned to the source words. The report checks whether a measurable gap follows the word before punctuation (for example, at a comma), compares actual and expected gap durations, and identifies long gaps that do not correspond to source punctuation.
 
 This is a word-timing diagnostic, not perfect forced alignment: ASR word substitutions or timestamp errors can make individual boundaries unmatched. The full alignment detail is kept in `auditions.csv` as JSON and in `results.json`. Whole-clip silence detection is also retained as a separate approximate measurement.
 
-By default, the experiment attempts to load `faster-whisper` model `base.en` on CPU/int8. If the package/model is unavailable, it warns and continues with whole-clip silence metrics only. Use `--skip-pause-alignment` to disable word-timestamp checks explicitly.
+By default, the experiment loads `faster-whisper` model `base.en` on CPU/int8. If the package or model is unavailable, the run stops before Pocket generation and reports how to resolve it; it does not silently claim the punctuation check was completed. Use `--skip-pause-alignment` only when you explicitly want a run with whole-clip silence metrics but no punctuation-location check.
 
 ## Outputs
 
