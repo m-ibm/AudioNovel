@@ -931,8 +931,9 @@ def write_outputs(
         "gender", "test_order", "voice_actor", "candidate_order", "profile_type",
         "source_pool", "assignment_permitted", "usage_status", "user_rating",
         "baseline_status", "baseline_gross_wpm", "baseline_score",
-        "baseline_pace_score", "baseline_acting_score",
+        "baseline_pace_score", "baseline_acting_score", "baseline_acting_status",
         "best_gross_wpm", "best_score", "best_pace_score", "best_acting_score",
+        "best_acting_status",
         "best_speed", "speed_refined", "speed_trials",
     ])
     write_csv(output_dir / "auditions.csv", auditions, [
@@ -942,7 +943,8 @@ def write_outputs(
         "duration_seconds", "estimated_internal_pause_seconds",
         "expected_internal_pause_seconds", "gross_wpm", "articulation_wpm",
         "target_wpm", "audition_score", "pace_score", "acting_score",
-        "acting_coverage", "acting_composite_score", "scoring_mode",
+        "acting_coverage", "acting_composite_score", "acting_status",
+        "acting_unmeasured_boundaries", "scoring_mode",
         "pause_alignment_status", "pause_alignment_json", "error",
     ])
     write_csv(output_dir / "cast_suggestions.csv", casts, [
@@ -952,7 +954,7 @@ def write_outputs(
         "source_attribution", "source_citation", "assignment_permitted",
         "usage_status", "assignment_kind", "auditioned_for_this_role",
         "audition_score", "pace_score", "acting_score", "acting_composite_score",
-        "scoring_mode", "score_source_speaker", "gross_wpm", "target_wpm",
+        "acting_coverage", "acting_status", "scoring_mode", "score_source_speaker", "gross_wpm", "target_wpm",
         "selected_reference_speed", "reuse_source_speakers",
         "minimum_reuse_chapter_gap", "available_voice_count",
     ])
@@ -1304,6 +1306,8 @@ def main() -> int:
                     "acting_score": existing.get("acting_score", ""),
                     "acting_coverage": existing.get("acting_coverage", ""),
                     "acting_composite_score": existing.get("acting_composite_score", ""),
+                    "acting_status": existing.get("acting_status", ""),
+                    "acting_unmeasured_boundaries": existing.get("acting_unmeasured_boundaries", ""),
                     "scoring_mode": "pace_and_acting_components",
                 })
             return existing
@@ -1437,6 +1441,8 @@ def main() -> int:
             record["acting_score"] = result.get("acting_score", "")
             record["acting_coverage"] = result.get("acting_coverage", "")
             record["acting_composite_score"] = result.get("acting_composite_score", "")
+            record["acting_status"] = result.get("acting_status", "")
+            record["acting_unmeasured_boundaries"] = result.get("acting_unmeasured_boundaries", "")
             record["scoring_mode"] = "pace_and_acting_components"
         render_cache[cache_key] = result
         return result
@@ -1503,6 +1509,7 @@ def main() -> int:
                         "baseline_score": score_for_cast(baseline_by_actor[actor], priority).get("audition_score", ""),
                         "baseline_pace_score": baseline_by_actor[actor].get("pace_score", ""),
                         "baseline_acting_score": baseline_by_actor[actor].get("acting_score", ""),
+                        "baseline_acting_status": baseline_by_actor[actor].get("acting_status", ""),
                         "best_gross_wpm": baseline_by_actor[actor].get("gross_wpm", ""),
                         "best_score": score_for_cast(baseline_by_actor[actor], priority).get("audition_score", ""),
                         "best_pace_score": baseline_by_actor[actor].get("pace_score", ""),
@@ -1585,6 +1592,7 @@ def main() -> int:
                     entry["best_score"] = best.get("audition_score", "")
                     entry["best_pace_score"] = best.get("pace_score", "")
                     entry["best_acting_score"] = best.get("acting_score", "")
+                    entry["best_acting_status"] = best.get("acting_status", "")
                     entry["best_speed"] = best.get("reference_speed", 1.0)
 
                 selected = None
@@ -1710,6 +1718,8 @@ def main() -> int:
                     "pace_score": selected_result.get("pace_score", ""),
                     "acting_score": selected_result.get("acting_score", ""),
                     "acting_composite_score": selected_result.get("acting_composite_score", ""),
+                    "acting_coverage": selected_result.get("acting_coverage", ""),
+                    "acting_status": selected_result.get("acting_status", ""),
                     "scoring_mode": selected_result.get("scoring_mode", ""),
                     "score_source_speaker": (
                         speaker if assignment_kind == "unique_audition_score"
