@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import array
 import csv
+import difflib
 import json
 import math
 import re
@@ -26,7 +27,16 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
-SCRIPT_VERSION = 2
+from scripts.voice_library.assignment import (
+    TIER_ORDER,
+    canonicalize_speaker_rows,
+    profile_gender,
+    profile_tier,
+    resolve_speaker_aliases,
+    speaker_genders,
+)
+
+SCRIPT_VERSION = 3
 SAMPLE_IDS = [f"B{i:02d}" for i in range(1, 9)]
 CATEGORY_NAMES = {
     "B01": "neutral_narration_paragraph",
@@ -177,7 +187,7 @@ def expected_pause_seconds(text: str, include_terminal: bool = False) -> float:
 
 
 def select_speaker_rows(rows: list[dict[str, Any]], max_speakers: int = 0) -> list[dict[str, Any]]:
-    """Keep all speakers, or the highest-word-count speakers for a smoke run."""
+    """Keep all characters, or the highest-line-count characters for a smoke run."""
     if max_speakers < 0:
         raise ValueError("max_speakers cannot be negative")
     if max_speakers == 0:
@@ -186,11 +196,14 @@ def select_speaker_rows(rows: list[dict[str, Any]], max_speakers: int = 0) -> li
         str(row["speaker"])
         for row in sorted(
             rows,
-            key=lambda item: (-int(item.get("word_count", 0)), str(item.get("speaker", "")).casefold()),
+            key=lambda item: (
+                -int(item.get("line_count", 0)),
+                -int(item.get("word_count", 0)),
+                str(item.get("speaker", "")).casefold(),
+            ),
         )[:max_speakers]
     }
-    return [row for row in rows if str(row["speaker"]) in selected]
-
+    return [row for row in rows if str(row.get("speaker", "")) in selected]
 
 def speaker_gender(rows: list[dict[str, str]]) -> dict[str, str]:
     votes: dict[str, Counter[str]] = defaultdict(Counter)
@@ -435,7 +448,7 @@ def load_quality(path: Path) -> dict[str, dict[str, float]]:
         if not actor:
             continue
         item: dict[str, float] = {}
-        for field in ("machine_quality_percentile", "user_rating"):
+        for field in ("machine_quality_percentile", "user_rating", "machine_quality_rank"):
             try:
                 value = float(row.get(field) or "")
             except ValueError:
@@ -446,120 +459,88 @@ def load_quality(path: Path) -> dict[str, dict[str, float]]:
             result[actor] = item
     return result
 
-
 def approved_profiles(registry_path: Path) -> dict[str, dict[str, Any]]:
     data = json.loads(registry_path.read_text(encoding="utf-8"))
     profiles = data.get("profiles", {})
-    result = {}
+    result: dict[str, dict[str, Any]] = {}
     for actor in data.get("engines", {}).get("pocket", {}).get("assignment_ready_profile_ids", []):
         profile = profiles.get(actor)
         if not isinstance(profile, dict):
             continue
         state = profile.get("engines", {}).get("pocket", {})
         source = profile.get("source", {})
-        if (
+        if not (
             state.get("assignment_ready") is True
             and state.get("generation_test") == "passed"
             and state.get("user_review") == "approved"
             and source.get("assignment_permitted", True) is not False
         ):
-            assessment = profile.get("user_assessments", {}).get("pocket", {})
-            gender = str(assessment.get("perceived_gender") or "").strip().casefold()
-            result[actor] = {
-                "voice_actor": actor,
-                "gender": gender if gender in {"male", "female"} else "unknown",
-                "user_rating": float(assessment.get("rating") or 0),
-                "source_license": source.get("license", ""),
-                "source_attribution": source.get("attribution", ""),
-                "source_citation": source.get("citation", ""),
-                "reference": profile.get("reference", {}),
-            }
+            continue
+        assessment = profile.get("user_assessments", {}).get("pocket", {})
+        gender = profile_gender(actor, profile, "pocket") or "unknown"
+        result[actor] = {
+            "voice_actor": actor,
+            "gender": gender,
+            "user_rating": float(assessment.get("rating") or 0),
+            "priority_tier": profile_tier(actor, profile),
+            "profile_type": profile.get("profile_type", ""),
+            "source_pool": source.get("pool", ""),
+            "source_priority": source.get("assignment_priority", 1),
+            "source_license": source.get("license", ""),
+            "source_attribution": source.get("attribution", ""),
+            "source_citation": source.get("citation", ""),
+            "reference": profile.get("reference", {}),
+        }
     return result
 
-
-def order_candidates(profile: dict[str, Any], candidates: dict[str, dict[str, Any]],
-                    speed: dict[str, dict[str, float]],
-                    quality: dict[str, dict[str, float]],
-                    target_percentile: float = 0.50) -> list[dict[str, Any]]:
-    """Order candidates for audition using prior benchmark data; this is not a book ranking."""
-    weights = profile["delivery_word_weights"]
-    total = sum(weights.values())
-    if total <= 0:
-        weights = {key: 1 for key in SAMPLE_IDS}
-        total = len(SAMPLE_IDS)
-    ordered: list[dict[str, Any]] = []
+def order_candidates(
+    profile: dict[str, Any],
+    candidates: dict[str, dict[str, Any]],
+    quality: dict[str, dict[str, float]],
+    priority: str = "user_rating",
+) -> list[dict[str, Any]]:
+    """Order actors by static voice information, not by cadence from another test."""
+    if priority not in {"user_rating", "machine_quality"}:
+        raise ValueError("priority must be user_rating or machine_quality")
     role_gender = profile.get("gender", "unknown")
+    ordered: list[dict[str, Any]] = []
     for actor, candidate in candidates.items():
-        if role_gender in {"male", "female"} and candidate["gender"] not in {role_gender, "unknown"}:
+        # Match the production assignment contract: unknown-gender references
+        # are not silently treated as either male or female.
+        if role_gender in {"male", "female"} and candidate.get("gender") != role_gender:
             continue
-        metrics = speed.get(actor, {})
-        fit_parts = []
-        available_weight = 0.0
-        speed_weight = 0.0
-        weighted_speed_wpm = 0.0
-        for sample in SAMPLE_IDS:
-            weight = float(weights.get(sample, 0))
-            if not weight:
-                continue
-            rate = metrics.get(f"{sample}_gross_wpm")
-            if rate is None or rate <= 0:
-                continue
-            category_target = profile["delivery_types"][sample].get("target_gross_wpm")
-            if category_target is None or category_target <= 0:
-                continue
-            percentile = metrics.get(f"{sample}_speed_percentile", target_percentile)
-            percentile_fit = max(0.0, 1.0 - abs(percentile - target_percentile) / 0.5)
-            pace_fit = max(0.0, 1.0 - abs(math.log(rate / category_target)) / math.log(2.0))
-            fit_parts.append((weight, 0.75 * pace_fit + 0.25 * percentile_fit))
-            available_weight += weight
-            speed_weight += weight
-            weighted_speed_wpm += weight * rate
-        has_benchmark_data = available_weight > 0 and speed_weight > 0
-        cadence_fit = (
-            sum(weight * value for weight, value in fit_parts) / available_weight
-            if has_benchmark_data else 0.0
-        )
-        quality_info = quality.get(actor, {})
-        quality_fit = quality_info.get("machine_quality_percentile", 0.5)
-        rating = quality_info.get("user_rating", candidate.get("user_rating", 0))
-        if rating <= 0:
-            rating = candidate.get("user_rating", 0)
-        rating_fit = min(1.0, max(0.0, rating / 10.0))
-        order_score = 0.65 * cadence_fit + 0.25 * quality_fit + 0.10 * rating_fit
+        info = quality.get(actor, {})
+        quality_rank = info.get("machine_quality_rank")
+        quality_pct = info.get("machine_quality_percentile", 0.0)
+        rating = info.get("user_rating", candidate.get("user_rating", 0.0))
+        tier = candidate.get("priority_tier", "other_approved")
+        tier_rank = TIER_ORDER.index(tier) if tier in TIER_ORDER else len(TIER_ORDER)
         ordered.append({
+            **candidate,
             "speaker": profile["speaker"],
-            "test_order": 0,
-            "voice_actor": actor,
-            "gender": candidate["gender"],
-            "benchmark_order_score": round(order_score, 6),
-            "benchmark_cadence_fit": round(cadence_fit, 6),
-            "machine_quality_percentile": round(quality_fit, 6),
+            "priority": priority,
+            "priority_tier": tier,
+            "machine_quality_rank": quality_rank,
+            "machine_quality_percentile": quality_pct,
             "user_rating": rating,
-            "benchmark_weighted_gross_wpm": (
-                round(weighted_speed_wpm / speed_weight, 2) if has_benchmark_data else None
-            ),
-            "target_gross_wpm": profile["target_gross_wpm"],
-            "benchmark_order_data_available": has_benchmark_data,
-            "estimated_reference_speed": round(reference_speed(
-                profile["target_gross_wpm"], weighted_speed_wpm / speed_weight
-            ) if has_benchmark_data else 1.0, 2),
-            "source_license": candidate.get("source_license", ""),
-            "source_attribution": candidate.get("source_attribution", ""),
-            "source_citation": candidate.get("source_citation", ""),
-            "delivery_weights": {
-                sample: round(float(weights.get(sample, 0)) / total, 5)
-                for sample in SAMPLE_IDS
-            },
+            "tier_rank": tier_rank,
         })
-    ordered.sort(key=lambda row: (
-        not row["benchmark_order_data_available"],
-        -row["benchmark_order_score"],
-        -row["benchmark_cadence_fit"],
-        -row["machine_quality_percentile"],
-        row["voice_actor"],
-    ))
-    for index, row in enumerate(ordered, start=1):
-        row["test_order"] = index
+    if priority == "user_rating":
+        ordered.sort(key=lambda item: (
+            item["tier_rank"],
+            -item["user_rating"],
+            -item["machine_quality_percentile"],
+            item["voice_actor"].casefold(),
+        ))
+    else:
+        ordered.sort(key=lambda item: (
+            item["machine_quality_rank"] is None,
+            item["machine_quality_rank"] if item["machine_quality_rank"] is not None else math.inf,
+            -item["user_rating"],
+            item["voice_actor"].casefold(),
+        ))
+    for index, item in enumerate(ordered, start=1):
+        item["static_rank"] = index
     return ordered
 
 def reference_speed(target_gross_wpm: float, benchmark_gross_wpm: float) -> float:
@@ -570,27 +551,16 @@ def reference_speed(target_gross_wpm: float, benchmark_gross_wpm: float) -> floa
     return min(MAX_REFERENCE_SPEED, max(MIN_REFERENCE_SPEED, target_gross_wpm / benchmark_gross_wpm))
 
 
-REFERENCE_SPEED_GRID = (0.80, 0.85, 0.90, 0.95, 1.00)
+REFERENCE_SPEED_GRID = (1.00, 0.95, 0.90, 0.85, 0.80)
 
 
-def reference_speed_options(base: float, attempts: int = 3, refine: bool = True) -> list[float]:
-    """Return trial tempos with the original 1.00 reference always first.
-
-    attempts is the total number of tempos, including the mandatory 1.00
-    baseline. Additional tempos are selected nearest to the benchmark estimate.
-    """
+def reference_speed_options(base: float = 1.00, attempts: int = 5, refine: bool = True) -> list[float]:
+    """Return the fixed, fair comparison grid with the original reference first."""
     if not 1 <= attempts <= MAX_TRIES_LIMIT:
         raise ValueError(f"attempts must be between 1 and {MAX_TRIES_LIMIT}")
-    values = [1.00]
-    if not refine or attempts == 1:
-        return values
-    alternatives = sorted(
-        (speed for speed in REFERENCE_SPEED_GRID if speed < 0.999),
-        key=lambda speed: (abs(speed - base), speed),
-    )
-    values.extend(alternatives[:attempts - 1])
-    return values
-
+    if not refine:
+        return [1.00]
+    return list(REFERENCE_SPEED_GRID[:attempts])
 
 def choose_best_trial(
     attempts: list[dict[str, Any]],
