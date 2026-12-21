@@ -1108,10 +1108,12 @@ def main() -> int:
             "reference controls; provenance status is recorded per voice."
         ),
         "role_gender_counts": dict(role_gender_counts),
-        "cast_policy": "Single greedy whole-book cast selected by measured audition_score.",
+        "cast_policy": "Two independent greedy whole-book casts: pace-only gross-WPM score and 50/50 pace-plus-punctuation acting score.",
         "target_wpm": args.target_wpm,
         "wpm_measurement": "Gross WPM = source words / full WAV duration; pauses are included.",
-        "score_formula": "max(0, 100 * (1 - abs(gross_wpm - target_wpm) / target_wpm)).",
+        "pace_score_formula": "max(0, 100 * (1 - abs(gross_wpm - target_wpm) / target_wpm)).",
+        "acting_score_formula": "Expected punctuation boundaries are scored by alignment coverage multiplied by the mean of 70% pause-detected score and 30% pause-duration fit; neutral 50 when sample has no internal punctuation.",
+        "acting_cast_formula": "0.5 * pace_score + 0.5 * acting_score.",
         "important_role_percent": args.important_role_percent,
         "minor_sample_lines": args.minor_sample_lines,
         "major_refine_top": args.major_refine_top,
@@ -1127,7 +1129,8 @@ def main() -> int:
             "stage_1": "All still-unassigned, gender-matched eligible Pocket references receive a 1.00 baseline for the current role.",
             "important_roles": "At or above the importance threshold: up to five excerpts; the three highest baseline scores get a five-speed comparison.",
             "minor_roles": "Below the threshold: one excerpt by default (optionally two); only the top baseline scorer gets a two-speed comparison.",
-            "cast": "One whole-book cast is assigned in descending role line-count order using the highest measured audition_score. Static profile tiers are not used.",
+            "cast": "Two independent whole-book casts are assigned in descending role line-count order: pace uses gross-WPM fit; acting uses 50% pace plus 50% punctuation-to-pause alignment.",
+            "reuse": "Voices assigned to important roles are protected from reuse. Only minor-role assigned voices may be reused, and only across non-overlapping, sufficiently distant chapters; otherwise leave the role unassigned and warn.",
             "reuse": "Only after the unused candidate pool is exhausted; disallow any shared chapter and prefer the greatest minimum chapter distance from every prior role assigned to that actor.",
             "score": "Gross-WPM fit to target_wpm; all pauses remain included in clip duration. Punctuation timing is reported separately as a diagnostic.",
             "pause_location_analysis": "faster-whisper word timestamps compare actual gaps after words with source punctuation boundaries.",
@@ -1378,9 +1381,11 @@ def main() -> int:
         render_cache[cache_key] = result
         return result
 
+    reuse_warnings: list[str] = []
     try:
         for priority in priorities:
             used_actors: set[str] = set()
+            protected_actors: set[str] = set()
             assigned_roles_by_actor: dict[str, list[str]] = defaultdict(list)
             assigned_audition_by_actor: dict[str, dict[str, Any]] = {}
             assigned_score_source_by_actor: dict[str, str] = {}
@@ -1561,6 +1566,7 @@ def main() -> int:
                         safe, gap, existing_roles = reusable_actor_is_safe(
                             actor, speaker, assigned_roles_by_actor, chapter_positions,
                             chapter_order, args.reuse_min_chapter_gap,
+                            protected_actors=protected_actors,
                         )
                         if safe and gap is not None:
                             safe_reuse.append((gap, candidate, existing_roles))
@@ -1585,7 +1591,14 @@ def main() -> int:
                         assignment_kind = "reused_farthest_chapter_gap"
                         assigned_roles_by_actor[actor].append(speaker)
                     else:
-                        assignment_kind = "unassigned_no_safe_chapter_separated_reuse"
+                        assignment_kind = "unassigned_no_safe_minor_role_voice"
+                        warning = (
+                            f"WARNING [{priority} cast]: no reusable minor-role voice was available "
+                            f"for '{speaker}'. {len(protected_actors)} voice(s) assigned to important "
+                            "roles are protected; other used voices failed chapter-separation checks. "
+                            "The role remains unassigned rather than reusing a main-character voice."
+                        )
+                        reuse_warnings.append(warning)
 
                 if selected is None or selected_result is None:
                     cast_rows.append({
@@ -1611,6 +1624,8 @@ def main() -> int:
                     assigned_roles_by_actor[actor].append(speaker)
                     assigned_audition_by_actor[actor] = selected_result
                     assigned_score_source_by_actor[actor] = speaker
+                    if important:
+                        protected_actors.add(actor)
                 cast_rows.append({
                     "cast_priority": priority,
                     "role_order": role_index,
@@ -1632,6 +1647,10 @@ def main() -> int:
                     "assignment_kind": assignment_kind,
                     "auditioned_for_this_role": assignment_kind == "unique_audition_score",
                     "audition_score": selected_result.get("audition_score", ""),
+                    "pace_score": selected_result.get("pace_score", ""),
+                    "acting_score": selected_result.get("acting_score", ""),
+                    "acting_composite_score": selected_result.get("acting_composite_score", ""),
+                    "scoring_mode": selected_result.get("scoring_mode", ""),
                     "score_source_speaker": (
                         speaker if assignment_kind == "unique_audition_score"
                         else reuse_score_source
@@ -1654,6 +1673,7 @@ def main() -> int:
             record["cast_priorities"] = priorities_for_clip
 
     results["pause_alignment_status"] = pause_alignment_status
+    results["warnings"] = reuse_warnings
     results["render_cache_entries"] = len(render_cache)
     results["candidate_test_order_count"] = len(test_order_rows)
     results["cast_suggestion_count"] = len(cast_rows)
@@ -1695,6 +1715,8 @@ def main() -> int:
     else:
         print(f"Rendering: enabled; {len(audition_rows)} WAVs generated or attempted")
         print(f"Word-timestamp pause alignment: {pause_alignment_status}")
+    for warning in reuse_warnings:
+        print(warning, file=sys.stderr)
     for priority in priorities:
         summary = results["cast_summary"][priority]
         print(
