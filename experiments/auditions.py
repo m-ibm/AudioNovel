@@ -1511,7 +1511,6 @@ def main() -> int:
                         assignment_kind = "unassigned_no_safe_chapter_separated_reuse"
 
                 if selected is None or selected_result is None:
-                    cast_rows.append({                if selected is None or selected_result is None:
                     cast_rows.append({
                         "cast_priority": priority,
                         "role_order": role_index,
