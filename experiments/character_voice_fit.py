@@ -176,6 +176,22 @@ def expected_pause_seconds(text: str, include_terminal: bool = False) -> float:
     return sum(p[key] * PUNCTUATION_MS[key] for key in PUNCTUATION_MS) / 1000.0
 
 
+def select_speaker_rows(rows: list[dict[str, Any]], max_speakers: int = 0) -> list[dict[str, Any]]:
+    """Keep all speakers, or the highest-word-count speakers for a smoke run."""
+    if max_speakers < 0:
+        raise ValueError("max_speakers cannot be negative")
+    if max_speakers == 0:
+        return list(rows)
+    selected = {
+        str(row["speaker"])
+        for row in sorted(
+            rows,
+            key=lambda item: (-int(item.get("word_count", 0)), str(item.get("speaker", "")).casefold()),
+        )[:max_speakers]
+    }
+    return [row for row in rows if str(row["speaker"]) in selected]
+
+
 def speaker_gender(rows: list[dict[str, str]]) -> dict[str, str]:
     votes: dict[str, Counter[str]] = defaultdict(Counter)
     for row in rows:
@@ -855,8 +871,8 @@ def main() -> int:
         for category_id, category in speaker_profile["delivery_types"].items():
             row[f"{category_id}_target_gross_wpm"] = category["target_gross_wpm"] or ""
     if args.max_speakers:
-        selected_names = {row["speaker"] for row in speaker_rows[:args.max_speakers]}
-        speaker_rows = [row for row in speaker_rows if row["speaker"] in selected_names]
+        speaker_rows = select_speaker_rows(speaker_rows, args.max_speakers)
+        selected_names = {row["speaker"] for row in speaker_rows}
         speaker_profiles = {key: value for key, value in speaker_profiles.items() if key in selected_names}
 
     refreshed_cadence = None
