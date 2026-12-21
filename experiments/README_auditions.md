@@ -34,7 +34,7 @@ role line count / total dialogue-bearing rows in book.csv * 100
 The default threshold is **1%**.
 
 - **Important roles (at least 1%):** every still-unassigned, gender-matched candidate is screened at reference speed `1.00` using up to five excerpts: a short statement, long sentence, question, and up to two distinctive punctuation examples. The three best baseline scores receive the five-speed comparison.
-- **Minor roles (below 1%):** every still-unassigned, gender-matched candidate is still screened at `1.00`, but with at most two representative excerpts. Only the highest-scoring baseline candidate receives the two-speed comparison.
+- **Minor roles (below 1%):** every still-unassigned, gender-matched candidate is still screened at `1.00`, but with one representative excerpt by default (configurable to two). Only the highest-scoring baseline candidate receives the two-speed comparison.
 
 The major-role speed grid is `1.00, 0.95, 0.90, 0.85, 0.80`. The minor-role grid is `1.00, 0.95`. A baseline WAV is reused; it is not generated twice.
 
@@ -144,6 +144,7 @@ Run the full audition:
 - `--max-speakers N`: smoke-test limit on roles; 0 means all (default).
 - `--max-voices-per-character N`: smoke-test limit on still-unassigned candidates per role; 0 means all (default).
 - `--max-punctuation-examples N`: additional distinctive-punctuation excerpts for important roles (default 2).
+- `--minor-sample-lines 1|2`: sample excerpts per minor role (default 1).
 - `--reuse-min-chapter-gap N`: minimum chapter-index separation for reuse (default 1).
 - `--pause-asr-model NAME`: local Faster-Whisper model for punctuation-location checks (default `base.en`).
 - `--skip-pause-alignment`: skip word-timestamp punctuation checks.
