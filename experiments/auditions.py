@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Audition Pocket voices for characters and build a score-based whole-book cast.
+"""Audition Pocket voices for characters and build pace and acting whole-book casts.
 
 Reads Speaker/Text/assigned_gender and chapter metadata from book.csv while
 deliberately ignoring existing voice_actor assignments.
@@ -32,7 +32,7 @@ from scripts.voice_library.assignment import (
     speaker_genders,
 )
 
-SCRIPT_VERSION = 4
+SCRIPT_VERSION = 5
 SAMPLE_IDS = [f"B{i:02d}" for i in range(1, 9)]
 CATEGORY_NAMES = {
     "B01": "neutral_narration_paragraph",
@@ -1277,6 +1277,7 @@ def main() -> int:
                     "acting_score": existing.get("acting_score", ""),
                     "acting_coverage": existing.get("acting_coverage", ""),
                     "acting_composite_score": existing.get("acting_composite_score", ""),
+                    "scoring_mode": "pace_and_acting_components",
                 })
             return existing
 
@@ -1409,7 +1410,7 @@ def main() -> int:
             record["acting_score"] = result.get("acting_score", "")
             record["acting_coverage"] = result.get("acting_coverage", "")
             record["acting_composite_score"] = result.get("acting_composite_score", "")
-            record["scoring_mode"] = result.get("scoring_mode", "")
+            record["scoring_mode"] = "pace_and_acting_components"
         render_cache[cache_key] = result
         return result
 
