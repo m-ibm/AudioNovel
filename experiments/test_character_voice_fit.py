@@ -13,6 +13,7 @@ from experiments.character_voice_fit import (
     classify_delivery,
     expected_pause_seconds,
     representative_lines,
+    select_speaker_rows,
     reference_speed,
     score_candidates,
     speed_rows_from_cadence,
@@ -45,6 +46,16 @@ class CharacterVoiceFitTests(unittest.TestCase):
         self.assertIn("B03", profiles["A"]["delivery_types"])
         self.assertIn("B04", profiles["A"]["delivery_types"])
         self.assertEqual(len(summary), 2)
+
+    def test_max_speakers_selects_highest_word_counts(self) -> None:
+        rows = [
+            {"speaker": "A", "word_count": 10},
+            {"speaker": "B", "word_count": 100},
+            {"speaker": "C", "word_count": 50},
+        ]
+        selected = select_speaker_rows(rows, 2)
+        self.assertEqual([row["speaker"] for row in selected], ["B", "C"])
+        self.assertEqual(len(select_speaker_rows(rows, 0)), 3)
 
     def test_expected_pause_excludes_final_punctuation(self) -> None:
         self.assertAlmostEqual(expected_pause_seconds("Wait, stop."), 0.18)
