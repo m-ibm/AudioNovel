@@ -1042,7 +1042,11 @@ def main() -> int:
         sys.path.insert(0, str(project_root))
         from voxnovel_tts_engine import JsonlTTSWorker, prepare_reference_assets
 
-        actor_ids = sorted(candidates, key=str.casefold)
+        audition_genders = {profile.get("gender", "unknown") for profile in speaker_profiles.values()}
+        actor_ids = sorted(
+            actor for actor, candidate in candidates.items()
+            if candidate.get("gender") in audition_genders
+        , key=str.casefold)
         if not actor_ids:
             raise RuntimeError("No auditionable Pocket references are available.")
         base_assets = prepare_reference_assets(
@@ -1101,7 +1105,11 @@ def main() -> int:
             existing["cast_priorities"].add(cast_priority)
             if pause_check:
                 for record in existing["records"]:
-                    if record["status"] != "generated" or expected_pause_seconds(record["text"]) <= 0:
+                    if record["status"] != "generated":
+                        continue
+                    if expected_pause_seconds(record["text"]) <= 0:
+                        if record.get("pause_alignment_status") == "not_requested_for_initial_screen":
+                            record["pause_alignment_status"] = "no_internal_punctuation"
                         continue
                     if pause_aligner is None:
                         record["pause_alignment_status"] = pause_alignment_status
