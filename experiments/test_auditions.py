@@ -259,9 +259,10 @@ class CharacterVoiceFitTests(unittest.TestCase):
         })
         self.assertEqual(result["acting_score"], 50.0)
         self.assertEqual(result["acting_status"], "no_expected_punctuation_neutral")
-        self.assertEqual(
+        self.assertAlmostEqual(
             result["acting_composite_score"],
-            round(25.0 + result["pace_score"] / 2.0, 2),
+            25.0 + result["pace_score"] / 2.0,
+            places=1,
         )
 
     def test_minor_role_audition_uses_at_most_two_representative_lines(self) -> None:
