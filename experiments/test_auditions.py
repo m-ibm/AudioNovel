@@ -507,7 +507,7 @@ class CharacterVoiceFitTests(unittest.TestCase):
             }]
             stale = output / "candidate_rankings.csv"
             stale.write_text("stale", encoding="utf-8")
-            results = {"script_version": 5}
+            results = {"script_version": 6}
             write_outputs(output, speaker_rows, profiles, test_order, auditions, casts, results)
 
             self.assertTrue((output / "candidate_test_order.csv").exists())
