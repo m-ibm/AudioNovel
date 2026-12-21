@@ -322,9 +322,13 @@ def load_zip_csv(path: Path, basename: str) -> list[dict[str, str]]:
 
 
 def load_speed_profiles(root: Path, benchmark_zip: Path, analysis_zip: Path,
-                        refreshed_cadence_csv: Path | None = None) -> dict[str, dict[str, float]]:
+                        refreshed_cadence_csv: Path | None = None,
+                        benchmark_dir: Path | None = None) -> dict[str, dict[str, float]]:
     if refreshed_cadence_csv and refreshed_cadence_csv.is_file():
         return speed_rows_from_cadence(read_csv(refreshed_cadence_csv))
+    live_cadence = (benchmark_dir / "cadence_rows.csv") if benchmark_dir else None
+    if live_cadence and live_cadence.is_file():
+        return speed_rows_from_cadence(read_csv(live_cadence))
     analysis_csv = root / "Working_files" / "pocket_cadence_analysis" / "voice_speed_grades.csv"
     if analysis_csv.is_file():
         rows = read_csv(analysis_csv)
@@ -659,8 +663,8 @@ def write_outputs(output_dir: Path, speaker_rows: list[dict[str, Any]],
     write_csv(output_dir / "candidate_rankings.csv", flat_rankings, [
         "speaker", "rank", "voice_actor", "gender", "score", "cadence_fit",
         "machine_quality_percentile", "user_rating", "benchmark_weighted_gross_wpm",
-        "target_gross_wpm", "initial_reference_speed", "source_license",
-        "source_attribution", "source_citation",
+        "target_gross_wpm", "initial_reference_speed", "best_reference_speed",
+        "best_trial_score", "source_license", "source_attribution", "source_citation",
     ])
     write_csv(output_dir / "auditions.csv", audition_rows, [
         "speaker", "candidate_rank", "voice_actor", "reference_speed", "try_number",
@@ -734,8 +738,16 @@ def main() -> int:
 
     speaker_rows, speaker_profiles = analyze_speakers(book_rows)
     candidates = approved_profiles(registry_path)
+    for profile in speaker_profiles.values():
+        total_words = int(profile["word_count"])
+        pause_seconds = float(profile["expected_internal_pause_seconds"])
+        profile["target_gross_wpm"] = round(
+            total_words * 60.0 / (total_words * 60.0 / args.target_articulation_wpm + pause_seconds)
+            if total_words else args.target_articulation_wpm, 2
+        )
     for row in speaker_rows:
         row["gender"] = speaker_profiles[row["speaker"]]["gender"]
+        row["target_gross_wpm"] = speaker_profiles[row["speaker"]]["target_gross_wpm"]
     if args.max_speakers:
         selected_names = {row["speaker"] for row in speaker_rows[:args.max_speakers]}
         speaker_rows = [row for row in speaker_rows if row["speaker"] in selected_names]
@@ -746,7 +758,7 @@ def main() -> int:
         if not args.render:
             parser.error("--rerun-benchmark requires --render (it actually generates benchmark audio).")
         refreshed_cadence = refresh_benchmark(project_root, output_dir, registry_path, args.tts_python)
-    speed_table = load_speed_profiles(project_root, benchmark_zip, analysis_zip, refreshed_cadence)
+    speed_table = load_speed_profiles(project_root, benchmark_zip, analysis_zip, refreshed_cadence, resolve(args.benchmark_dir))
     quality_table = load_quality(quality_path)
     rankings = {
         speaker: score_candidates(profile, candidates, speed_table, quality_table, args.target_speed_percentile)[:args.top_k]
@@ -769,6 +781,22 @@ def main() -> int:
     }
 
     audition_rows: list[dict[str, Any]] = []
+    selected_lines: dict[str, list[dict[str, Any]]] = {}
+    for speaker in speaker_profiles:
+        selected_lines[speaker] = representative_lines(
+            [row.get("Text", "") for row in book_rows
+             if (row.get("Speaker") or "").strip() == speaker],
+            args.max_punctuation_examples,
+        )
+    results["representative_lines"] = selected_lines
+    results["render_policy"] = {
+        "top_candidates_rendered": args.top_k,
+        "refined_candidates_per_speaker": args.refine_top,
+        "max_reference_speed_variants": args.max_speed_tries,
+        "reference_speed_grid": [0.80, 0.85, 0.90, 0.95, 1.00],
+        "pause_measurement": "Approximate internal silence from 10ms RMS frames; not word-level forced alignment.",
+    }
+
     if args.render:
         import shutil
         if shutil.which(args.ffmpeg) is None:
@@ -776,129 +804,184 @@ def main() -> int:
         sys.path.insert(0, str(project_root))
         from voxnovel_tts_engine import JsonlTTSWorker, prepare_reference_assets
 
-        best_attempts: dict[tuple[str, str], dict[str, Any]] = {}
-        for speaker in speaker_profiles:
-            if not rankings.get(speaker):
-                continue
-            lines = representative_lines(
-                [row.get("Text", "") for row in book_rows
-                 if (row.get("Speaker") or "").strip() == speaker],
-                args.max_punctuation_examples,
-            )
+        actor_ids = sorted({
+            item["voice_actor"]
+            for shortlist in rankings.values()
+            for item in shortlist
+        })
+        if not actor_ids:
+            raise RuntimeError("No gender-compatible approved Pocket candidates were found.")
+        # Normalize each reference once. Speed variants are shared across roles,
+        # and a single Pocket worker keeps the loaded model resident for the run.
+        base_assets = prepare_reference_assets(
+            project_root, actor_ids, output_dir / ".voice_assets", "pocket"
+        )
+        speed_grid = [0.80, 0.85, 0.90, 0.95, 1.00]
+
+        def speed_options(base: float, attempts: int, refine: bool) -> list[float]:
+            closest = min(range(len(speed_grid)), key=lambda index: abs(speed_grid[index] - base))
+            values = [speed_grid[closest]]
+            if refine:
+                distance = 1
+                while len(values) < attempts and (
+                    closest - distance >= 0 or closest + distance < len(speed_grid)
+                ):
+                    if closest - distance >= 0:
+                        values.append(speed_grid[closest - distance])
+                        if len(values) >= attempts:
+                            break
+                    if closest + distance < len(speed_grid):
+                        values.append(speed_grid[closest + distance])
+                    distance += 1
+            return values[:attempts] if refine else values[:1]
+
+        jobs: list[dict[str, Any]] = []
+        worker_assets: dict[str, dict[str, Any]] = {}
+        prompt_cache: dict[tuple[str, float], Path] = {}
+        for speaker, shortlist in rankings.items():
+            lines = selected_lines.get(speaker, [])
             if not lines:
                 continue
-            shortlist = rankings[speaker]
-            output_speaker_dir = output_dir / "auditions" / safe_name(speaker)
-            voice_asset_dir = output_speaker_dir / ".voice_assets"
-            voice_ids = [item["voice_actor"] for item in shortlist]
-            voice_assets = prepare_reference_assets(project_root, voice_ids, voice_asset_dir, "pocket")
-            worker_assets: dict[str, dict[str, Any]] = {}
-            try:
-                base_prompts = {actor: Path(asset["pocket_prompt"]) for actor, asset in voice_assets.items()}
-                for candidate in shortlist:
-                    actor = candidate["voice_actor"]
-                    base_speed = candidate["initial_reference_speed"]
-                    trial_speeds = [base_speed]
-                    actor_best: dict[str, Any] | None = None
-                    for try_number in range(1, args.max_speed_tries + 1):
-                        if try_number == 1:
-                            speed_value = base_speed
-                        else:
-                            if actor_best is None:
-                                break
-                            observed = statistics.mean(
-                                item["gross_wpm"] for item in actor_best["line_metrics"]
-                            )
-                            suggested = choose_refinement_speed(
-                                actor_best["reference_speed"], profile_target, observed
-                            )
-                            if suggested is None or any(abs(suggested - value) < 0.03 for value in trial_speeds):
-                                break
-                            speed_value = suggested
-                        if speed_value not in trial_speeds:
-                            trial_speeds.append(speed_value)
-                        speed_prompt = output_speaker_dir / ".speed_refs" / actor / f"reference_{speed_value:.2f}.wav"
-                        prepare_speed_prompt(args.ffmpeg, base_prompts[actor], speed_prompt, speed_value)
-                        synthetic_actor = f"{actor}__tempo_{int(round(speed_value * 100)):03d}"
-                        worker_assets[synthetic_actor] = {
-                            **voice_assets[actor],
-                            "pocket_prompt": str(speed_prompt.resolve()),
-                        }
-                        if worker is None:
-                            worker = JsonlTTSWorker(
-                                project_root, "pocket", "cpu", worker_assets,
-                                python=args.tts_python,
-                            )
-                        else:
-                            # Worker reads assets supplied only at init. Close/reopen
-                            # to make newly created reference-speed variants available.
-                            worker.close()
-                            worker = JsonlTTSWorker(
-                                project_root, "pocket", "cpu", worker_assets,
-                                python=args.tts_python,
-                            )
-                        line_metrics = []
-                        current_outputs = []
-                        for line in lines:
-                            output_path = output_speaker_dir / actor / f"tempo_{speed_value:.2f}" / f"{line['line_id']}.wav"
-                            response = worker.synthesize(
-                                line["text"], synthetic_actor, "en", output_path
-                            )
-                            measured = wav_metrics(output_path, line["text"])
-                            metric = {
-                                **measured,
-                                "line_id": line["line_id"],
-                                "line_types": line["line_types"],
-                                "text": line["text"],
-                                "output_file": str(output_path.relative_to(output_dir)),
-                            }
-                            line_metrics.append(metric)
-                            current_outputs.append(metric)
-                        trial_score = score_trial(line_metrics, profile_target)
-                        attempt = {
-                            "reference_speed": speed_value,
-                            "try_number": try_number,
-                            "trial_score": trial_score,
-                            "line_metrics": line_metrics,
-                        }
-                        audition_rows.extend({
-                            "speaker": speaker,
-                            "candidate_rank": candidate["rank"],
-                            "voice_actor": actor,
-                            "reference_speed": speed_value,
-                            "try_number": try_number,
-                            "line_id": item["line_id"],
-                            "line_types": ",".join(item["line_types"]),
-                            "text": item["text"],
-                            "output_file": item["output_file"],
-                            "status": "generated",
-                            "duration_seconds": item["duration_seconds"],
-                            "estimated_internal_pause_seconds": item["estimated_internal_pause_seconds"],
-                            "expected_internal_pause_seconds": item["expected_internal_pause_seconds"],
-                            "gross_wpm": item["gross_wpm"],
-                            "articulation_wpm": item["articulation_wpm"],
-                            "trial_score": trial_score,
-                            "error": "",
-                        } for item in line_metrics)
-                        if actor_best is None or trial_score < actor_best["trial_score"]:
-                            actor_best = attempt
-                    if actor_best:
-                        best_attempts[(speaker, actor)] = actor_best
-                    worker.close()
-                    worker = None
-            finally:
-                if worker is not None:
-                    worker.close()
-            # Keep the best measured speed and rendered line results next to each shortlist entry.
+            profile = speaker_profiles[speaker]
             for candidate in shortlist:
-                best = best_attempts.get((speaker, candidate["voice_actor"]))
-                if best:
-                    candidate["best_reference_speed"] = best["reference_speed"]
-                    candidate["best_trial_score"] = best["trial_score"]
-                    candidate["best_rendered_metrics"] = best["line_metrics"]
-                else:
-                    candidate["best_reference_speed"] = candidate["initial_reference_speed"]
+                actor = candidate["voice_actor"]
+                refine = int(candidate["rank"]) <= args.refine_top
+                options = speed_options(
+                    float(candidate["initial_reference_speed"]),
+                    args.max_speed_tries,
+                    refine,
+                )
+                for try_number, speed_value in enumerate(options, start=1):
+                    cache_key = (actor, speed_value)
+                    prompt_path = prompt_cache.get(cache_key)
+                    if prompt_path is None:
+                        base_prompt = Path(base_assets[actor]["pocket_prompt"])
+                        if speed_value >= 0.999:
+                            prompt_path = base_prompt
+                        else:
+                            prompt_path = (
+                                output_dir / ".speed_refs" / actor /
+                                f"reference_{int(round(speed_value * 100)):03d}.wav"
+                            )
+                            if not prompt_path.is_file():
+                                prepare_speed_prompt(args.ffmpeg, base_prompt, prompt_path, speed_value)
+                        prompt_cache[cache_key] = prompt_path
+                    synthetic_actor = f"{actor}__tempo_{int(round(speed_value * 100)):03d}"
+                    worker_assets[synthetic_actor] = {
+                        **base_assets[actor],
+                        "pocket_prompt": str(prompt_path.resolve()),
+                    }
+                    jobs.append({
+                        "speaker": speaker,
+                        "profile": profile,
+                        "candidate": candidate,
+                        "actor": actor,
+                        "synthetic_actor": synthetic_actor,
+                        "reference_speed": speed_value,
+                        "try_number": try_number,
+                        "lines": lines,
+                    })
 
+        worker = JsonlTTSWorker(
+            project_root, "pocket", "cpu", worker_assets,
+            python=args.tts_python,
+        )
+        results["pocket_worker"] = worker.info
+        attempts_by_candidate: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+        try:
+            for job_index, job in enumerate(jobs, start=1):
+                speaker = job["speaker"]
+                candidate = job["candidate"]
+                actor = job["actor"]
+                speed_value = job["reference_speed"]
+                line_metrics: list[dict[str, Any]] = []
+                print(
+                    f"[{job_index}/{len(jobs)}] {speaker} / {actor} / "
+                    f"reference {speed_value:.2f}",
+                    flush=True,
+                )
+                job_records: list[dict[str, Any]] = []
+                for line in job["lines"]:
+                    output_path = (
+                        output_dir / "auditions" / safe_name(speaker) / actor /
+                        f"tempo_{speed_value:.2f}" / f"{line['line_id']}.wav"
+                    )
+                    record = {
+                        "speaker": speaker,
+                        "candidate_rank": candidate["rank"],
+                        "voice_actor": actor,
+                        "reference_speed": speed_value,
+                        "try_number": job["try_number"],
+                        "line_id": line["line_id"],
+                        "line_types": ",".join(line["line_types"]),
+                        "text": line["text"],
+                        "output_file": str(output_path.relative_to(output_dir)),
+                    }
+                    try:
+                        worker.synthesize(line["text"], job["synthetic_actor"], "en", output_path)
+                        measured = wav_metrics(output_path, line["text"])
+                        line_metrics.append({
+                            **measured,
+                            "line_id": line["line_id"],
+                            "line_types": line["line_types"],
+                            "text": line["text"],
+                            "output_file": record["output_file"],
+                        })
+                        record.update({
+                            "status": "generated",
+                            "duration_seconds": measured["duration_seconds"],
+                            "estimated_internal_pause_seconds": measured["estimated_internal_pause_seconds"],
+                            "expected_internal_pause_seconds": measured["expected_internal_pause_seconds"],
+                            "gross_wpm": measured["gross_wpm"],
+                            "articulation_wpm": measured["articulation_wpm"],
+                            "error": "",
+                        })
+                    except Exception as exc:
+                        record.update({
+                            "status": "failed",
+                            "duration_seconds": "",
+                            "estimated_internal_pause_seconds": "",
+                            "expected_internal_pause_seconds": line["expected_pause_seconds"],
+                            "gross_wpm": "",
+                            "articulation_wpm": "",
+                            "error": f"{type(exc).__name__}: {exc}",
+                        })
+                    audition_rows.append(record)
+                    job_records.append(record)
+                if line_metrics:
+                    trial_score = score_trial(
+                        line_metrics, float(job["profile"]["target_gross_wpm"])
+                    )
+                    attempts_by_candidate[(speaker, actor)].append({
+                        "reference_speed": speed_value,
+                        "try_number": job["try_number"],
+                        "trial_score": trial_score,
+                        "line_metrics": line_metrics,
+                    })
+                    for record in job_records:
+                        record["trial_score"] = trial_score
+        finally:
+            worker.close()
+
+        for speaker, shortlist in rankings.items():
+            for candidate in shortlist:
+                attempts = attempts_by_candidate.get((speaker, candidate["voice_actor"]), [])
+                if not attempts:
+                    candidate["best_reference_speed"] = candidate["initial_reference_speed"]
+                    candidate["best_trial_score"] = None
+                    continue
+                best = min(attempts, key=lambda item: (item["trial_score"], item["reference_speed"]))
+                candidate["best_reference_speed"] = best["reference_speed"]
+                candidate["best_trial_score"] = best["trial_score"]
+                candidate["best_rendered_metrics"] = best["line_metrics"]
+                candidate["speed_trials"] = [
+                    {
+                        "reference_speed": item["reference_speed"],
+                        "trial_score": item["trial_score"],
+                        "rendered_line_count": len(item["line_metrics"]),
+                    }
+                    for item in attempts
+                ]
     write_outputs(output_dir, speaker_rows, speaker_profiles, rankings, audition_rows, results)
     print(f"Speakers analysed: {len(speaker_profiles)}")
     print(f"Approved Pocket candidates: {len(candidates)}")
