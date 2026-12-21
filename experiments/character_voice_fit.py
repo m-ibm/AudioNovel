@@ -346,7 +346,7 @@ def load_quality(path: Path) -> dict[str, dict[str, float]]:
             result[actor] = item
     return result
 
-def approved_profiles(registry_path: Path, project_root: Path) -> dict[str, dict[str, Any]]:
+def audition_profiles(registry_path: Path, project_root: Path) -> dict[str, dict[str, Any]]:
     data = json.loads(registry_path.read_text(encoding="utf-8"))
     profiles = data.get("profiles", {})
     ready_ids = data.get("engines", {}).get("pocket", {}).get("assignment_ready_profile_ids", [])
@@ -966,7 +966,7 @@ def main() -> int:
     )
     role_order = {speaker: index for index, speaker in enumerate(roles, start=1)}
 
-    candidates = approved_profiles(registry_path, project_root)
+    candidates = audition_profiles(registry_path, project_root)
     quality_table = load_quality(quality_path)
     candidate_gender_counts = Counter(item["gender"] for item in candidates.values())
     role_gender_counts = Counter(profile.get("gender", "unknown") for profile in speaker_profiles.values())
@@ -1043,7 +1043,7 @@ def main() -> int:
 
         actor_ids = sorted(candidates, key=str.casefold)
         if not actor_ids:
-            raise RuntimeError("No approved Pocket voices are available.")
+            raise RuntimeError("No auditionable Pocket references are available.")
         base_assets = prepare_reference_assets(
             project_root, actor_ids, output_dir / ".voice_assets", "pocket"
         )
