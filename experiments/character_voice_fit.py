@@ -1,0 +1,916 @@
+#!/usr/bin/env python3
+"""Character-specific Pocket voice/cadence fit experiment.
+
+Reads Speaker/Text (and optionally assigned_gender) from book.csv. The
+existing voice_actor column is intentionally never accessed. By default the
+experiment reuses the committed Pocket benchmark/analysis ZIPs and the
+cumulative voice-quality CSV. Rendering is opt-in via --render.
+
+This is an experiment only: it never edits book.csv or production audio.
+"""
+from __future__ import annotations
+
+import argparse
+import array
+import csv
+import json
+import math
+import re
+import statistics
+import subprocess
+import sys
+import time
+import wave
+import zipfile
+from collections import Counter, defaultdict
+from pathlib import Path
+from typing import Any, Iterable
+
+SCRIPT_VERSION = 1
+SAMPLE_IDS = [f"B{i:02d}" for i in range(1, 9)]
+CATEGORY_NAMES = {
+    "B01": "neutral_narration_paragraph",
+    "B02": "descriptive_paragraph_with_commas",
+    "B03": "brisk_short_statements",
+    "B04": "short_questions_sequence",
+    "B05": "long_multi_clause_question",
+    "B06": "hesitation_and_self_correction",
+    "B07": "emphatic_urgent_exclamations",
+    "B08": "reflective_dialogue_paragraph",
+}
+WORD_RE = re.compile(r"[A-Za-z0-9]+(?:['’][A-Za-z0-9]+)*(?:-[A-Za-z0-9]+(?:['’][A-Za-z0-9]+)*)*")
+SENTENCE_RE = re.compile(r".+?(?:[.!?…]+[”’\"']*|$)", re.DOTALL)
+PUNCTUATION_MS = {
+    "comma": 180, "semicolon": 240, "colon": 240, "period": 320,
+    "question": 400, "exclamation": 400, "ellipsis": 480, "dash": 240,
+}
+DEFAULT_ARTICULATION_WPM = 160.0
+MIN_REFERENCE_SPEED = 0.80
+MAX_REFERENCE_SPEED = 1.00
+MAX_TRIES_LIMIT = 5
+
+
+def read_csv(path: Path) -> list[dict[str, str]]:
+    if not path.is_file():
+        raise FileNotFoundError(f"CSV not found: {path}")
+    with path.open("r", encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle)
+        if not reader.fieldnames:
+            raise ValueError(f"CSV has no header: {path}")
+        return list(reader)
+
+
+def write_csv(path: Path, rows: list[dict[str, Any]], fields: list[str]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fields, extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def write_json(path: Path, value: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    temporary.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    temporary.replace(path)
+
+
+def words(text: str) -> list[str]:
+    return WORD_RE.findall(str(text or ""))
+
+
+def sentence_spans(text: str) -> list[str]:
+    # Preserve source punctuation and quotation marks. This is intentionally
+    # conservative: it selects auditable excerpts, not a linguistic parse.
+    result = [part.strip() for part in SENTENCE_RE.findall(str(text or "")) if words(part)]
+    return result or ([str(text).strip()] if words(str(text or "")) else [])
+
+
+def punctuation_counts(text: str) -> dict[str, int]:
+    value = str(text or "")
+    ellipses = len(re.findall(r"…|\.\.\.", value))
+    without_ellipses = re.sub(r"…|\.\.\.", "", value)
+    return {
+        "comma": without_ellipses.count(","),
+        "semicolon": without_ellipses.count(";"),
+        "colon": without_ellipses.count(":"),
+        "period": without_ellipses.count("."),
+        "question": without_ellipses.count("?"),
+        "exclamation": without_ellipses.count("!"),
+        "ellipsis": ellipses,
+        "dash": len(re.findall(r"[—–]", value)),
+    }
+
+
+def classify_delivery(text: str) -> str:
+    value = str(text or "")
+    count = len(words(value))
+    p = punctuation_counts(value)
+    sentence_count = max(1, len(sentence_spans(value)))
+    question_count = p["question"]
+    # One primary class makes the benchmark weighting mutually exclusive.
+    if p["dash"] or p["ellipsis"]:
+        return "B06"
+    if p["exclamation"]:
+        return "B07"
+    if question_count:
+        if question_count >= 2 or (count <= 14 and sentence_count == 1):
+            return "B04"
+        if count >= 15 or p["comma"] >= 2:
+            return "B05"
+        return "B04"
+    if count <= 18 and sentence_count <= 2 and p["comma"] == 0:
+        return "B03"
+    if p["comma"] >= 2 or (p["comma"] / max(1, count) >= 0.035):
+        return "B02"
+    if count >= 28 or sentence_count >= 3:
+        return "B08"
+    return "B01"
+
+
+def expected_pause_seconds(text: str, include_terminal: bool = False) -> float:
+    value = str(text or "").rstrip()
+    p = punctuation_counts(value)
+    if not include_terminal:
+        # Final punctuation determines intonation but does not create an
+        # expected internal pause at the end of an independently rendered line.
+        if value.endswith(("...", "…")):
+            p["ellipsis"] = max(0, p["ellipsis"] - 1)
+        elif value.endswith("?"):
+            p["question"] = max(0, p["question"] - 1)
+        elif value.endswith("!"):
+            p["exclamation"] = max(0, p["exclamation"] - 1)
+        elif value.endswith("."):
+            p["period"] = max(0, p["period"] - 1)
+        elif value.endswith(";"):
+            p["semicolon"] = max(0, p["semicolon"] - 1)
+        elif value.endswith(":"):
+            p["colon"] = max(0, p["colon"] - 1)
+    return sum(p[key] * PUNCTUATION_MS[key] for key in PUNCTUATION_MS) / 1000.0
+
+
+def speaker_gender(rows: list[dict[str, str]]) -> dict[str, str]:
+    votes: dict[str, Counter[str]] = defaultdict(Counter)
+    for row in rows:
+        speaker = (row.get("Speaker") or "").strip()
+        gender = (row.get("assigned_gender") or "").strip().casefold()
+        if speaker and gender in {"male", "female"}:
+            votes[speaker][gender] += 1
+    result: dict[str, str] = {}
+    for speaker, counts in votes.items():
+        if counts:
+            result[speaker] = counts.most_common(1)[0][0]
+    return result
+
+
+def _summary(values: list[float]) -> dict[str, float | int | None]:
+    if not values:
+        return {"count": 0, "mean": None, "median": None, "p90": None}
+    ordered = sorted(values)
+    p90_index = min(len(ordered) - 1, math.ceil(0.90 * len(ordered)) - 1)
+    return {
+        "count": len(values),
+        "mean": round(statistics.mean(values), 3),
+        "median": round(statistics.median(values), 3),
+        "p90": round(ordered[p90_index], 3),
+    }
+
+
+def analyze_speakers(rows: list[dict[str, str]]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    grouped: dict[str, list[str]] = defaultdict(list)
+    for row in rows:
+        speaker = (row.get("Speaker") or "").strip()
+        text = (row.get("Text") or "").strip()
+        if speaker and words(text):
+            grouped[speaker].append(text)
+
+    profiles: dict[str, Any] = {}
+    summary_rows: list[dict[str, Any]] = []
+    for speaker in sorted(grouped, key=str.casefold):
+        texts = grouped[speaker]
+        all_sentences = [sentence for text in texts for sentence in sentence_spans(text)]
+        punc = Counter()
+        for text in texts:
+            punc.update(punctuation_counts(text))
+        category_rows: dict[str, list[str]] = defaultdict(list)
+        for text in texts:
+            category_rows[classify_delivery(text)].append(text)
+
+        category_profile: dict[str, Any] = {}
+        word_weights: dict[str, int] = {}
+        for sample_id in SAMPLE_IDS:
+            items = category_rows.get(sample_id, [])
+            item_words = [len(words(item)) for item in items]
+            item_punc = Counter()
+            for item in items:
+                item_punc.update(punctuation_counts(item))
+            category_profile[sample_id] = {
+                "category": CATEGORY_NAMES[sample_id],
+                "line_count": len(items),
+                "word_count": sum(item_words),
+                "word_weight": round(sum(item_words) / max(1, sum(len(words(t)) for t in texts)), 5),
+                "line_words": _summary([float(n) for n in item_words]),
+                "punctuation_per_100_words": {
+                    key: round(value * 100 / max(1, sum(item_words)), 3)
+                    for key, value in item_punc.items()
+                },
+            }
+            word_weights[sample_id] = sum(item_words)
+
+        total_words = sum(len(words(text)) for text in texts)
+        internal_pause_seconds = sum(expected_pause_seconds(text) for text in texts)
+        expected_gross_wpm = (
+            total_words * 60.0 /
+            (total_words * 60.0 / DEFAULT_ARTICULATION_WPM + internal_pause_seconds)
+            if total_words else DEFAULT_ARTICULATION_WPM
+        )
+        profile = {
+            "speaker": speaker,
+            "line_count": len(texts),
+            "word_count": total_words,
+            "gender": "",
+            "line_words": _summary([float(len(words(t))) for t in texts]),
+            "sentences": _summary([float(len(words(s))) for s in all_sentences]),
+            "punctuation_counts": dict(punc),
+            "punctuation_per_100_words": {
+                key: round(value * 100 / max(1, total_words), 3)
+                for key, value in punc.items()
+            },
+            "expected_internal_pause_seconds": round(internal_pause_seconds, 3),
+            "target_gross_wpm": round(expected_gross_wpm, 2),
+            "delivery_types": category_profile,
+            "delivery_word_weights": word_weights,
+        }
+        profiles[speaker] = profile
+        summary_rows.append({
+            "speaker": speaker,
+            "line_count": len(texts),
+            "word_count": total_words,
+            "gender": "",
+            "target_gross_wpm": profile["target_gross_wpm"],
+            "expected_internal_pause_seconds": profile["expected_internal_pause_seconds"],
+            **{f"{key}_count": punc.get(key, 0) for key in PUNCTUATION_MS},
+            **{f"{sample_id}_word_weight": category_profile[sample_id]["word_weight"] for sample_id in SAMPLE_IDS},
+        })
+    genders = speaker_gender(rows)
+    for item in summary_rows:
+        item["gender"] = genders.get(item["speaker"], "unknown")
+        profiles[item["speaker"]]["gender"] = item["gender"]
+    return summary_rows, profiles
+
+
+def _rank_percentiles(values: dict[str, float]) -> dict[str, float]:
+    if not values:
+        return {}
+    ordered = sorted(values.items(), key=lambda item: (item[1], item[0]))
+    n = len(ordered)
+    if n == 1:
+        return {ordered[0][0]: 0.5}
+    # Average ranks for ties; larger gross WPM is faster, so 1.0 is fastest.
+    result: dict[str, float] = {}
+    index = 0
+    while index < n:
+        end = index + 1
+        while end < n and ordered[end][1] == ordered[index][1]:
+            end += 1
+        avg_rank = ((index + 1) + end) / 2.0
+        percentile = (avg_rank - 1) / (n - 1)
+        for j in range(index, end):
+            result[ordered[j][0]] = percentile
+        index = end
+    return result
+
+
+def speed_rows_from_cadence(rows: list[dict[str, str]]) -> dict[str, dict[str, float]]:
+    grouped: dict[str, dict[str, list[float]]] = defaultdict(lambda: defaultdict(list))
+    for row in rows:
+        actor = (row.get("voice_actor") or "").strip()
+        sample = (row.get("sample_id") or "").strip()
+        try:
+            value = float(row.get("gross_wpm") or "")
+        except ValueError:
+            continue
+        if actor and sample in SAMPLE_IDS and math.isfinite(value):
+            grouped[sample][actor].append(value)
+    means = {
+        sample: {actor: statistics.mean(values) for actor, values in voices.items()}
+        for sample, voices in grouped.items()
+    }
+    percentiles = {
+        sample: _rank_percentiles(values) for sample, values in means.items()
+    }
+    result: dict[str, dict[str, float]] = defaultdict(dict)
+    for sample in SAMPLE_IDS:
+        for actor, value in means.get(sample, {}).items():
+            result[actor][f"{sample}_gross_wpm"] = value
+            result[actor][f"{sample}_speed_percentile"] = percentiles[sample].get(actor, 0.5)
+    return result
+
+
+def load_zip_csv(path: Path, basename: str) -> list[dict[str, str]]:
+    if not path.is_file():
+        raise FileNotFoundError(f"Benchmark archive not found: {path}")
+    with zipfile.ZipFile(path) as archive:
+        matches = [name for name in archive.namelist() if Path(name).name == basename]
+        if not matches:
+            raise FileNotFoundError(f"{basename} not present in {path}")
+        # Prefer the shortest path (normally the archive root).
+        member = min(matches, key=len)
+        with archive.open(member) as raw:
+            import io
+            return list(csv.DictReader(io.TextIOWrapper(raw, encoding="utf-8-sig", newline="")))
+
+
+def load_speed_profiles(root: Path, benchmark_zip: Path, analysis_zip: Path,
+                        refreshed_cadence_csv: Path | None = None) -> dict[str, dict[str, float]]:
+    if refreshed_cadence_csv and refreshed_cadence_csv.is_file():
+        return speed_rows_from_cadence(read_csv(refreshed_cadence_csv))
+    analysis_csv = root / "Working_files" / "pocket_cadence_analysis" / "voice_speed_grades.csv"
+    if analysis_csv.is_file():
+        rows = read_csv(analysis_csv)
+    else:
+        rows = load_zip_csv(analysis_zip, "voice_speed_grades.csv")
+    result: dict[str, dict[str, float]] = {}
+    for row in rows:
+        actor = (row.get("voice_actor") or "").strip()
+        if not actor:
+            continue
+        values: dict[str, float] = {}
+        for sample in SAMPLE_IDS:
+            for suffix in ("gross_wpm", "speed_percentile"):
+                key = f"{sample}_{suffix}"
+                try:
+                    value = float(row.get(key) or "")
+                except ValueError:
+                    continue
+                if math.isfinite(value):
+                    values[key] = value
+        if actor:
+            result[actor] = values
+    if not result:
+        # The benchmark archive is still useful if only the analysis ZIP is
+        # missing: compute per-sample percentiles from its original WAV index.
+        cadence = load_zip_csv(benchmark_zip, "cadence_rows.csv")
+        return speed_rows_from_cadence(cadence)
+    return result
+
+
+def load_quality(path: Path) -> dict[str, dict[str, float]]:
+    rows = read_csv(path)
+    result: dict[str, dict[str, float]] = {}
+    for row in rows:
+        actor = (row.get("voice_actor") or "").strip()
+        if not actor:
+            continue
+        item: dict[str, float] = {}
+        for field in ("machine_quality_percentile", "user_rating"):
+            try:
+                value = float(row.get(field) or "")
+            except ValueError:
+                continue
+            if math.isfinite(value):
+                item[field] = value
+        if item:
+            result[actor] = item
+    return result
+
+
+def approved_profiles(registry_path: Path) -> dict[str, dict[str, Any]]:
+    data = json.loads(registry_path.read_text(encoding="utf-8"))
+    profiles = data.get("profiles", {})
+    result = {}
+    for actor in data.get("engines", {}).get("pocket", {}).get("assignment_ready_profile_ids", []):
+        profile = profiles.get(actor)
+        if not isinstance(profile, dict):
+            continue
+        state = profile.get("engines", {}).get("pocket", {})
+        source = profile.get("source", {})
+        if (
+            state.get("assignment_ready") is True
+            and state.get("generation_test") == "passed"
+            and state.get("user_review") == "approved"
+            and source.get("assignment_permitted", True) is not False
+        ):
+            assessment = profile.get("user_assessments", {}).get("pocket", {})
+            gender = str(assessment.get("perceived_gender") or "").strip().casefold()
+            result[actor] = {
+                "voice_actor": actor,
+                "gender": gender if gender in {"male", "female"} else "unknown",
+                "user_rating": float(assessment.get("rating") or 0),
+                "source_license": source.get("license", ""),
+                "source_attribution": source.get("attribution", ""),
+                "source_citation": source.get("citation", ""),
+                "reference": profile.get("reference", {}),
+            }
+    return result
+
+
+def score_candidates(profile: dict[str, Any], candidates: dict[str, dict[str, Any]],
+                     speed: dict[str, dict[str, float]],
+                     quality: dict[str, dict[str, float]],
+                     target_percentile: float = 0.50) -> list[dict[str, Any]]:
+    weights = profile["delivery_word_weights"]
+    total = sum(weights.values())
+    if total <= 0:
+        weights = {key: 1 for key in SAMPLE_IDS}
+        total = len(SAMPLE_IDS)
+    ranked: list[dict[str, Any]] = []
+    role_gender = profile.get("gender", "unknown")
+    for actor, candidate in candidates.items():
+        if role_gender in {"male", "female"} and candidate["gender"] not in {role_gender, "unknown"}:
+            continue
+        metrics = speed.get(actor, {})
+        fit_parts = []
+        available_weight = 0.0
+        weighted_speed_wpm = 0.0
+        for sample in SAMPLE_IDS:
+            weight = float(weights.get(sample, 0))
+            if not weight:
+                continue
+            percentile = metrics.get(f"{sample}_speed_percentile")
+            if percentile is None:
+                continue
+            fit_parts.append((weight, max(0.0, 1.0 - abs(percentile - target_percentile) / 0.5)))
+            available_weight += weight
+            rate = metrics.get(f"{sample}_gross_wpm")
+            if rate:
+                weighted_speed_wpm += weight * rate
+        if available_weight <= 0:
+            continue
+        cadence_fit = sum(weight * value for weight, value in fit_parts) / available_weight
+        quality_info = quality.get(actor, {})
+        quality_fit = quality_info.get("machine_quality_percentile", 0.5)
+        rating = quality_info.get("user_rating", candidate.get("user_rating", 0))
+        if rating <= 0:
+            rating = candidate.get("user_rating", 0)
+        rating_fit = min(1.0, max(0.0, rating / 10.0))
+        score = 0.65 * cadence_fit + 0.25 * quality_fit + 0.10 * rating_fit
+        ranked.append({
+            "speaker": profile["speaker"],
+            "rank": 0,
+            "voice_actor": actor,
+            "gender": candidate["gender"],
+            "score": round(score, 6),
+            "cadence_fit": round(cadence_fit, 6),
+            "machine_quality_percentile": round(quality_fit, 6),
+            "user_rating": rating,
+            "benchmark_weighted_gross_wpm": round(weighted_speed_wpm / available_weight, 2),
+            "target_gross_wpm": profile["target_gross_wpm"],
+            "initial_reference_speed": round(reference_speed(
+                profile["target_gross_wpm"], weighted_speed_wpm / available_weight
+            ), 2),
+            "source_license": candidate.get("source_license", ""),
+            "source_attribution": candidate.get("source_attribution", ""),
+            "source_citation": candidate.get("source_citation", ""),
+            "delivery_weights": {sample: round(float(weights.get(sample, 0)) / total, 5) for sample in SAMPLE_IDS},
+        })
+    ranked.sort(key=lambda row: (-row["score"], -row["cadence_fit"],
+                                 -row["machine_quality_percentile"], row["voice_actor"]))
+    for index, row in enumerate(ranked, start=1):
+        row["rank"] = index
+    return ranked
+
+
+def reference_speed(target_gross_wpm: float, benchmark_gross_wpm: float) -> float:
+    if target_gross_wpm <= 0 or benchmark_gross_wpm <= 0:
+        return 1.0
+    # This is only a starting estimate: slowing a reference does not scale
+    # generated WPM linearly, so rendered cadence is measured and refined.
+    return min(MAX_REFERENCE_SPEED, max(MIN_REFERENCE_SPEED, target_gross_wpm / benchmark_gross_wpm))
+
+
+def choose_refinement_speed(current: float, target_wpm: float, observed_wpm: float) -> float | None:
+    if observed_wpm <= 0 or target_wpm <= 0:
+        return None
+    proposed = min(MAX_REFERENCE_SPEED, max(MIN_REFERENCE_SPEED, current * target_wpm / observed_wpm))
+    proposed = round(proposed, 2)
+    if abs(proposed - current) < 0.04:
+        return None
+    return proposed
+
+
+def representative_lines(texts: list[str], max_punctuation_examples: int = 2) -> list[dict[str, Any]]:
+    sentences = [s for text in texts for s in sentence_spans(text)]
+    if not sentences:
+        return []
+    candidates = []
+    for index, text in enumerate(sentences):
+        p = punctuation_counts(text)
+        wc = len(words(text))
+        candidates.append({"line_id": f"L{index + 1:03d}", "text": text, "word_count": wc, "punctuation": p})
+
+    selected: list[dict[str, Any]] = []
+    def add(kind: str, candidate: dict[str, Any] | None) -> None:
+        if candidate is None:
+            return
+        existing = next((item for item in selected if item["text"] == candidate["text"]), None)
+        if existing:
+            existing["line_types"].append(kind)
+            return
+        selected.append({**candidate, "line_types": [kind]})
+
+    short = [item for item in candidates if 3 <= item["word_count"] <= 12
+             and item["punctuation"]["question"] == 0
+             and item["punctuation"]["exclamation"] == 0
+             and item["punctuation"]["dash"] == 0
+             and item["punctuation"]["ellipsis"] == 0]
+    add("short_statement", min(short, key=lambda item: (abs(item["word_count"] - 7), item["line_id"])) if short else
+        min(candidates, key=lambda item: (abs(item["word_count"] - 7), item["line_id"])))
+    long_lines = [item for item in candidates if item["word_count"] >= 20]
+    add("long_sentence", max(long_lines, key=lambda item: (item["word_count"], item["line_id"])) if long_lines else
+        max(candidates, key=lambda item: (item["word_count"], item["line_id"])))
+    questions = [item for item in candidates if item["punctuation"]["question"]]
+    add("question", max(questions, key=lambda item: (item["word_count"], item["line_id"])) if questions else None)
+
+    # Pick up to two punctuation types with the highest speaker-specific rate,
+    # excluding '?' (already tested) and common sentence-final full stops.
+    aggregate = Counter()
+    for item in candidates:
+        aggregate.update(item["punctuation"])
+    for punctuation in ("comma", "dash", "ellipsis", "semicolon", "colon", "exclamation"):
+        if len([x for x in selected if any(t.startswith("punctuation:") for t in x["line_types"])]) >= max_punctuation_examples:
+            break
+        if aggregate[punctuation] <= 0:
+            continue
+        options = [item for item in candidates if item["punctuation"][punctuation] > 0]
+        if options:
+            chosen = max(options, key=lambda item: (
+                item["punctuation"][punctuation], min(item["word_count"], 40), item["line_id"]
+            ))
+            add(f"punctuation:{punctuation}", chosen)
+    for index, item in enumerate(selected, start=1):
+        item["line_id"] = f"A{index:02d}"
+        item["expected_pause_seconds"] = round(expected_pause_seconds(item["text"]), 3)
+    return selected
+
+
+def wav_metrics(path: Path, text: str) -> dict[str, float]:
+    with wave.open(str(path), "rb") as wav:
+        channels = wav.getnchannels()
+        width = wav.getsampwidth()
+        rate = wav.getframerate()
+        frames = wav.getnframes()
+        raw = wav.readframes(frames)
+    if channels != 1 or width != 2 or rate <= 0 or frames <= 0:
+        raise ValueError(f"Unexpected Pocket WAV format: {path}")
+    samples = array.array("h")
+    samples.frombytes(raw)
+    if sys.byteorder != "little":
+        samples.byteswap()
+    frame_samples = max(1, int(rate * 0.01))
+    silent_flags = []
+    threshold = 260.0  # approx -42 dBFS in PCM16
+    for start in range(0, len(samples), frame_samples):
+        part = samples[start:start + frame_samples]
+        if not part:
+            continue
+        rms = math.sqrt(sum(float(value) * value for value in part) / len(part))
+        silent_flags.append(rms <= threshold)
+    pauses = 0.0
+    run_start = None
+    for i, is_silent in enumerate(silent_flags + [False]):
+        if is_silent and run_start is None:
+            run_start = i
+        elif not is_silent and run_start is not None:
+            length = (i - run_start) * frame_samples / rate
+            bounded = run_start > 0 and i < len(silent_flags)
+            if bounded and length >= 0.12:
+                pauses += length
+            run_start = None
+    duration = frames / float(rate)
+    pause_seconds = min(duration * 0.8, pauses)
+    speech_seconds = max(0.001, duration - pause_seconds)
+    word_count = len(words(text))
+    return {
+        "duration_seconds": round(duration, 4),
+        "estimated_internal_pause_seconds": round(pause_seconds, 4),
+        "expected_internal_pause_seconds": round(expected_pause_seconds(text), 4),
+        "gross_wpm": round(word_count * 60.0 / duration, 2),
+        "articulation_wpm": round(word_count * 60.0 / speech_seconds, 2),
+    }
+
+
+def score_trial(metrics: list[dict[str, Any]], target_wpm: float) -> float:
+    if not metrics:
+        return float("inf")
+    observed = statistics.mean(float(item["gross_wpm"]) for item in metrics)
+    speed_error = abs(observed - target_wpm) / max(1.0, target_wpm)
+    actual_pause = sum(float(item["estimated_internal_pause_seconds"]) for item in metrics)
+    expected_pause = sum(float(item["expected_internal_pause_seconds"]) for item in metrics)
+    if expected_pause > 0:
+        pause_error = abs(actual_pause - expected_pause) / expected_pause
+    else:
+        pause_error = actual_pause / max(0.5, len(metrics) * 0.25)
+    return round(0.70 * speed_error + 0.30 * min(2.0, pause_error), 6)
+
+
+def safe_name(value: str) -> str:
+    cleaned = re.sub(r"[^A-Za-z0-9_.-]+", "_", str(value)).strip("._")
+    return cleaned[:90] or "speaker"
+
+
+def prepare_speed_prompt(ffmpeg: str, source_prompt: Path, destination: Path, speed: float) -> None:
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        [ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
+         "-i", str(source_prompt), "-af", f"atempo={speed:.2f}",
+         "-ac", "1", "-ar", "24000", "-c:a", "pcm_s16le", str(destination)],
+        check=True,
+    )
+
+
+def refresh_benchmark(project_root: Path, output_dir: Path, registry: Path,
+                      tts_python: str | None) -> Path:
+    """Rebenchmark the approved roster without reading the user's book assignments."""
+    benchmark_script = project_root / "experiments" / "pocket_cadence_benchmark.py"
+    if not benchmark_script.is_file():
+        raise FileNotFoundError(f"Benchmark script missing: {benchmark_script}")
+    benchmark_dir = output_dir / "refreshed_benchmark"
+    benchmark_dir.mkdir(parents=True, exist_ok=True)
+    # The upstream benchmark requires a Pocket book roster for legacy controls.
+    # Use a synthetic roster with one known-good legacy control; never pass the
+    # user's book.csv here, so its voice_actor values cannot affect the roster.
+    roster_csv = output_dir / ".approved_voice_benchmark_roster.csv"
+    write_csv(roster_csv, [{
+        "voice_actor": "train_dotrice.M",
+        "voice_assignment_engine": "pocket",
+    }], ["voice_actor", "voice_assignment_engine"])
+    command = [
+        sys.executable, str(benchmark_script),
+        "--book-csv", str(roster_csv),
+        "--voice-registry", str(registry),
+        "--output-dir", str(benchmark_dir),
+        "--force",
+    ]
+    if tts_python:
+        command.extend(["--tts-python", tts_python])
+    subprocess.run(command, cwd=project_root, check=True)
+    return benchmark_dir / "cadence_rows.csv"
+
+
+def write_outputs(output_dir: Path, speaker_rows: list[dict[str, Any]],
+                  profiles: dict[str, Any], rankings: dict[str, list[dict[str, Any]]],
+                  audition_rows: list[dict[str, Any]], results: dict[str, Any]) -> None:
+    output_dir.mkdir(parents=True, exist_ok=True)
+    write_csv(output_dir / "speaker_delivery_profiles.csv", speaker_rows,
+              list(speaker_rows[0].keys()) if speaker_rows else
+              ["speaker", "line_count", "word_count", "gender", "target_gross_wpm"])
+    flat_rankings = [item for speaker in sorted(rankings, key=str.casefold) for item in rankings[speaker]]
+    write_csv(output_dir / "candidate_rankings.csv", flat_rankings, [
+        "speaker", "rank", "voice_actor", "gender", "score", "cadence_fit",
+        "machine_quality_percentile", "user_rating", "benchmark_weighted_gross_wpm",
+        "target_gross_wpm", "initial_reference_speed", "source_license",
+        "source_attribution", "source_citation",
+    ])
+    write_csv(output_dir / "auditions.csv", audition_rows, [
+        "speaker", "candidate_rank", "voice_actor", "reference_speed", "try_number",
+        "line_id", "line_types", "text", "output_file", "status",
+        "duration_seconds", "estimated_internal_pause_seconds",
+        "expected_internal_pause_seconds", "gross_wpm", "articulation_wpm",
+        "trial_score", "error",
+    ])
+    results["speaker_profiles"] = profiles
+    results["candidate_rankings"] = rankings
+    results["auditions"] = audition_rows
+    write_json(output_dir / "results.json", results)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--book-csv", type=Path, default=Path("Working_files/Book/book.csv"))
+    parser.add_argument("--voice-registry", type=Path, default=Path("voice_library/voice_registry.json"))
+    parser.add_argument("--quality-csv", type=Path, default=Path("voice_library/pocket_machine_quality.csv"))
+    parser.add_argument("--benchmark-zip", type=Path, default=Path("experiments/results/pocket_cadence_benchmark.zip"))
+    parser.add_argument("--analysis-zip", type=Path, default=Path("experiments/results/pocket_cadence_analysis.zip"))
+    parser.add_argument("--benchmark-dir", type=Path, default=Path("Working_files/pocket_cadence_benchmark"))
+    parser.add_argument("--output-dir", type=Path, default=Path("Working_files/character_voice_fit"))
+    parser.add_argument("--top-k", type=int, default=5)
+    parser.add_argument("--target-speed-percentile", type=float, default=0.50,
+                        help="Desired relative pace within each benchmark delivery type; 0.5 is cohort median.")
+    parser.add_argument("--target-articulation-wpm", type=float, default=DEFAULT_ARTICULATION_WPM,
+                        help="Soft starting pace used with expected punctuation pauses.")
+    parser.add_argument("--max-punctuation-examples", type=int, default=2)
+    parser.add_argument("--max-speakers", type=int, default=0, help="Limit speakers for a smoke test; 0 means all.")
+    parser.add_argument("--max-speed-tries", type=int, default=3,
+                        help="Maximum reference-speed variants for each refined candidate (1-5).")
+    parser.add_argument("--refine-top", type=int, default=2,
+                        help="After initial auditions, refine only this many leading candidate voices per speaker.")
+    parser.add_argument("--render", action="store_true", help="Generate Pocket audition WAVs.")
+    parser.add_argument("--rerun-benchmark", action="store_true",
+                        help="Regenerate the approved-voice Pocket benchmark into the experiment output directory.")
+    parser.add_argument("--tts-python", default=None, help="Optional Pocket worker interpreter override.")
+    parser.add_argument("--ffmpeg", default="ffmpeg")
+    args = parser.parse_args()
+
+    if not 1 <= args.top_k <= 5:
+        parser.error("--top-k must be between 1 and 5.")
+    if not 1 <= args.max_speed_tries <= MAX_TRIES_LIMIT:
+        parser.error(f"--max-speed-tries must be between 1 and {MAX_TRIES_LIMIT}.")
+    if not 0 <= args.max_speakers:
+        parser.error("--max-speakers cannot be negative.")
+    if not 0 <= args.refine_top <= args.top_k:
+        parser.error("--refine-top must be between zero and --top-k.")
+    if not 0.0 <= args.target_speed_percentile <= 1.0:
+        parser.error("--target-speed-percentile must be between 0 and 1.")
+    if args.target_articulation_wpm <= 0:
+        parser.error("--target-articulation-wpm must be positive.")
+
+    project_root = Path.cwd().resolve()
+    resolve = lambda value: value if value.is_absolute() else project_root / value
+    book_path = resolve(args.book_csv)
+    registry_path = resolve(args.voice_registry)
+    quality_path = resolve(args.quality_csv)
+    benchmark_zip = resolve(args.benchmark_zip)
+    analysis_zip = resolve(args.analysis_zip)
+    output_dir = resolve(args.output_dir)
+    book_rows = read_csv(book_path)
+    required = {"Speaker", "Text"}
+    available = set(book_rows[0].keys()) if book_rows else set()
+    missing = required - available
+    if missing:
+        raise ValueError(f"book.csv needs columns {sorted(missing)}; missing {sorted(missing)}")
+    if not book_rows:
+        raise ValueError(f"book.csv contains no rows: {book_path}")
+
+    speaker_rows, speaker_profiles = analyze_speakers(book_rows)
+    candidates = approved_profiles(registry_path)
+    for row in speaker_rows:
+        row["gender"] = speaker_profiles[row["speaker"]]["gender"]
+    if args.max_speakers:
+        selected_names = {row["speaker"] for row in speaker_rows[:args.max_speakers]}
+        speaker_rows = [row for row in speaker_rows if row["speaker"] in selected_names]
+        speaker_profiles = {key: value for key, value in speaker_profiles.items() if key in selected_names}
+
+    refreshed_cadence = None
+    if args.rerun_benchmark:
+        if not args.render:
+            parser.error("--rerun-benchmark requires --render (it actually generates benchmark audio).")
+        refreshed_cadence = refresh_benchmark(project_root, output_dir, registry_path, args.tts_python)
+    speed_table = load_speed_profiles(project_root, benchmark_zip, analysis_zip, refreshed_cadence)
+    quality_table = load_quality(quality_path)
+    rankings = {
+        speaker: score_candidates(profile, candidates, speed_table, quality_table, args.target_speed_percentile)[:args.top_k]
+        for speaker, profile in speaker_profiles.items()
+    }
+    results: dict[str, Any] = {
+        "script_version": SCRIPT_VERSION,
+        "book_csv": str(book_path),
+        "voice_registry": str(registry_path),
+        "benchmark_source": str(refreshed_cadence or benchmark_zip),
+        "benchmark_refreshed": bool(args.rerun_benchmark),
+        "quality_source": str(quality_path),
+        "target_speed_percentile": args.target_speed_percentile,
+        "target_articulation_wpm": args.target_articulation_wpm,
+        "speed_reference_note": "Reference tempo is an initial estimate only; the experiment remeasures generated gross WPM and approximate internal pauses. Reference slowdown is not assumed to scale generated speed linearly.",
+        "voice_actor_column_policy": "Ignored. Only Speaker, Text and assigned_gender are read from book.csv.",
+        "candidate_count": len(candidates),
+        "speaker_count": len(speaker_profiles),
+        "generated_at_local": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+    }
+
+    audition_rows: list[dict[str, Any]] = []
+    if args.render:
+        import shutil
+        if shutil.which(args.ffmpeg) is None:
+            raise FileNotFoundError(f"ffmpeg not found: {args.ffmpeg}")
+        sys.path.insert(0, str(project_root))
+        from voxnovel_tts_engine import JsonlTTSWorker, prepare_reference_assets
+
+        best_attempts: dict[tuple[str, str], dict[str, Any]] = {}
+        for speaker in speaker_profiles:
+            if not rankings.get(speaker):
+                continue
+            lines = representative_lines(
+                [row.get("Text", "") for row in book_rows
+                 if (row.get("Speaker") or "").strip() == speaker],
+                args.max_punctuation_examples,
+            )
+            if not lines:
+                continue
+            shortlist = rankings[speaker]
+            output_speaker_dir = output_dir / "auditions" / safe_name(speaker)
+            voice_asset_dir = output_speaker_dir / ".voice_assets"
+            voice_ids = [item["voice_actor"] for item in shortlist]
+            voice_assets = prepare_reference_assets(project_root, voice_ids, voice_asset_dir, "pocket")
+            worker_assets: dict[str, dict[str, Any]] = {}
+            try:
+                base_prompts = {actor: Path(asset["pocket_prompt"]) for actor, asset in voice_assets.items()}
+                for candidate in shortlist:
+                    actor = candidate["voice_actor"]
+                    base_speed = candidate["initial_reference_speed"]
+                    trial_speeds = [base_speed]
+                    actor_best: dict[str, Any] | None = None
+                    for try_number in range(1, args.max_speed_tries + 1):
+                        if try_number == 1:
+                            speed_value = base_speed
+                        else:
+                            if actor_best is None:
+                                break
+                            observed = statistics.mean(
+                                item["gross_wpm"] for item in actor_best["line_metrics"]
+                            )
+                            suggested = choose_refinement_speed(
+                                actor_best["reference_speed"], profile_target, observed
+                            )
+                            if suggested is None or any(abs(suggested - value) < 0.03 for value in trial_speeds):
+                                break
+                            speed_value = suggested
+                        if speed_value not in trial_speeds:
+                            trial_speeds.append(speed_value)
+                        speed_prompt = output_speaker_dir / ".speed_refs" / actor / f"reference_{speed_value:.2f}.wav"
+                        prepare_speed_prompt(args.ffmpeg, base_prompts[actor], speed_prompt, speed_value)
+                        synthetic_actor = f"{actor}__tempo_{int(round(speed_value * 100)):03d}"
+                        worker_assets[synthetic_actor] = {
+                            **voice_assets[actor],
+                            "pocket_prompt": str(speed_prompt.resolve()),
+                        }
+                        if worker is None:
+                            worker = JsonlTTSWorker(
+                                project_root, "pocket", "cpu", worker_assets,
+                                python=args.tts_python,
+                            )
+                        else:
+                            # Worker reads assets supplied only at init. Close/reopen
+                            # to make newly created reference-speed variants available.
+                            worker.close()
+                            worker = JsonlTTSWorker(
+                                project_root, "pocket", "cpu", worker_assets,
+                                python=args.tts_python,
+                            )
+                        line_metrics = []
+                        current_outputs = []
+                        for line in lines:
+                            output_path = output_speaker_dir / actor / f"tempo_{speed_value:.2f}" / f"{line['line_id']}.wav"
+                            response = worker.synthesize(
+                                line["text"], synthetic_actor, "en", output_path
+                            )
+                            measured = wav_metrics(output_path, line["text"])
+                            metric = {
+                                **measured,
+                                "line_id": line["line_id"],
+                                "line_types": line["line_types"],
+                                "text": line["text"],
+                                "output_file": str(output_path.relative_to(output_dir)),
+                            }
+                            line_metrics.append(metric)
+                            current_outputs.append(metric)
+                        trial_score = score_trial(line_metrics, profile_target)
+                        attempt = {
+                            "reference_speed": speed_value,
+                            "try_number": try_number,
+                            "trial_score": trial_score,
+                            "line_metrics": line_metrics,
+                        }
+                        audition_rows.extend({
+                            "speaker": speaker,
+                            "candidate_rank": candidate["rank"],
+                            "voice_actor": actor,
+                            "reference_speed": speed_value,
+                            "try_number": try_number,
+                            "line_id": item["line_id"],
+                            "line_types": ",".join(item["line_types"]),
+                            "text": item["text"],
+                            "output_file": item["output_file"],
+                            "status": "generated",
+                            "duration_seconds": item["duration_seconds"],
+                            "estimated_internal_pause_seconds": item["estimated_internal_pause_seconds"],
+                            "expected_internal_pause_seconds": item["expected_internal_pause_seconds"],
+                            "gross_wpm": item["gross_wpm"],
+                            "articulation_wpm": item["articulation_wpm"],
+                            "trial_score": trial_score,
+                            "error": "",
+                        } for item in line_metrics)
+                        if actor_best is None or trial_score < actor_best["trial_score"]:
+                            actor_best = attempt
+                    if actor_best:
+                        best_attempts[(speaker, actor)] = actor_best
+                    worker.close()
+                    worker = None
+            finally:
+                if worker is not None:
+                    worker.close()
+            # Keep the best measured speed and rendered line results next to each shortlist entry.
+            for candidate in shortlist:
+                best = best_attempts.get((speaker, candidate["voice_actor"]))
+                if best:
+                    candidate["best_reference_speed"] = best["reference_speed"]
+                    candidate["best_trial_score"] = best["trial_score"]
+                    candidate["best_rendered_metrics"] = best["line_metrics"]
+                else:
+                    candidate["best_reference_speed"] = candidate["initial_reference_speed"]
+
+    write_outputs(output_dir, speaker_rows, speaker_profiles, rankings, audition_rows, results)
+    print(f"Speakers analysed: {len(speaker_profiles)}")
+    print(f"Approved Pocket candidates: {len(candidates)}")
+    print(f"Output: {output_dir}")
+    print("Rendering: enabled" if args.render else "Rendering: disabled (analysis and rankings only)")
+    for speaker in sorted(rankings, key=lambda name: -speaker_profiles[name]["word_count"])[:10]:
+        top = rankings[speaker][:3]
+        print(f"  {speaker}: " + ", ".join(
+            f"{item['voice_actor']}@{item['initial_reference_speed']:.2f}" for item in top
+        ))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
