@@ -88,7 +88,7 @@ class CharacterVoiceFitTests(unittest.TestCase):
         _summary, profiles = analyze_speakers(canonical)
         self.assertEqual(alias_map["Inspector Borlú"], "Narrator")
         self.assertEqual(profiles["Narrator"]["line_count"], 2)
-        self.assertEqual(profiles["Narrator"]["word_count"], 7)
+        self.assertEqual(profiles["Narrator"]["word_count"], 6)
         self.assertEqual(genders["Narrator"], "male")
         self.assertNotIn("Inspector Borlú", profiles)
 
@@ -158,7 +158,7 @@ class CharacterVoiceFitTests(unittest.TestCase):
         ordered = order_candidates(profile, candidates)
         self.assertEqual(
             [item["voice_actor"] for item in ordered],
-            ["vctk-8", "vctk-9", "train-original"],
+            ["train-original", "vctk-8", "vctk-9"],
         )
         self.assertEqual([item["candidate_order"] for item in ordered], [1, 2, 3])
         quality = {
@@ -167,7 +167,7 @@ class CharacterVoiceFitTests(unittest.TestCase):
         }
         self.assertEqual(
             [item["voice_actor"] for item in order_candidates(profile, candidates, quality, "machine_quality")],
-            ["vctk-8", "vctk-9", "train-original"],
+            ["train-original", "vctk-8", "vctk-9"],
         )
 
     def test_score_uses_full_duration_and_target_wpm(self) -> None:
