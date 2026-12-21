@@ -15,7 +15,8 @@ from experiments.character_voice_fit import (
     representative_lines,
     select_speaker_rows,
     reference_speed,
-    score_candidates,
+    order_candidates,
+    choose_best_trial,
     speed_rows_from_cadence,
     wav_metrics,
     write_outputs,
@@ -122,20 +123,37 @@ class CharacterVoiceFitTests(unittest.TestCase):
         quality = {"question-fit": {"machine_quality_percentile": 0.8},
                    "wrong-fit": {"machine_quality_percentile": 0.8},
                    "male": {"machine_quality_percentile": 1.0}}
-        ranked = score_candidates(profile, candidates, speed, quality)
-        self.assertEqual(ranked[0]["voice_actor"], "question-fit")
-        self.assertNotIn("male", [row["voice_actor"] for row in ranked])
+        ordered = order_candidates(profile, candidates, speed, quality)
+        self.assertEqual(ordered[0]["voice_actor"], "question-fit")
+        self.assertNotIn("male", [row["voice_actor"] for row in ordered])
+        self.assertIn("test_order", ordered[0])
+        self.assertNotIn("rank", ordered[0])
+        self.assertIn("benchmark_order_score", ordered[0])
+        self.assertNotIn("book_trial_score", ordered[0])
 
     def test_reference_speed_stays_in_80_to_100_percent_band(self) -> None:
         self.assertEqual(reference_speed(120, 100), 1.0)
         self.assertEqual(reference_speed(100, 200), 0.8)
         self.assertEqual(reference_speed(190, 200), 0.95)
-        self.assertEqual(reference_speed_options(0.90, attempts=3), [0.90, 0.85, 0.95])
-        self.assertEqual(reference_speed_options(0.80, attempts=5), [0.80, 0.85, 0.90, 0.95, 1.00])
-        self.assertEqual(reference_speed_options(0.91, attempts=3, refine=False), [0.90])
+        self.assertEqual(reference_speed_options(0.90, attempts=3), [1.00, 0.90, 0.85])
+        self.assertEqual(reference_speed_options(0.80, attempts=5), [1.00, 0.80, 0.85, 0.90, 0.95])
+        self.assertEqual(reference_speed_options(0.91, attempts=3, refine=False), [1.00])
         self.assertTrue(all(0.80 <= value <= 1.00 for value in reference_speed_options(0.99, 5)))
+        self.assertEqual(reference_speed_options(0.83, attempts=1), [1.00])
         with self.assertRaises(ValueError):
             reference_speed_options(0.90, attempts=6)
+
+    def test_original_reference_wins_unless_variant_is_materially_better(self) -> None:
+        trials = [
+            {"reference_speed": 1.00, "trial_score": 0.200},
+            {"reference_speed": 0.90, "trial_score": 0.196},
+            {"reference_speed": 0.85, "trial_score": 0.180},
+        ]
+        self.assertEqual(choose_best_trial(trials, 0.05)["reference_speed"], 1.00)
+        self.assertEqual(choose_best_trial(trials, 0.04)["reference_speed"], 0.85)
+        self.assertIsNone(choose_best_trial([
+            {"reference_speed": 0.90, "trial_score": 0.10},
+        ]))
 
     def test_outputs_persist_profile_rankings_and_auditions(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
@@ -148,23 +166,24 @@ class CharacterVoiceFitTests(unittest.TestCase):
                 "target_gross_wpm": 150.0,
             }]
             profiles = {"A": {"speaker": "A", "word_count": 4}}
-            rankings = {"A": [{
+            test_order = {"A": [{
                 "speaker": "A",
-                "rank": 1,
+                "test_order": 1,
                 "voice_actor": "vctk-p232",
-                "score": 0.9,
-                "initial_reference_speed": 0.8,
+                "benchmark_order_score": 0.9,
+                "estimated_reference_speed": 0.8,
             }]}
             auditions = [{
                 "speaker": "A",
-                "candidate_rank": 1,
+                "candidate_test_order": 1,
                 "voice_actor": "vctk-p232",
-                "reference_speed": 0.8,
+                "phase": "baseline",
+                "reference_speed": 1.00,
                 "try_number": 1,
                 "line_id": "A01",
                 "line_types": "short_statement",
                 "text": "Wait here.",
-                "output_file": "auditions/A/vctk-p232/tempo_0.80/A01.wav",
+                "output_file": "auditions/A/vctk-p232/tempo_1.00/A01.wav",
                 "status": "generated",
                 "duration_seconds": 1.5,
                 "estimated_internal_pause_seconds": 0.0,
@@ -174,12 +193,26 @@ class CharacterVoiceFitTests(unittest.TestCase):
                 "trial_score": 0.1,
                 "error": "",
             }]
-            results = {"script_version": 1}
-            write_outputs(output_dir, speaker_rows, profiles, rankings, auditions, results)
+            results = {"script_version": 2}
+            write_outputs(output_dir, speaker_rows, profiles, test_order, None, auditions, results)
+            self.assertFalse((output_dir / "candidate_rankings.csv").exists())
             with (output_dir / "results.json").open(encoding="utf-8") as handle:
                 saved = __import__("json").load(handle)
-            self.assertEqual(saved["candidate_rankings"]["A"][0]["voice_actor"], "vctk-p232")
+            self.assertNotIn("candidate_rankings", saved)
+            self.assertEqual(saved["candidate_test_order"]["A"][0]["voice_actor"], "vctk-p232")
             self.assertEqual(saved["auditions"][0]["text"], "Wait here.")
+            with (output_dir / "candidate_test_order.csv").open(encoding="utf-8-sig", newline="") as handle:
+                order_rows = list(__import__("csv").DictReader(handle))
+            self.assertEqual(order_rows[0]["voice_actor"], "vctk-p232")
+            measured_rankings = {"A": [{
+                "speaker": "A",
+                "rank": 1,
+                "voice_actor": "vctk-p232",
+                "book_trial_score": 0.1,
+                "best_reference_speed": 1.00,
+                "render_status": "measured",
+            }]}
+            write_outputs(output_dir, speaker_rows, profiles, test_order, measured_rankings, auditions, results)
             with (output_dir / "candidate_rankings.csv").open(encoding="utf-8-sig", newline="") as handle:
                 ranking_rows = list(__import__("csv").DictReader(handle))
             self.assertEqual(ranking_rows[0]["voice_actor"], "vctk-p232")
