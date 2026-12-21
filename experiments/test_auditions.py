@@ -227,7 +227,10 @@ class CharacterVoiceFitTests(unittest.TestCase):
         })
         self.assertEqual(result["acting_score"], 50.0)
         self.assertEqual(result["acting_status"], "no_expected_punctuation_neutral")
-        self.assertEqual(result["acting_composite_score"], 25.0 + result["pace_score"] / 2.0)
+        self.assertEqual(
+            result["acting_composite_score"],
+            round(25.0 + result["pace_score"] / 2.0, 2),
+        )
 
     def test_minor_role_audition_uses_at_most_two_representative_lines(self) -> None:
         texts = [
@@ -444,7 +447,7 @@ class CharacterVoiceFitTests(unittest.TestCase):
                 "gross_wpm": 150.0, "target_wpm": 155.0,
                 "audition_score": 96.77, "pace_score": 96.77,
                 "acting_score": 50.0, "acting_coverage": "",
-                "acting_composite_score": 73.39, "scoring_mode": "pace_gross_wpm",
+                "acting_composite_score": 73.39, "scoring_mode": "pace_and_acting_components",
                 "pause_alignment_status": "no_internal_punctuation",
                 "pause_alignment_json": "",
             }]
