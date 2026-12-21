@@ -535,7 +535,9 @@ def order_candidates(profile: dict[str, Any], candidates: dict[str, dict[str, An
             "benchmark_cadence_fit": round(cadence_fit, 6),
             "machine_quality_percentile": round(quality_fit, 6),
             "user_rating": rating,
-            "benchmark_weighted_gross_wpm": round(weighted_speed_wpm / speed_weight, 2),
+            "benchmark_weighted_gross_wpm": (
+                round(weighted_speed_wpm / speed_weight, 2) if has_benchmark_data else None
+            ),
             "target_gross_wpm": profile["target_gross_wpm"],
             "benchmark_order_data_available": has_benchmark_data,
             "estimated_reference_speed": round(reference_speed(
@@ -808,7 +810,8 @@ def write_outputs(
     write_csv(output_dir / "candidate_test_order.csv", flat_order, [
         "speaker", "test_order", "voice_actor", "gender", "benchmark_order_score",
         "benchmark_cadence_fit", "machine_quality_percentile", "user_rating",
-        "benchmark_weighted_gross_wpm", "target_gross_wpm", "estimated_reference_speed",
+        "benchmark_weighted_gross_wpm", "benchmark_order_data_available",
+        "target_gross_wpm", "estimated_reference_speed",
         "baseline_trial_score", "best_reference_speed", "best_trial_score",
         "render_status", "source_license", "source_attribution", "source_citation",
     ])
