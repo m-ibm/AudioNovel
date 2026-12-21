@@ -90,6 +90,10 @@ class CharacterVoiceFitTests(unittest.TestCase):
             "speaker": "questioner",
             "gender": "female",
             "target_gross_wpm": 150.0,
+            "delivery_types": {
+                sample: {"target_gross_wpm": 150.0 if sample == "B04" else None}
+                for sample in ("B01", "B02", "B03", "B04", "B05", "B06", "B07", "B08")
+            },
             "delivery_word_weights": {sample: (100 if sample == "B04" else 0) for sample in
                                       ("B01", "B02", "B03", "B04", "B05", "B06", "B07", "B08")},
         }
