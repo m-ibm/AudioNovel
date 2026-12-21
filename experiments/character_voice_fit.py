@@ -16,6 +16,7 @@ import csv
 import difflib
 import json
 import math
+import os
 import re
 import statistics
 import subprocess
@@ -700,21 +701,182 @@ def wav_metrics(path: Path, text: str) -> dict[str, float]:
     }
 
 
-def score_trial(metrics: list[dict[str, Any]], target_wpm: float) -> float:
-    if not metrics:
-        return float("inf")
-    total_words = sum(len(words(str(item.get("text", "")))) for item in metrics)
-    total_duration = sum(float(item["duration_seconds"]) for item in metrics)
-    observed = total_words * 60.0 / max(0.001, total_duration)
-    speed_error = abs(observed - target_wpm) / max(1.0, target_wpm)
-    actual_pause = sum(float(item["estimated_internal_pause_seconds"]) for item in metrics)
-    expected_pause = sum(float(item["expected_internal_pause_seconds"]) for item in metrics)
-    if expected_pause > 0:
-        pause_error = abs(actual_pause - expected_pause) / expected_pause
-    else:
-        pause_error = actual_pause / max(0.5, len(metrics) * 0.25)
-    return round(0.70 * speed_error + 0.30 * min(2.0, pause_error), 6)
+def minimum_row_gap(left: list[int], right: list[int]) -> int | None:
+    """Minimum absolute source-row distance between two characters' book.csv lines."""
+    if not left or not right:
+        return None
+    a = sorted(left)
+    b = sorted(right)
+    i = j = 0
+    best = math.inf
+    while i < len(a) and j < len(b):
+        best = min(best, abs(a[i] - b[j]))
+        if best == 0:
+            return 0
+        if a[i] < b[j]:
+            i += 1
+        else:
+            j += 1
+    return int(best) if math.isfinite(best) else None
 
+
+def reusable_actor_is_safe(
+    actor: str,
+    speaker: str,
+    assigned_roles_by_actor: dict[str, list[str]],
+    row_positions: dict[str, list[int]],
+    minimum_separation_rows: int,
+) -> tuple[bool, int | None, list[str]]:
+    """A reused actor is safe only when none of its existing roles is nearby in the book."""
+    existing_roles = assigned_roles_by_actor.get(actor, [])
+    gaps = [
+        minimum_row_gap(row_positions.get(speaker, []), row_positions.get(other, []))
+        for other in existing_roles
+    ]
+    known_gaps = [gap for gap in gaps if gap is not None]
+    minimum_gap = min(known_gaps) if known_gaps else None
+    safe = minimum_gap is None or minimum_gap > minimum_separation_rows
+    return safe, minimum_gap, existing_roles
+
+
+def _punctuation_pause_ms(separator: str) -> int:
+    counts = punctuation_counts(separator)
+    return int(sum(counts[key] * PUNCTUATION_MS[key] for key in PUNCTUATION_MS))
+
+
+def text_word_boundaries(text: str) -> list[dict[str, Any]]:
+    """Describe punctuation between source words; terminal punctuation has no following word."""
+    matches = list(WORD_RE.finditer(str(text or "")))
+    result: list[dict[str, Any]] = []
+    for index, match in enumerate(matches[:-1]):
+        following = matches[index + 1]
+        separator = str(text)[match.end():following.start()]
+        expected_ms = _punctuation_pause_ms(separator)
+        result.append({
+            "left_word": match.group(0),
+            "right_word": following.group(0),
+            "separator": separator,
+            "expected_pause_ms": expected_ms,
+            "punctuation_expected": expected_ms > 0,
+        })
+    return result
+
+
+def load_pause_aligner(model_name: str) -> Any:
+    """Load local faster-whisper once for optional word-timed punctuation checks."""
+    from faster_whisper import WhisperModel
+    return WhisperModel(
+        model_name,
+        device="cpu",
+        compute_type="int8",
+        cpu_threads=max(1, min(4, (os.cpu_count() or 2) - 1)),
+    )
+
+
+def pause_alignment_metrics(model: Any, wav_path: Path, text: str) -> dict[str, Any]:
+    """Check whether ASR-aligned word gaps occur at source punctuation boundaries."""
+    segments, _info = model.transcribe(
+        str(wav_path),
+        language="en",
+        beam_size=5,
+        condition_on_previous_text=False,
+        vad_filter=False,
+        word_timestamps=True,
+    )
+    timed_words: list[dict[str, Any]] = []
+    for segment in segments:
+        for item in (getattr(segment, "words", None) or []):
+            tokens = words(str(getattr(item, "word", "")))
+            if not tokens:
+                continue
+            timed_words.append({
+                "token": tokens[0].casefold(),
+                "start": float(item.start),
+                "end": float(item.end),
+            })
+
+    source_matches = [token.casefold() for token in words(text)]
+    asr_tokens = [item["token"] for item in timed_words]
+    mapping: dict[int, int] = {}
+    matcher = difflib.SequenceMatcher(a=source_matches, b=asr_tokens, autojunk=False)
+    for tag, a1, a2, b1, b2 in matcher.get_opcodes():
+        if tag == "equal":
+            for offset in range(a2 - a1):
+                mapping[a1 + offset] = b1 + offset
+        elif tag == "replace" and (a2 - a1) == (b2 - b1):
+            for offset in range(a2 - a1):
+                mapping[a1 + offset] = b1 + offset
+
+    boundaries = text_word_boundaries(text)
+    matched: list[dict[str, Any]] = []
+    unmatched = 0
+    unexpected_pause_count = 0
+    unexpected_pause_ms = 0.0
+    expected_total = 0.0
+    actual_at_expected = 0.0
+    for index, boundary in enumerate(boundaries):
+        left_index = index
+        right_index = index + 1
+        if left_index not in mapping or right_index not in mapping:
+            unmatched += 1
+            continue
+        left_time = timed_words[mapping[left_index]]
+        right_time = timed_words[mapping[right_index]]
+        actual_ms = max(0.0, (right_time["start"] - left_time["end"]) * 1000.0)
+        expected_ms = float(boundary["expected_pause_ms"])
+        if expected_ms > 0:
+            expected_total += expected_ms
+            actual_at_expected += actual_ms
+            matched.append({
+                **boundary,
+                "actual_pause_ms": round(actual_ms, 1),
+                "error_ms": round(actual_ms - expected_ms, 1),
+                "pause_detected": actual_ms >= max(80.0, expected_ms * 0.50),
+            })
+        elif actual_ms >= 250.0:
+            unexpected_pause_count += 1
+            unexpected_pause_ms += actual_ms
+
+    expected_count = sum(1 for item in boundaries if item["punctuation_expected"])
+    aligned_count = len(matched)
+    matched_count = sum(1 for item in matched if item["pause_detected"])
+    return {
+        "status": "ok" if aligned_count else "no_aligned_punctuation_boundaries",
+        "source_word_count": len(source_matches),
+        "asr_word_count": len(asr_tokens),
+        "aligned_word_count": len(mapping),
+        "expected_punctuation_boundaries": expected_count,
+        "aligned_punctuation_boundaries": aligned_count,
+        "pause_detected_at_expected_boundaries": matched_count,
+        "expected_pause_ms": round(expected_total, 1),
+        "actual_pause_ms_at_expected_boundaries": round(actual_at_expected, 1),
+        "unexpected_pause_count": unexpected_pause_count,
+        "unexpected_pause_ms": round(unexpected_pause_ms, 1),
+        "unmatched_boundaries": unmatched,
+        "boundaries": matched,
+    }
+
+
+def static_priority_index(candidate: dict[str, Any], priority: str) -> tuple[Any, ...]:
+    """The two cast suggestions mirror assign_voices.py's static priority modes."""
+    if priority == "user_rating":
+        tier = candidate.get("priority_tier", "other_approved")
+        tier_rank = TIER_ORDER.index(tier) if tier in TIER_ORDER else len(TIER_ORDER)
+        return (
+            tier_rank,
+            -float(candidate.get("user_rating", 0)),
+            -float(candidate.get("machine_quality_percentile", 0)),
+            str(candidate["voice_actor"]).casefold(),
+        )
+    if priority == "machine_quality":
+        raw_rank = candidate.get("machine_quality_rank")
+        return (
+            raw_rank is None,
+            float(raw_rank) if raw_rank is not None else math.inf,
+            -float(candidate.get("user_rating", 0)),
+            str(candidate["voice_actor"]).casefold(),
+        )
+    raise ValueError(f"Unknown cast priority: {priority}")
 
 def safe_name(value: str) -> str:
     cleaned = re.sub(r"[^A-Za-z0-9_.-]+", "_", str(value)).strip("._")
