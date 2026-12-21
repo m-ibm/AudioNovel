@@ -128,6 +128,27 @@ def classify_delivery(text: str) -> str:
     return "B01"
 
 
+def load_pause_durations(path: Path) -> dict[str, int]:
+    durations = dict(PUNCTUATION_MS)
+    if not path.is_file():
+        return durations
+    try:
+        configured = json.loads(path.read_text(encoding="utf-8")).get("chunk_pauses_ms", {})
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError(f"Cannot read pause configuration {path}: {exc}") from exc
+    for key in ("comma", "semicolon", "colon", "period", "question", "exclamation", "ellipsis"):
+        if key in configured:
+            value = int(configured[key])
+            if value < 0:
+                raise ValueError(f"Negative pause duration for {key}: {value}")
+            durations[key] = value
+    # Dashes do not have a separate production setting; use the configured
+    # fallback as a conservative estimate of their expected internal break.
+    if "fallback" in configured:
+        durations["dash"] = int(configured["fallback"])
+    return durations
+
+
 def expected_pause_seconds(text: str, include_terminal: bool = False) -> float:
     value = str(text or "").rstrip()
     p = punctuation_counts(value)
@@ -684,6 +705,8 @@ def main() -> int:
     parser.add_argument("--book-csv", type=Path, default=Path("Working_files/Book/book.csv"))
     parser.add_argument("--voice-registry", type=Path, default=Path("voice_library/voice_registry.json"))
     parser.add_argument("--quality-csv", type=Path, default=Path("voice_library/pocket_machine_quality.csv"))
+    parser.add_argument("--pause-config", type=Path, default=Path("pause_defaults.json"),
+                        help="Punctuation pause durations used as the target pause budget.")
     parser.add_argument("--benchmark-zip", type=Path, default=Path("experiments/results/pocket_cadence_benchmark.zip"))
     parser.add_argument("--analysis-zip", type=Path, default=Path("experiments/results/pocket_cadence_analysis.zip"))
     parser.add_argument("--benchmark-dir", type=Path, default=Path("Working_files/pocket_cadence_benchmark"))
@@ -724,6 +747,9 @@ def main() -> int:
     book_path = resolve(args.book_csv)
     registry_path = resolve(args.voice_registry)
     quality_path = resolve(args.quality_csv)
+    pause_config_path = resolve(args.pause_config)
+    global PUNCTUATION_MS
+    PUNCTUATION_MS = load_pause_durations(pause_config_path)
     benchmark_zip = resolve(args.benchmark_zip)
     analysis_zip = resolve(args.analysis_zip)
     output_dir = resolve(args.output_dir)
@@ -771,6 +797,8 @@ def main() -> int:
         "benchmark_source": str(refreshed_cadence or benchmark_zip),
         "benchmark_refreshed": bool(args.rerun_benchmark),
         "quality_source": str(quality_path),
+        "pause_config_source": str(pause_config_path),
+        "pause_durations_ms": PUNCTUATION_MS,
         "target_speed_percentile": args.target_speed_percentile,
         "target_articulation_wpm": args.target_articulation_wpm,
         "speed_reference_note": "Reference tempo is an initial estimate only; the experiment remeasures generated gross WPM and approximate internal pauses. Reference slowdown is not assumed to scale generated speed linearly.",
