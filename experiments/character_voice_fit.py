@@ -1371,6 +1371,40 @@ def main() -> int:
                     })
                     continue
 
+                # If unused actors remain but their baseline renders all failed,
+                # do not silently assign a previously-used voice that was not auditioned
+                # successfully for this role. Reuse is only considered after the pool is
+                # genuinely exhausted.
+                if available:
+                    cast_rows.append({
+                        "cast_priority": priority,
+                        "role_order": role_index,
+                        "speaker": speaker,
+                        "aliases": "; ".join(profile.get("aliases", [])),
+                        "line_count": profile["line_count"],
+                        "word_count": profile["word_count"],
+                        "gender": gender,
+                        "voice_actor": "",
+                        "priority_tier": "",
+                        "user_rating": "",
+                        "profile_type": "",
+                        "source_pool": "",
+                        "source_license": "",
+                        "source_attribution": "",
+                        "source_citation": "",
+                        "machine_quality_rank": "",
+                        "machine_quality_percentile": "",
+                        "assignment_permitted": "",
+                        "usage_status": "",
+                        "assignment_kind": "unassigned_baseline_failures",
+                        "auditioned_for_this_role": False,
+                        "reuse_source_speakers": "",
+                        "minimum_reuse_row_gap": "",
+                        "default_reference_speed": "",
+                        "available_voice_count": len(available),
+                    })
+                    continue
+
                 # No unused actor remains. Match assign_voices.py's lower-half
                 # reuse rule, then add the requested dialogue-proximity safeguard.
                 protected_count = (len(eligible_pool) + 1) // 2
