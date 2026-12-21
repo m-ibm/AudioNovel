@@ -228,15 +228,25 @@ def analyze_speakers(rows: list[dict[str, str]]) -> tuple[list[dict[str, Any]], 
             item_punc = Counter()
             for item in items:
                 item_punc.update(punctuation_counts(item))
+            category_word_count = sum(item_words)
+            category_pause_seconds = sum(expected_pause_seconds(item) for item in items)
+            category_target_wpm = (
+                category_word_count * 60.0 /
+                (category_word_count * 60.0 / DEFAULT_ARTICULATION_WPM + category_pause_seconds)
+                if category_word_count else None
+            )
             category_profile[sample_id] = {
                 "category": CATEGORY_NAMES[sample_id],
                 "line_count": len(items),
-                "word_count": sum(item_words),
-                "word_weight": round(sum(item_words) / max(1, sum(len(words(t)) for t in texts)), 5),
+                "word_count": category_word_count,
+                "word_weight": round(category_word_count / max(1, sum(len(words(t)) for t in texts)), 5),
                 "line_words": _summary([float(n) for n in item_words]),
+                "expected_internal_pause_seconds": round(category_pause_seconds, 3),
+                "target_gross_wpm": round(category_target_wpm, 2) if category_target_wpm else None,
+                "punctuation_counts": {key: item_punc.get(key, 0) for key in PUNCTUATION_MS},
                 "punctuation_per_100_words": {
-                    key: round(value * 100 / max(1, sum(item_words)), 3)
-                    for key, value in item_punc.items()
+                    key: round(item_punc.get(key, 0) * 100 / max(1, category_word_count), 3)
+                    for key in PUNCTUATION_MS
                 },
             }
             word_weights[sample_id] = sum(item_words)
@@ -275,6 +285,7 @@ def analyze_speakers(rows: list[dict[str, str]]) -> tuple[list[dict[str, Any]], 
             "expected_internal_pause_seconds": profile["expected_internal_pause_seconds"],
             **{f"{key}_count": punc.get(key, 0) for key in PUNCTUATION_MS},
             **{f"{sample_id}_word_weight": category_profile[sample_id]["word_weight"] for sample_id in SAMPLE_IDS},
+            **{f"{sample_id}_target_gross_wpm": category_profile[sample_id]["target_gross_wpm"] or "" for sample_id in SAMPLE_IDS},
         })
     genders = speaker_gender(rows)
     for item in summary_rows:
@@ -450,20 +461,28 @@ def score_candidates(profile: dict[str, Any], candidates: dict[str, dict[str, An
         metrics = speed.get(actor, {})
         fit_parts = []
         available_weight = 0.0
+        speed_weight = 0.0
         weighted_speed_wpm = 0.0
         for sample in SAMPLE_IDS:
             weight = float(weights.get(sample, 0))
             if not weight:
                 continue
-            percentile = metrics.get(f"{sample}_speed_percentile")
-            if percentile is None:
-                continue
-            fit_parts.append((weight, max(0.0, 1.0 - abs(percentile - target_percentile) / 0.5)))
-            available_weight += weight
             rate = metrics.get(f"{sample}_gross_wpm")
-            if rate:
-                weighted_speed_wpm += weight * rate
-        if available_weight <= 0:
+            if rate is None or rate <= 0:
+                continue
+            category_target = profile["delivery_types"][sample].get("target_gross_wpm")
+            if category_target is None or category_target <= 0:
+                continue
+            percentile = metrics.get(f"{sample}_speed_percentile", target_percentile)
+            percentile_fit = max(0.0, 1.0 - abs(percentile - target_percentile) / 0.5)
+            # Match actual measured gross pace to the role's punctuation-adjusted
+            # target for this delivery type. Percentile proximity is secondary.
+            pace_fit = max(0.0, 1.0 - abs(math.log(rate / category_target)) / math.log(2.0))
+            fit_parts.append((weight, 0.75 * pace_fit + 0.25 * percentile_fit))
+            available_weight += weight
+            speed_weight += weight
+            weighted_speed_wpm += weight * rate
+        if available_weight <= 0 or speed_weight <= 0:
             continue
         cadence_fit = sum(weight * value for weight, value in fit_parts) / available_weight
         quality_info = quality.get(actor, {})
@@ -482,7 +501,7 @@ def score_candidates(profile: dict[str, Any], candidates: dict[str, dict[str, An
             "cadence_fit": round(cadence_fit, 6),
             "machine_quality_percentile": round(quality_fit, 6),
             "user_rating": rating,
-            "benchmark_weighted_gross_wpm": round(weighted_speed_wpm / available_weight, 2),
+            "benchmark_weighted_gross_wpm": round(weighted_speed_wpm / speed_weight, 2),
             "target_gross_wpm": profile["target_gross_wpm"],
             "initial_reference_speed": round(reference_speed(
                 profile["target_gross_wpm"], weighted_speed_wpm / available_weight
@@ -537,7 +556,7 @@ def representative_lines(texts: list[str], max_punctuation_examples: int = 2) ->
             return
         selected.append({**candidate, "line_types": [kind]})
 
-    short = [item for item in candidates if 3 <= item["word_count"] <= 12
+    short = [item for item in candidates if 1 <= item["word_count"] <= 12
              and item["punctuation"]["question"] == 0
              and item["punctuation"]["exclamation"] == 0
              and item["punctuation"]["dash"] == 0
@@ -556,9 +575,13 @@ def representative_lines(texts: list[str], max_punctuation_examples: int = 2) ->
     for item in candidates:
         aggregate.update(item["punctuation"])
     punctuation_priority = ("comma", "dash", "ellipsis", "semicolon", "colon", "exclamation")
+    total_speaker_words = max(1, sum(len(words(text)) for text in texts))
     characteristic_types = sorted(
         punctuation_priority,
-        key=lambda key: (-aggregate[key], punctuation_priority.index(key)),
+        key=lambda key: (
+            -(aggregate[key] * 100.0 / total_speaker_words),
+            punctuation_priority.index(key),
+        ),
     )
     for punctuation in characteristic_types:
         if len([x for x in selected if any(t.startswith("punctuation:") for t in x["line_types"])]) >= max_punctuation_examples:
@@ -743,8 +766,10 @@ def main() -> int:
         parser.error("--top-k must be between 1 and 5.")
     if not 1 <= args.max_speed_tries <= MAX_TRIES_LIMIT:
         parser.error(f"--max-speed-tries must be between 1 and {MAX_TRIES_LIMIT}.")
-    if not 0 <= args.max_speakers:
+    if args.max_speakers < 0:
         parser.error("--max-speakers cannot be negative.")
+    if args.max_punctuation_examples < 0:
+        parser.error("--max-punctuation-examples cannot be negative.")
     if not 0 <= args.refine_top <= args.top_k:
         parser.error("--refine-top must be between zero and --top-k.")
     if not 0.0 <= args.target_speed_percentile <= 1.0:
