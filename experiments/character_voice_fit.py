@@ -1516,7 +1516,8 @@ def main() -> int:
                 for row in cast_rows
             ),
             "unassigned": sum(
-                row["cast_priority"] == priority and row["assignment_kind"] == "unassigned_no_safe_reuse"
+                row["cast_priority"] == priority
+                and str(row["assignment_kind"]).startswith("unassigned_")
                 for row in cast_rows
             ),
         }
