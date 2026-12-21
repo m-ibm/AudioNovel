@@ -7,7 +7,8 @@ import unittest
 import wave
 from array import array
 from pathlib import Path
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
+from unittest.mock import patch
 
 from experiments.auditions import (
     analyze_speakers,
@@ -15,6 +16,7 @@ from experiments.auditions import (
     chapter_distance,
     classify_delivery,
     expected_pause_seconds,
+    load_pause_aligner,
     order_candidates,
     pause_alignment_metrics,
     reference_speed_options,
@@ -397,6 +399,67 @@ class CharacterVoiceFitTests(unittest.TestCase):
         )
         self.assertAlmostEqual(expected_pause_seconds("Wait, stop."), 0.18)
         self.assertAlmostEqual(expected_pause_seconds("Wait..."), 0.0)
+
+    def test_pause_aligner_prefers_mps_when_ct2_reports_a_device(self) -> None:
+        calls = []
+        faster_whisper = ModuleType("faster_whisper")
+        faster_whisper.WhisperModel = lambda *args, **kwargs: calls.append((args, kwargs)) or "mps-model"
+        ctranslate2 = ModuleType("ctranslate2")
+        ctranslate2.get_mps_device_count = lambda: 1
+
+        with patch.dict("sys.modules", {
+            "faster_whisper": faster_whisper,
+            "ctranslate2": ctranslate2,
+        }):
+            model = load_pause_aligner("base.en")
+
+        self.assertEqual(model, "mps-model")
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][0], ("base.en",))
+        self.assertEqual(calls[0][1]["device"], "mps")
+        self.assertEqual(calls[0][1]["compute_type"], "auto")
+
+    def test_pause_aligner_uses_cpu_when_mps_is_unavailable(self) -> None:
+        calls = []
+        faster_whisper = ModuleType("faster_whisper")
+        faster_whisper.WhisperModel = lambda *args, **kwargs: calls.append((args, kwargs)) or "cpu-model"
+        ctranslate2 = ModuleType("ctranslate2")
+        ctranslate2.get_mps_device_count = lambda: 0
+
+        with patch.dict("sys.modules", {
+            "faster_whisper": faster_whisper,
+            "ctranslate2": ctranslate2,
+        }):
+            model = load_pause_aligner("base.en")
+
+        self.assertEqual(model, "cpu-model")
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][1]["device"], "cpu")
+        self.assertEqual(calls[0][1]["compute_type"], "int8")
+
+    def test_pause_aligner_falls_back_to_cpu_if_mps_initialization_fails(self) -> None:
+        calls = []
+        faster_whisper = ModuleType("faster_whisper")
+
+        def build_model(*args, **kwargs):
+            calls.append((args, kwargs))
+            if kwargs.get("device") == "mps":
+                raise RuntimeError("MPS initialization failed")
+            return "cpu-model"
+
+        faster_whisper.WhisperModel = build_model
+        ctranslate2 = ModuleType("ctranslate2")
+        ctranslate2.get_mps_device_count = lambda: 1
+
+        with patch.dict("sys.modules", {
+            "faster_whisper": faster_whisper,
+            "ctranslate2": ctranslate2,
+        }):
+            model = load_pause_aligner("base.en")
+
+        self.assertEqual(model, "cpu-model")
+        self.assertEqual([call[1]["device"] for call in calls], ["mps", "cpu"])
+        self.assertEqual(calls[1][1]["compute_type"], "int8")
 
     def test_word_timestamp_pause_alignment_checks_punctuation_locations(self) -> None:
         class FakeModel:
