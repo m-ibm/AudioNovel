@@ -508,7 +508,7 @@ def order_candidates(
     for actor, candidate in candidates.items():
         # Match the production assignment contract: unknown-gender references
         # are not silently treated as either male or female.
-        if role_gender in {"male", "female"} and candidate.get("gender") != role_gender:
+        if candidate.get("gender") != role_gender:
             continue
         info = quality.get(actor, {})
         quality_rank = info.get("machine_quality_rank")
