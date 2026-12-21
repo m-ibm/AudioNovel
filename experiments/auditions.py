@@ -1444,10 +1444,11 @@ def main() -> int:
                 reuse_source_speakers: list[str] = []
 
                 if best_result_by_actor:
-                    selected_actor = max(
+                    selected_actor = min(
                         best_result_by_actor,
                         key=lambda actor: (
-                            float(best_result_by_actor[actor].get("audition_score") or -1.0),
+                            -float(best_result_by_actor[actor].get("audition_score")
+                                   if best_result_by_actor[actor].get("audition_score") is not None else -1.0),
                             actor.casefold(),
                         ),
                     )
@@ -1571,11 +1572,12 @@ def main() -> int:
                                     entry["speed_trials"] = ",".join(f"{value:.2f}" for value in speed_options)
                                     break
                         if reuse_results:
-                            selected_actor = max(
+                            selected_actor = min(
                                 reuse_results,
                                 key=lambda actor: (
-                                    max(
-                                        float(item.get("audition_score") or -1.0)
+                                    -max(
+                                        float(item.get("audition_score")
+                                              if item.get("audition_score") is not None else -1.0)
                                         for item in reuse_results[actor]
                                     ),
                                     actor.casefold(),
@@ -1648,7 +1650,6 @@ def main() -> int:
                     "available_voice_count": len(eligible_pool),
                 })
     finally:
-        if worker is not None:    finally:
         if worker is not None:
             worker.close()
 
