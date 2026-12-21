@@ -221,6 +221,18 @@ class CharacterVoiceFitTests(unittest.TestCase):
         self.assertEqual(result["acting_score"], 0.0)
         self.assertEqual(result["acting_coverage"], 0.0)
 
+    def test_unrun_alignment_is_not_mistaken_for_no_punctuation(self) -> None:
+        result = score_audition_result({
+            "line_metrics": [{
+                "text": "Wait, stop.",
+                "duration_seconds": 1.0,
+            }]
+        })
+        self.assertIsNone(result["acting_score"])
+        self.assertIsNone(result["acting_composite_score"])
+        self.assertEqual(result["acting_status"], "alignment_not_run")
+        self.assertIsNone(score_for_cast(result, "acting")["audition_score"])
+
     def test_acting_score_is_neutral_when_sample_has_no_internal_punctuation(self) -> None:
         result = score_audition_result({
             "line_metrics": [{"text": "Wait here.", "duration_seconds": 2.0}]
