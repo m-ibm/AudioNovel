@@ -145,7 +145,10 @@ def load_pause_durations(path: Path) -> dict[str, int]:
     # Dashes do not have a separate production setting; use the configured
     # fallback as a conservative estimate of their expected internal break.
     if "fallback" in configured:
-        durations["dash"] = int(configured["fallback"])
+        fallback = int(configured["fallback"])
+        if fallback < 0:
+            raise ValueError(f"Negative fallback pause duration: {fallback}")
+        durations["dash"] = fallback
     return durations
 
 
@@ -286,6 +289,17 @@ def analyze_speakers(rows: list[dict[str, str]]) -> tuple[list[dict[str, Any]], 
             **{f"{key}_count": punc.get(key, 0) for key in PUNCTUATION_MS},
             **{f"{sample_id}_word_weight": category_profile[sample_id]["word_weight"] for sample_id in SAMPLE_IDS},
             **{f"{sample_id}_target_gross_wpm": category_profile[sample_id]["target_gross_wpm"] or "" for sample_id in SAMPLE_IDS},
+            **{
+                f"{sample_id}_{metric}": category_profile[sample_id]["line_words"].get(statistic) or ""
+                for sample_id in SAMPLE_IDS
+                for metric, statistic in (("line_mean_words", "mean"), ("line_median_words", "median"), ("line_p90_words", "p90"))
+            },
+            **{
+                f"{sample_id}_{punctuation}_per_100_words":
+                    category_profile[sample_id]["punctuation_per_100_words"][punctuation]
+                for sample_id in SAMPLE_IDS
+                for punctuation in PUNCTUATION_MS
+            },
         })
     genders = speaker_gender(rows)
     for item in summary_rows:
@@ -504,7 +518,7 @@ def score_candidates(profile: dict[str, Any], candidates: dict[str, dict[str, An
             "benchmark_weighted_gross_wpm": round(weighted_speed_wpm / speed_weight, 2),
             "target_gross_wpm": profile["target_gross_wpm"],
             "initial_reference_speed": round(reference_speed(
-                profile["target_gross_wpm"], weighted_speed_wpm / available_weight
+                profile["target_gross_wpm"], weighted_speed_wpm / speed_weight
             ), 2),
             "source_license": candidate.get("source_license", ""),
             "source_attribution": candidate.get("source_attribution", ""),
@@ -807,7 +821,7 @@ def main() -> int:
             total_words * 60.0 / (total_words * 60.0 / args.target_articulation_wpm + pause_seconds)
             if total_words else args.target_articulation_wpm, 2
         )
-        for category in profile["delivery_types"].values():
+        for category_id, category in profile["delivery_types"].items():
             category_words = int(category["word_count"])
             category_pauses = float(category["expected_internal_pause_seconds"])
             category["target_gross_wpm"] = round(
@@ -815,8 +829,11 @@ def main() -> int:
                 (category_words * 60.0 / args.target_articulation_wpm + category_pauses), 2
             ) if category_words else None
     for row in speaker_rows:
-        row["gender"] = speaker_profiles[row["speaker"]]["gender"]
-        row["target_gross_wpm"] = speaker_profiles[row["speaker"]]["target_gross_wpm"]
+        speaker_profile = speaker_profiles[row["speaker"]]
+        row["gender"] = speaker_profile["gender"]
+        row["target_gross_wpm"] = speaker_profile["target_gross_wpm"]
+        for category_id, category in speaker_profile["delivery_types"].items():
+            row[f"{category_id}_target_gross_wpm"] = category["target_gross_wpm"] or ""
     if args.max_speakers:
         selected_names = {row["speaker"] for row in speaker_rows[:args.max_speakers]}
         speaker_rows = [row for row in speaker_rows if row["speaker"] in selected_names]
