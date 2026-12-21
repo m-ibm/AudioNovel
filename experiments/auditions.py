@@ -23,6 +23,14 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
+# Support direct execution as `python experiments/auditions.py` as well as
+# module execution. Python otherwise puts only the experiments/ directory on
+# sys.path, so the repository-level scripts package cannot be imported.
+_PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(_PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PROJECT_ROOT))
+
+
 from scripts.voice_library.assignment import (
     canonicalize_speaker_rows,
     has_usable_reference,
