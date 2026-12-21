@@ -98,7 +98,7 @@ Only do this when the committed benchmark results are stale or the approved rost
   --rerun-benchmark
 ```
 
-This invokes the existing cadence benchmark across all Pocket-approved profiles, then uses its new per-sample results for ranking. A synthetic two-column roster is passed to the benchmark solely to include its legacy reference controls; the input book's `voice_actor` values are never passed to that benchmark. This can run many Pocket renders and is intentionally not the default. It refreshes speed/cadence measurements, not the UTMOSv2/NISQA quality models; the existing cumulative quality CSV remains in use.
+This invokes the existing cadence benchmark across all Pocket-approved profiles, then uses its new per-sample results for test ordering only. A synthetic two-column roster is passed to the benchmark solely to include its legacy reference controls; the input book's `voice_actor` values are never passed to that benchmark. This can run many Pocket renders and is intentionally not the default. It refreshes speed/cadence measurements, not the UTMOSv2/NISQA quality models; the existing cumulative quality CSV remains in use.
 
 ## Options
 
