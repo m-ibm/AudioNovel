@@ -452,7 +452,7 @@ def score_audition_result(
 
     acting_composite = (
         0.5 * pace_score + 0.5 * acting_score
-        if pace_score is not None else None
+        if pace_score is not None and acting_score is not None else None
     )
     return {
         "target_wpm": round(float(target_wpm), 2),
