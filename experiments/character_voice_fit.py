@@ -543,14 +543,31 @@ def reference_speed(target_gross_wpm: float, benchmark_gross_wpm: float) -> floa
     return min(MAX_REFERENCE_SPEED, max(MIN_REFERENCE_SPEED, target_gross_wpm / benchmark_gross_wpm))
 
 
-def choose_refinement_speed(current: float, target_wpm: float, observed_wpm: float) -> float | None:
-    if observed_wpm <= 0 or target_wpm <= 0:
-        return None
-    proposed = min(MAX_REFERENCE_SPEED, max(MIN_REFERENCE_SPEED, current * target_wpm / observed_wpm))
-    proposed = round(proposed, 2)
-    if abs(proposed - current) < 0.04:
-        return None
-    return proposed
+REFERENCE_SPEED_GRID = (0.80, 0.85, 0.90, 0.95, 1.00)
+
+
+def reference_speed_options(base: float, attempts: int = 3, refine: bool = True) -> list[float]:
+    if not 1 <= attempts <= MAX_TRIES_LIMIT:
+        raise ValueError(f"attempts must be between 1 and {MAX_TRIES_LIMIT}")
+    closest = min(
+        range(len(REFERENCE_SPEED_GRID)),
+        key=lambda index: abs(REFERENCE_SPEED_GRID[index] - base),
+    )
+    values = [REFERENCE_SPEED_GRID[closest]]
+    if refine:
+        distance = 1
+        while len(values) < attempts and (
+            closest - distance >= 0 or closest + distance < len(REFERENCE_SPEED_GRID)
+        ):
+            # Try the next slower prompt first, then the next faster one.
+            if closest - distance >= 0:
+                values.append(REFERENCE_SPEED_GRID[closest - distance])
+                if len(values) >= attempts:
+                    break
+            if closest + distance < len(REFERENCE_SPEED_GRID):
+                values.append(REFERENCE_SPEED_GRID[closest + distance])
+            distance += 1
+    return values[:attempts] if refine else values[:1]
 
 
 def representative_lines(texts: list[str], max_punctuation_examples: int = 2) -> list[dict[str, Any]]:
@@ -884,7 +901,7 @@ def main() -> int:
         "top_candidates_rendered": args.top_k,
         "refined_candidates_per_speaker": args.refine_top,
         "max_reference_speed_variants": args.max_speed_tries,
-        "reference_speed_grid": [0.80, 0.85, 0.90, 0.95, 1.00],
+        "reference_speed_grid": list(REFERENCE_SPEED_GRID),
         "pause_measurement": "Approximate internal silence from 10ms RMS frames; not word-level forced alignment.",
     }
 
@@ -907,24 +924,7 @@ def main() -> int:
         base_assets = prepare_reference_assets(
             project_root, actor_ids, output_dir / ".voice_assets", "pocket"
         )
-        speed_grid = [0.80, 0.85, 0.90, 0.95, 1.00]
-
-        def speed_options(base: float, attempts: int, refine: bool) -> list[float]:
-            closest = min(range(len(speed_grid)), key=lambda index: abs(speed_grid[index] - base))
-            values = [speed_grid[closest]]
-            if refine:
-                distance = 1
-                while len(values) < attempts and (
-                    closest - distance >= 0 or closest + distance < len(speed_grid)
-                ):
-                    if closest - distance >= 0:
-                        values.append(speed_grid[closest - distance])
-                        if len(values) >= attempts:
-                            break
-                    if closest + distance < len(speed_grid):
-                        values.append(speed_grid[closest + distance])
-                    distance += 1
-            return values[:attempts] if refine else values[:1]
+        speed_grid = list(REFERENCE_SPEED_GRID)
 
         jobs: list[dict[str, Any]] = []
         worker_assets: dict[str, dict[str, Any]] = {}
@@ -937,7 +937,7 @@ def main() -> int:
             for candidate in shortlist:
                 actor = candidate["voice_actor"]
                 refine = int(candidate["rank"]) <= args.refine_top
-                options = speed_options(
+                options = reference_speed_options(
                     float(candidate["initial_reference_speed"]),
                     args.max_speed_tries,
                     refine,
