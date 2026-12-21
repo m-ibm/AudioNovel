@@ -965,8 +965,6 @@ def main() -> int:
                         help="Minimum distance in chapter order for actor reuse; same-chapter reuse is forbidden (default: 1).")
     parser.add_argument("--pause-asr-model", default="base.en",
                         help="Local faster-whisper model used for punctuation-to-pause alignment (default: base.en).")
-    parser.add_argument("--skip-pause-alignment", action="store_true",
-                        help="Skip word-timestamp pause-location checks; still reports whole-clip silence.")
     parser.add_argument("--render", action="store_true", help="Generate local Pocket audition WAVs.")
     parser.add_argument("--tts-python", default=None, help="Optional Pocket worker interpreter override.")
     parser.add_argument("--ffmpeg", default="ffmpeg")
@@ -1122,8 +1120,8 @@ def main() -> int:
         "minor_speed_grid": reference_speed_options(attempts=args.minor_speed_tries),
         "reuse_min_chapter_gap": args.reuse_min_chapter_gap,
         "rendered": bool(args.render),
-        "pause_alignment_requested": bool(args.render and not args.skip_pause_alignment),
-        "pause_alignment_model": args.pause_asr_model if args.render and not args.skip_pause_alignment else None,
+        "pause_alignment_requested": bool(args.render),
+        "pause_alignment_model": args.pause_asr_model if args.render else None,
         "generated_at_local": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         "render_policy": {
             "stage_1": "All still-unassigned, gender-matched eligible Pocket references receive a 1.00 baseline for the current role.",
@@ -1184,19 +1182,16 @@ def main() -> int:
                     "pocket_prompt": str(prompt_path.resolve()),
                 }
 
-        if not args.skip_pause_alignment:
-            try:
-                pause_aligner = load_pause_aligner(args.pause_asr_model)
-            except Exception as exc:
-                raise RuntimeError(
-                    "Punctuation-to-pause alignment is required by default but the local "
-                    f"faster-whisper model {args.pause_asr_model!r} could not be loaded: "
-                    f"{type(exc).__name__}: {exc}. Install faster-whisper and make the model "
-                    "available locally, or explicitly pass --skip-pause-alignment."
-                ) from exc
-            pause_alignment_status = f"enabled:{args.pause_asr_model}"
-        else:
-            pause_alignment_status = "disabled_by_flag"
+        try:
+            pause_aligner = load_pause_aligner(args.pause_asr_model)
+        except Exception as exc:
+            raise RuntimeError(
+                "The acting-score cast requires punctuation-to-pause alignment, but the local "
+                f"faster-whisper model {args.pause_asr_model!r} could not be loaded: "
+                f"{type(exc).__name__}: {exc}. Install faster-whisper and make the model "
+                "available locally before starting the auditions."
+            ) from exc
+        pause_alignment_status = f"enabled:{args.pause_asr_model}"
 
         worker = JsonlTTSWorker(
             project_root, "pocket", "cpu", worker_assets,
@@ -1249,6 +1244,16 @@ def main() -> int:
                         except Exception as exc:
                             record["pause_alignment_status"] = f"error:{type(exc).__name__}"
                             record["pause_alignment_json"] = json.dumps({"error": str(exc)})
+            existing.update(score_audition_result(existing, args.target_wpm))
+            for cached_record in existing["records"]:
+                cached_record.update({
+                    "target_wpm": args.target_wpm,
+                    "audition_score": existing.get("audition_score", ""),
+                    "pace_score": existing.get("pace_score", ""),
+                    "acting_score": existing.get("acting_score", ""),
+                    "acting_coverage": existing.get("acting_coverage", ""),
+                    "acting_composite_score": existing.get("acting_composite_score", ""),
+                })
             return existing
 
         lines = selected_lines[speaker]
@@ -1365,6 +1370,10 @@ def main() -> int:
         for record in records:
             record["target_wpm"] = args.target_wpm
             record["audition_score"] = result.get("audition_score", "")
+            record["pace_score"] = result.get("pace_score", "")
+            record["acting_score"] = result.get("acting_score", "")
+            record["acting_coverage"] = result.get("acting_coverage", "")
+            record["acting_composite_score"] = result.get("acting_composite_score", "")
             record["scoring_mode"] = result.get("scoring_mode", "")
         render_cache[cache_key] = result
         return result
@@ -1403,7 +1412,7 @@ def main() -> int:
                     if args.render:
                         baseline = run_candidate_audition(
                             speaker, candidate, 1.00, "baseline", index, priority,
-                            pause_check=False,
+                            pause_check=(priority == "acting"),
                         )
                     baseline_by_actor[actor] = baseline or {"status": "planned"}
                     entry = {
@@ -1426,9 +1435,13 @@ def main() -> int:
                         "user_rating": candidate.get("user_rating", ""),
                         "baseline_status": baseline_by_actor[actor]["status"],
                         "baseline_gross_wpm": baseline_by_actor[actor].get("gross_wpm", ""),
-                        "baseline_score": baseline_by_actor[actor].get("audition_score", ""),
+                        "baseline_score": score_for_cast(baseline_by_actor[actor], priority).get("audition_score", ""),
+                        "baseline_pace_score": baseline_by_actor[actor].get("pace_score", ""),
+                        "baseline_acting_score": baseline_by_actor[actor].get("acting_score", ""),
                         "best_gross_wpm": baseline_by_actor[actor].get("gross_wpm", ""),
-                        "best_score": baseline_by_actor[actor].get("audition_score", ""),
+                        "best_score": score_for_cast(baseline_by_actor[actor], priority).get("audition_score", ""),
+                        "best_pace_score": baseline_by_actor[actor].get("pace_score", ""),
+                        "best_acting_score": baseline_by_actor[actor].get("acting_score", ""),
                         "best_speed": 1.00,
                         "speed_refined": False,
                         "speed_trials": "1.00",
@@ -1459,16 +1472,18 @@ def main() -> int:
                     (
                         candidate for candidate in available
                         if baseline_by_actor[candidate["voice_actor"]].get("status") == "complete"
-                        and baseline_by_actor[candidate["voice_actor"]].get("audition_score") is not None
+                        and score_for_cast(baseline_by_actor[candidate["voice_actor"]], priority).get("audition_score") is not None
                     ),
                     key=lambda candidate: (
-                        -float(baseline_by_actor[candidate["voice_actor"]]["audition_score"]),
+                        -float(score_for_cast(baseline_by_actor[candidate["voice_actor"]], priority)["audition_score"]),
                         candidate["voice_actor"].casefold(),
                     ),
                 )
                 refine_candidates = baseline_ranked[:refine_top]
                 candidate_results: dict[str, list[dict[str, Any]]] = {
-                    candidate["voice_actor"]: [baseline_by_actor[candidate["voice_actor"]]]
+                    candidate["voice_actor"]: [
+                        score_for_cast(baseline_by_actor[candidate["voice_actor"]], priority)
+                    ]
                     for candidate in baseline_ranked
                 }
                 for candidate in refine_candidates:
@@ -1477,15 +1492,15 @@ def main() -> int:
                     # Add punctuation-location diagnostics to the shortlist baseline only.
                     run_candidate_audition(
                         speaker, candidate, 1.00, "baseline", test_order, priority,
-                        pause_check=True,
+                        pause_check=(priority == "acting"),
                     )
                     for speed_value in speed_options[1:]:
                         variant = run_candidate_audition(
                             speaker, candidate, speed_value, "speed_refinement",
-                            test_order, priority, pause_check=True,
+                            test_order, priority, pause_check=(priority == "acting"),
                         )
                         if variant.get("status") == "complete":
-                            candidate_results[actor].append(variant)
+                            candidate_results[actor].append(score_for_cast(variant, priority))
                     entry = order_entry_by_actor[actor]
                     entry["speed_refined"] = True
                     entry["speed_trials"] = ",".join(f"{value:.2f}" for value in speed_options)
@@ -1503,6 +1518,8 @@ def main() -> int:
                     entry = order_entry_by_actor[actor]
                     entry["best_gross_wpm"] = best.get("gross_wpm", "")
                     entry["best_score"] = best.get("audition_score", "")
+                    entry["best_pace_score"] = best.get("pace_score", "")
+                    entry["best_acting_score"] = best.get("acting_score", "")
                     entry["best_speed"] = best.get("reference_speed", 1.0)
 
                 selected = None
