@@ -95,7 +95,7 @@ This invokes the existing cadence benchmark across all Pocket-approved profiles,
 
 ## Options
 
-- `--max-speakers N`: smoke-test only the first N speaker names after alphabetical ordering; 0 means all.
+- `--max-speakers N`: smoke-test the N speakers with the most spoken words; 0 means all.
 - `--top-k N`: number of candidates, 1–5 (default 5).
 - `--max-speed-tries N`: max tempo variants for each refined candidate, 1–5 (default 3).
 - `--refine-top N`: number of leading candidates per speaker to audition at multiple tempo variants (default 2).
