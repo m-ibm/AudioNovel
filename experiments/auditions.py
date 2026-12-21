@@ -32,7 +32,7 @@ from scripts.voice_library.assignment import (
     speaker_genders,
 )
 
-SCRIPT_VERSION = 5
+SCRIPT_VERSION = 6
 SAMPLE_IDS = [f"B{i:02d}" for i in range(1, 9)]
 CATEGORY_NAMES = {
     "B01": "neutral_narration_paragraph",
