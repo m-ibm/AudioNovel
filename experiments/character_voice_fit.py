@@ -886,11 +886,23 @@ def main() -> int:
         speaker: score_candidates(profile, candidates, speed_table, quality_table, args.target_speed_percentile)[:args.top_k]
         for speaker, profile in speaker_profiles.items()
     }
+    live_cadence_csv = resolve(args.benchmark_dir) / "cadence_rows.csv"
+    local_speed_grades_csv = project_root / "Working_files" / "pocket_cadence_analysis" / "voice_speed_grades.csv"
+    if refreshed_cadence is not None:
+        speed_data_source = refreshed_cadence
+    elif live_cadence_csv.is_file():
+        speed_data_source = live_cadence_csv
+    elif local_speed_grades_csv.is_file():
+        speed_data_source = local_speed_grades_csv
+    else:
+        speed_data_source = analysis_zip
+
     results: dict[str, Any] = {
         "script_version": SCRIPT_VERSION,
         "book_csv": str(book_path),
         "voice_registry": str(registry_path),
         "benchmark_source": str(refreshed_cadence or benchmark_zip),
+        "speed_data_source": str(speed_data_source),
         "benchmark_refreshed": bool(args.rerun_benchmark),
         "quality_source": str(quality_path),
         "pause_config_source": str(pause_config_path),
