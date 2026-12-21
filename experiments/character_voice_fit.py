@@ -24,7 +24,7 @@ import wave
 import zipfile
 from collections import Counter, defaultdict
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 SCRIPT_VERSION = 1
 SAMPLE_IDS = [f"B{i:02d}" for i in range(1, 9)]
@@ -924,8 +924,6 @@ def main() -> int:
         base_assets = prepare_reference_assets(
             project_root, actor_ids, output_dir / ".voice_assets", "pocket"
         )
-        speed_grid = list(REFERENCE_SPEED_GRID)
-
         jobs: list[dict[str, Any]] = []
         worker_assets: dict[str, dict[str, Any]] = {}
         prompt_cache: dict[tuple[str, float], Path] = {}
