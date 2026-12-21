@@ -21,6 +21,7 @@ from experiments.auditions import (
     representative_lines,
     reusable_actor_is_safe,
     score_audition_result,
+    score_for_cast,
     select_role_audition_lines,
     select_speaker_rows,
     text_word_boundaries,
@@ -182,7 +183,51 @@ class CharacterVoiceFitTests(unittest.TestCase):
             "line_metrics": [{"text": "One two three four.", "duration_seconds": slower_duration}]
         })
         self.assertAlmostEqual(slower["gross_wpm"], 140.0, places=2)
-        self.assertAlmostEqual(slower["audition_score"], 100.0 * (1.0 - 15.0 / 155.0), places=2)
+        self.assertAlmostEqual(slower["pace_score"], 100.0 * (1.0 - 15.0 / 155.0), places=2)
+
+    def test_acting_cast_uses_equal_pace_and_punctuation_weights(self) -> None:
+        result = score_audition_result({
+            "line_metrics": [{
+                "text": "Wait, stop; now.",
+                "duration_seconds": 4 * 60.0 / 155.0,
+                "pause_alignment": {
+                    "expected_punctuation_boundaries": 2,
+                    "aligned_punctuation_boundaries": 2,
+                    "boundaries": [
+                        {"expected_pause_ms": 180, "actual_pause_ms": 180, "pause_detected": True},
+                        {"expected_pause_ms": 240, "actual_pause_ms": 0, "pause_detected": False},
+                    ],
+                },
+            }]
+        })
+        self.assertEqual(result["pace_score"], 100.0)
+        self.assertEqual(result["acting_score"], 50.0)
+        self.assertEqual(result["acting_composite_score"], 75.0)
+        self.assertEqual(score_for_cast(result, "pace")["audition_score"], 100.0)
+        self.assertEqual(score_for_cast(result, "acting")["audition_score"], 75.0)
+
+    def test_acting_score_penalizes_unaligned_expected_pause_boundaries(self) -> None:
+        result = score_audition_result({
+            "line_metrics": [{
+                "text": "Wait, stop.",
+                "duration_seconds": 2.0,
+                "pause_alignment": {
+                    "expected_punctuation_boundaries": 1,
+                    "aligned_punctuation_boundaries": 0,
+                    "boundaries": [],
+                },
+            }]
+        })
+        self.assertEqual(result["acting_score"], 0.0)
+        self.assertEqual(result["acting_coverage"], 0.0)
+
+    def test_acting_score_is_neutral_when_sample_has_no_internal_punctuation(self) -> None:
+        result = score_audition_result({
+            "line_metrics": [{"text": "Wait here.", "duration_seconds": 2.0}]
+        })
+        self.assertEqual(result["acting_score"], 50.0)
+        self.assertEqual(result["acting_status"], "no_expected_punctuation_neutral")
+        self.assertEqual(result["acting_composite_score"], 50.0 + result["pace_score"] / 2.0)
 
     def test_minor_role_audition_uses_at_most_two_representative_lines(self) -> None:
         texts = [
@@ -290,6 +335,14 @@ class CharacterVoiceFitTests(unittest.TestCase):
         )
         self.assertTrue(safe)
         self.assertEqual(gap, 4)
+
+        safe, gap, roles = reusable_actor_is_safe(
+            "voice-1", "Far", assigned, positions, chapter_order, 1,
+            protected_actors={"voice-1"},
+        )
+        self.assertFalse(safe)
+        self.assertIsNone(gap)
+        self.assertEqual(roles, ["Lead"])
 
         safe, gap, _ = reusable_actor_is_safe(
             "voice-1", "No-chapter", assigned,
