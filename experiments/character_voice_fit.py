@@ -802,10 +802,18 @@ def main() -> int:
     for profile in speaker_profiles.values():
         total_words = int(profile["word_count"])
         pause_seconds = float(profile["expected_internal_pause_seconds"])
+        profile["target_articulation_wpm"] = args.target_articulation_wpm
         profile["target_gross_wpm"] = round(
             total_words * 60.0 / (total_words * 60.0 / args.target_articulation_wpm + pause_seconds)
             if total_words else args.target_articulation_wpm, 2
         )
+        for category in profile["delivery_types"].values():
+            category_words = int(category["word_count"])
+            category_pauses = float(category["expected_internal_pause_seconds"])
+            category["target_gross_wpm"] = round(
+                category_words * 60.0 /
+                (category_words * 60.0 / args.target_articulation_wpm + category_pauses), 2
+            ) if category_words else None
     for row in speaker_rows:
         row["gender"] = speaker_profiles[row["speaker"]]["gender"]
         row["target_gross_wpm"] = speaker_profiles[row["speaker"]]["target_gross_wpm"]
