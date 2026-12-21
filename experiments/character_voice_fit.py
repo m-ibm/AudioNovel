@@ -829,6 +829,7 @@ def write_outputs(
     write_csv(output_dir / "candidate_test_order.csv", candidate_test_order, [
         "cast_priority", "speaker", "role_order", "line_count", "word_count",
         "gender", "test_order", "voice_actor", "static_rank", "priority_tier",
+        "profile_type", "source_pool", "assignment_permitted", "usage_status",
         "user_rating", "machine_quality_rank", "machine_quality_percentile",
         "baseline_status", "speed_refined", "speed_trials",
     ])
@@ -843,7 +844,8 @@ def write_outputs(
     write_csv(output_dir / "cast_suggestions.csv", casts, [
         "cast_priority", "role_order", "speaker", "aliases", "line_count",
         "word_count", "gender", "voice_actor", "priority_tier", "user_rating",
-        "machine_quality_rank", "machine_quality_percentile",
+        "machine_quality_rank", "machine_quality_percentile", "profile_type",
+        "source_pool", "source_license", "source_attribution", "source_citation",
         "assignment_permitted", "usage_status", "assignment_kind", "auditioned_for_this_role", "reuse_source_speakers",
         "minimum_reuse_row_gap", "default_reference_speed", "available_voice_count",
     ])
@@ -964,7 +966,6 @@ def main() -> int:
             name.casefold(),
         ),
     )
-    role_order = {speaker: index for index, speaker in enumerate(roles, start=1)}
 
     candidates = audition_profiles(registry_path, project_root)
     quality_table = load_quality(quality_path)
@@ -1272,6 +1273,10 @@ def main() -> int:
                         "voice_actor": actor,
                         "static_rank": candidate["static_rank"],
                         "priority_tier": candidate["priority_tier"],
+                        "profile_type": candidate.get("profile_type", ""),
+                        "source_pool": candidate.get("source_pool", ""),
+                        "assignment_permitted": candidate.get("assignment_permitted", True),
+                        "usage_status": candidate.get("usage_status", ""),
                         "user_rating": candidate["user_rating"],
                         "machine_quality_rank": candidate.get("machine_quality_rank", ""),
                         "machine_quality_percentile": candidate.get("machine_quality_percentile", ""),
@@ -1339,6 +1344,11 @@ def main() -> int:
                         "voice_actor": actor,
                         "priority_tier": selected["priority_tier"],
                         "user_rating": selected["user_rating"],
+                        "profile_type": selected.get("profile_type", ""),
+                        "source_pool": selected.get("source_pool", ""),
+                        "source_license": selected.get("source_license", ""),
+                        "source_attribution": selected.get("source_attribution", ""),
+                        "source_citation": selected.get("source_citation", ""),
                         "machine_quality_rank": selected.get("machine_quality_rank", ""),
                         "machine_quality_percentile": selected.get("machine_quality_percentile", ""),
                         "assignment_permitted": selected.get("assignment_permitted", True),
@@ -1393,6 +1403,11 @@ def main() -> int:
                         "voice_actor": actor,
                         "priority_tier": reused["priority_tier"],
                         "user_rating": reused["user_rating"],
+                        "profile_type": reused.get("profile_type", ""),
+                        "source_pool": reused.get("source_pool", ""),
+                        "source_license": reused.get("source_license", ""),
+                        "source_attribution": reused.get("source_attribution", ""),
+                        "source_citation": reused.get("source_citation", ""),
                         "machine_quality_rank": reused.get("machine_quality_rank", ""),
                         "machine_quality_percentile": reused.get("machine_quality_percentile", ""),
                         "assignment_permitted": reused.get("assignment_permitted", True),
@@ -1416,6 +1431,11 @@ def main() -> int:
                         "voice_actor": "",
                         "priority_tier": "",
                         "user_rating": "",
+                        "profile_type": "",
+                        "source_pool": "",
+                        "source_license": "",
+                        "source_attribution": "",
+                        "source_citation": "",
                         "machine_quality_rank": "",
                         "machine_quality_percentile": "",
                         "assignment_permitted": "",
@@ -1467,7 +1487,7 @@ def main() -> int:
     print(f"Characters analysed: {len(speaker_profiles)}")
     print(f"Auditionable Pocket voices (including local train_* controls): {len(candidates)}")
     print(
-        "Approved Pocket voices by reviewed gender: "
+        "Auditionable Pocket candidates by reviewed gender: "
         + ", ".join(f"{gender}={candidate_gender_counts.get(gender, 0)}"
                     for gender in ("male", "female", "unknown"))
     )
