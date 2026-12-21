@@ -11,7 +11,7 @@ from types import SimpleNamespace
 
 from experiments.character_voice_fit import (
     analyze_speakers,
-    approved_profiles,
+    audition_profiles,
     classify_delivery,
     expected_pause_seconds,
     minimum_row_gap,
@@ -250,7 +250,7 @@ class CharacterVoiceFitTests(unittest.TestCase):
             }
             path = root / "voice_registry.json"
             path.write_text(json.dumps(registry), encoding="utf-8")
-            candidates = approved_profiles(path, root)
+            candidates = audition_profiles(path, root)
             self.assertEqual(set(candidates), {"approved-male", "train_atkins.F"})
             self.assertEqual(candidates["train_atkins.F"]["gender"], "female")
             self.assertFalse(candidates["train_atkins.F"]["assignment_permitted"])
