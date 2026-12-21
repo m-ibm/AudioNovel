@@ -1067,7 +1067,6 @@ def main() -> int:
             "score": "Gross-WPM fit to target_wpm; all pauses remain included in clip duration. Punctuation timing is reported separately as a diagnostic.",
             "pause_location_analysis": "faster-whisper word timestamps compare actual gaps after words with source punctuation boundaries.",
         },
-    }        },
     }
 
     # Select all eligible references once; prompt tempo variants are created lazily.
