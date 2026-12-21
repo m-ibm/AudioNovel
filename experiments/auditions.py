@@ -423,19 +423,22 @@ def select_role_audition_lines(
     texts: list[str],
     important: bool,
     max_punctuation_examples: int = 2,
+    minor_sample_lines: int = 1,
 ) -> list[dict[str, Any]]:
-    """Use the full diverse sample for major roles and at most two lines for minor roles."""
+    """Use the diverse five-line sample for major roles and 1-2 lines for minor roles."""
     selected = representative_lines(texts, max_punctuation_examples)
-    if important or len(selected) <= 2:
+    if important or len(selected) <= minor_sample_lines:
         return selected
     short = next((item for item in selected if "short_statement" in item["line_types"]), None)
     question = next((item for item in selected if "question" in item["line_types"]), None)
     long_line = next((item for item in selected if "long_sentence" in item["line_types"]), None)
-    first = short or selected[0]
-    second = question or long_line or next(
-        (item for item in selected if item["text"] != first["text"]), None
-    )
-    return [first] if second is None or second["text"] == first["text"] else [first, second]
+    first = short or question or long_line or selected[0]
+    if minor_sample_lines == 1:
+        return [first]
+    second = question if question and question["text"] != first["text"] else long_line
+    if second is None or second["text"] == first["text"]:
+        second = next((item for item in selected if item["text"] != first["text"]), None)
+    return [first] if second is None else [first, second]
 
 
 
@@ -895,6 +898,8 @@ def main() -> int:
     parser.add_argument("--minor-speed-tries", type=int, default=2,
                         help="Total speeds including 1.00 for minor roles (default: 2).")
     parser.add_argument("--max-punctuation-examples", type=int, default=2)
+    parser.add_argument("--minor-sample-lines", type=int, choices=(1, 2), default=1,
+                        help="Representative excerpts per minor-role candidate (default: 1).")
     parser.add_argument("--reuse-min-chapter-gap", type=int, default=1,
                         help="Minimum distance in chapter order for actor reuse; same-chapter reuse is forbidden (default: 1).")
     parser.add_argument("--pause-asr-model", default="base.en",
@@ -1021,7 +1026,7 @@ def main() -> int:
             if str(row.get("Speaker", "") or "").strip() == speaker
         ]
         selected_lines[speaker] = select_role_audition_lines(
-            texts, important, args.max_punctuation_examples
+            texts, important, args.max_punctuation_examples, args.minor_sample_lines
         )
     if not any(selected_lines.values()):
         raise ValueError("No representative lines could be selected from the supplied book.csv.")
@@ -1049,6 +1054,7 @@ def main() -> int:
         "wpm_measurement": "Gross WPM = source words / full WAV duration; pauses are included.",
         "score_formula": "max(0, 100 * (1 - abs(gross_wpm - target_wpm) / target_wpm)).",
         "important_role_percent": args.important_role_percent,
+        "minor_sample_lines": args.minor_sample_lines,
         "major_refine_top": args.major_refine_top,
         "minor_refine_top": args.minor_refine_top,
         "major_speed_grid": reference_speed_options(attempts=args.major_speed_tries),
@@ -1061,7 +1067,7 @@ def main() -> int:
         "render_policy": {
             "stage_1": "All still-unassigned, gender-matched eligible Pocket references receive a 1.00 baseline for the current role.",
             "important_roles": "At or above the importance threshold: up to five excerpts; the three highest baseline scores get a five-speed comparison.",
-            "minor_roles": "Below the threshold: at most two excerpts; only the top baseline scorer gets a two-speed comparison.",
+            "minor_roles": "Below the threshold: one excerpt by default (optionally two); only the top baseline scorer gets a two-speed comparison.",
             "cast": "One whole-book cast is assigned in descending role line-count order using the highest measured audition_score. Static profile tiers are not used.",
             "reuse": "Only after the unused candidate pool is exhausted; disallow any shared chapter and prefer the greatest minimum chapter distance from every prior role assigned to that actor.",
             "score": "Gross-WPM fit to target_wpm; all pauses remain included in clip duration. Punctuation timing is reported separately as a diagnostic.",
