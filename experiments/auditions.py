@@ -387,12 +387,12 @@ def score_audition_result(
     result: dict[str, Any],
     target_wpm: float = 155.0,
 ) -> dict[str, Any]:
-    """Score gross reading pace against target WPM using full clip duration.
+    """Return pace, punctuation-acting, and equal-weight composite scores.
 
-    Score = max(0, 100 * (1 - abs(gross_wpm - target_wpm) / target_wpm)).
-    Gross WPM uses the complete WAV duration, so all natural pauses are included.
-    Punctuation alignment remains a separately reported diagnostic, not a score
-    component, because ASR timestamps are not reliable enough to rank actors.
+    Pace is gross-WPM fit against target_wpm using total WAV duration, pauses
+    included. Acting compares word gaps at punctuation boundaries against the
+    configured expected pause, penalizing missed pauses, duration mismatch, and
+    unaligned expected boundaries.
     """
     if target_wpm <= 0:
         raise ValueError("target_wpm must be positive")
@@ -400,23 +400,80 @@ def score_audition_result(
     total_words = sum(len(words(item.get("text", ""))) for item in line_metrics)
     total_duration = sum(float(item.get("duration_seconds") or 0) for item in line_metrics)
     if total_words <= 0 or total_duration <= 0:
-        return {
-            "target_wpm": target_wpm,
-            "gross_wpm": None,
-            "pace_error_percent": None,
-            "audition_score": None,
-            "scoring_mode": "no_audio_metrics",
-        }
-    gross_wpm = total_words * 60.0 / total_duration
-    error_ratio = abs(gross_wpm - target_wpm) / target_wpm
-    score = max(0.0, 100.0 * (1.0 - error_ratio))
+        pace_score = None
+        gross_wpm = None
+        pace_error_percent = None
+    else:
+        gross_wpm = total_words * 60.0 / total_duration
+        error_ratio = abs(gross_wpm - target_wpm) / target_wpm
+        pace_error_percent = error_ratio * 100.0
+        pace_score = max(0.0, 100.0 * (1.0 - error_ratio))
+
+    expected_boundaries = 0
+    aligned_boundaries = 0
+    boundary_scores: list[float] = []
+    for item in line_metrics:
+        alignment = item.get("pause_alignment") or {}
+        expected_boundaries += int(alignment.get("expected_punctuation_boundaries") or 0)
+        aligned_boundaries += int(alignment.get("aligned_punctuation_boundaries") or 0)
+        for boundary in alignment.get("boundaries") or []:
+            expected_ms = max(1.0, float(boundary.get("expected_pause_ms") or 0))
+            actual_ms = max(0.0, float(boundary.get("actual_pause_ms") or 0))
+            detected_score = 100.0 if boundary.get("pause_detected") else 0.0
+            timing_score = max(
+                0.0,
+                100.0 * (1.0 - abs(actual_ms - expected_ms) / max(200.0, expected_ms)),
+            )
+            boundary_scores.append(0.70 * detected_score + 0.30 * timing_score)
+
+    if expected_boundaries == 0:
+        acting_score = 50.0
+        acting_coverage = None
+        acting_status = "no_expected_punctuation_neutral"
+    elif not aligned_boundaries or not boundary_scores:
+        acting_score = 0.0
+        acting_coverage = 0.0
+        acting_status = "no_aligned_punctuation_boundaries"
+    else:
+        acting_coverage = min(1.0, aligned_boundaries / expected_boundaries)
+        acting_score = statistics.mean(boundary_scores) * acting_coverage
+        acting_status = "measured"
+
+    acting_composite = (
+        0.5 * pace_score + 0.5 * acting_score
+        if pace_score is not None else None
+    )
     return {
         "target_wpm": round(float(target_wpm), 2),
-        "gross_wpm": round(gross_wpm, 2),
-        "pace_error_percent": round(error_ratio * 100.0, 2),
-        "audition_score": round(score, 2),
-        "scoring_mode": "gross_wpm_target_fit",
+        "gross_wpm": round(gross_wpm, 2) if gross_wpm is not None else None,
+        "pace_error_percent": round(pace_error_percent, 2) if pace_error_percent is not None else None,
+        "pace_score": round(pace_score, 2) if pace_score is not None else None,
+        "acting_score": round(acting_score, 2),
+        "acting_coverage": round(acting_coverage, 4) if acting_coverage is not None else "",
+        "acting_expected_boundaries": expected_boundaries,
+        "acting_aligned_boundaries": aligned_boundaries,
+        "acting_status": acting_status,
+        "acting_composite_score": round(acting_composite, 2) if acting_composite is not None else None,
+        "audition_score": round(pace_score, 2) if pace_score is not None else None,
+        "scoring_mode": "pace_gross_wpm",
     }
+
+
+def score_for_cast(result: dict[str, Any], cast_priority: str) -> dict[str, Any]:
+    """Return a result copy with the score that drives this alternative cast."""
+    scored = dict(result)
+    if cast_priority == "pace":
+        selected_score = result.get("pace_score")
+        mode = "pace_gross_wpm"
+    elif cast_priority == "acting":
+        selected_score = result.get("acting_composite_score")
+        mode = "acting_50_pace_50_punctuation"
+    else:
+        raise ValueError(f"Unknown cast scoring mode: {cast_priority}")
+    scored["audition_score"] = selected_score
+    scored["scoring_mode"] = mode
+    return scored
+
 
 
 def select_role_audition_lines(
@@ -666,9 +723,12 @@ def reusable_actor_is_safe(
     chapter_positions: dict[str, set[str]],
     chapter_order: dict[str, int],
     minimum_chapter_gap: int = 1,
+    protected_actors: set[str] | None = None,
 ) -> tuple[bool, int | None, list[str]]:
-    """Reuse only when all roles have chapter metadata and no chapters overlap."""
+    """Reuse only minor-role voices with complete, non-overlapping chapter metadata."""
     existing_roles = assigned_roles_by_actor.get(actor, [])
+    if protected_actors and actor in protected_actors:
+        return False, None, existing_roles
     if not existing_roles:
         return False, None, existing_roles
     gaps = [
@@ -937,7 +997,7 @@ def main() -> int:
     registry_path = resolve(args.voice_registry)
     pause_config_path = resolve(args.pause_config)
     output_dir = resolve(args.output_dir)
-    priorities = ["audition_score"]
+    priorities = ["pace", "acting"]
     global PUNCTUATION_MS
     PUNCTUATION_MS = load_pause_durations(pause_config_path)
 
