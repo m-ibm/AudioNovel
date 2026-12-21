@@ -242,7 +242,9 @@ class CharacterVoiceFitTests(unittest.TestCase):
         self.assertEqual(len(minor), 1)
         self.assertLessEqual(len(minor_two), 2)
         self.assertGreaterEqual(len(major), len(minor_two))
-        self.assertIn("short_statement", minor[0]["line_types"])
+        self.assertTrue(
+            any(minor[0]["punctuation"].get(mark, 0) for mark in ("comma", "semicolon", "colon", "dash", "ellipsis"))
+        )
         self.assertTrue(any("question" in line["line_types"] for line in minor_two))
 
     def test_approved_roster_includes_approved_pocket_and_local_train_controls(self) -> None:
