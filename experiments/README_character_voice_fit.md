@@ -73,7 +73,7 @@ All measurements are recorded per line and per speed: generation time, WAV durat
 
 ## Punctuation-to-pause checks
 
-The experiment uses the configured durations in `pause_defaults.json` to identify expected internal breaks in the source text. For **every 1.00 baseline excerpt** and every speed-refined excerpt, local `faster-whisper` word timestamps are aligned to the source words. The report checks whether a measurable gap follows the word before punctuation (for example, at a comma), compares actual and expected gap durations, and identifies long gaps that do not correspond to source punctuation.
+The experiment uses the configured durations in `pause_defaults.json` to identify expected internal breaks in the source text. For every excerpt belonging to the `--refine-top` shortlist, the 1.00 baseline and each speed-refined version are checked with local `faster-whisper` word timestamps. The other 1.00 screening WAVs are retained for listening without this more expensive word-level analysis. The report checks whether a measurable gap follows the word before punctuation (for example, at a comma), compares actual and expected gap durations, and identifies long gaps that do not correspond to source punctuation.
 
 This is a word-timing diagnostic, not perfect forced alignment: ASR word substitutions or timestamp errors can make individual boundaries unmatched. The full alignment detail is kept in `auditions.csv` as JSON and in `results.json`. Whole-clip silence detection is also retained as a separate approximate measurement.
 
