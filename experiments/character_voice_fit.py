@@ -419,17 +419,16 @@ def order_candidates(
             "tier_rank": tier_rank,
         })
     if priority == "user_rating":
+        # Match assign_voices.py exactly: established tiers, then stable actor ID.
         ordered.sort(key=lambda item: (
             item["tier_rank"],
-            -item["user_rating"],
-            -item["machine_quality_percentile"],
             item["voice_actor"].casefold(),
         ))
     else:
+        # Machine-quality mode also matches assign_voices.py: machine rank, then actor ID.
         ordered.sort(key=lambda item: (
             item["machine_quality_rank"] is None,
             item["machine_quality_rank"] if item["machine_quality_rank"] is not None else math.inf,
-            -item["user_rating"],
             item["voice_actor"].casefold(),
         ))
     for index, item in enumerate(ordered, start=1):
@@ -1099,21 +1098,25 @@ def main() -> int:
         existing = render_cache.get(cache_key)
         if existing is not None:
             existing["cast_priorities"].add(cast_priority)
-            if pause_check and pause_aligner is not None:
+            if pause_check:
                 for record in existing["records"]:
-                    if record["status"] == "generated" and expected_pause_seconds(record["text"]) > 0:
-                        if record.get("pause_alignment_status") in {
-                            "not_checked", "unavailable", "not_requested_for_initial_screen"
-                        }:
-                            try:
-                                aligned = pause_alignment_metrics(
-                                    pause_aligner, output_dir / record["output_file"], record["text"]
-                                )
-                                record["pause_alignment_status"] = aligned["status"]
-                                record["pause_alignment_json"] = json.dumps(aligned, ensure_ascii=False)
-                            except Exception as exc:
-                                record["pause_alignment_status"] = f"error:{type(exc).__name__}"
-                                record["pause_alignment_json"] = json.dumps({"error": str(exc)})
+                    if record["status"] != "generated" or expected_pause_seconds(record["text"]) <= 0:
+                        continue
+                    if pause_aligner is None:
+                        record["pause_alignment_status"] = pause_alignment_status
+                        continue
+                    if record.get("pause_alignment_status") in {
+                        "not_checked", "unavailable", "not_requested_for_initial_screen"
+                    }:
+                        try:
+                            aligned = pause_alignment_metrics(
+                                pause_aligner, output_dir / record["output_file"], record["text"]
+                            )
+                            record["pause_alignment_status"] = aligned["status"]
+                            record["pause_alignment_json"] = json.dumps(aligned, ensure_ascii=False)
+                        except Exception as exc:
+                            record["pause_alignment_status"] = f"error:{type(exc).__name__}"
+                            record["pause_alignment_json"] = json.dumps({"error": str(exc)})
             return existing
 
         lines = selected_lines[speaker]
@@ -1462,7 +1465,7 @@ def main() -> int:
         audition_rows, cast_rows, results,
     )
     print(f"Characters analysed: {len(speaker_profiles)}")
-    print(f"Approved Pocket voices: {len(candidates)}")
+    print(f"Auditionable Pocket voices (including local train_* controls): {len(candidates)}")
     print(
         "Approved Pocket voices by reviewed gender: "
         + ", ".join(f"{gender}={candidate_gender_counts.get(gender, 0)}"
