@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
-"""Character-specific Pocket voice/cadence fit experiment.
+"""Role-first Pocket audition and suggested whole-book cast experiment.
 
-Reads Speaker/Text (and optionally assigned_gender) from book.csv. The
-existing voice_actor column is intentionally never accessed. By default the
-experiment reuses the committed Pocket benchmark/analysis ZIPs and the
-cumulative voice-quality CSV. Rendering is opt-in via --render.
-
-This is an experiment only: it never edits book.csv or production audio.
+Reads Speaker/Text/assigned_gender from book.csv and deliberately ignores any
+existing voice_actor assignments. It tests eligible, gender-matched Pocket
+references at original speed, then speed-refines a configurable shortlist.
+It never modifies book.csv or production audio.
 """
 from __future__ import annotations
 
@@ -1044,9 +1042,12 @@ def main() -> int:
 
         audition_genders = {profile.get("gender", "unknown") for profile in speaker_profiles.values()}
         actor_ids = sorted(
-            actor for actor, candidate in candidates.items()
-            if candidate.get("gender") in audition_genders
-        , key=str.casefold)
+            (
+                actor for actor, candidate in candidates.items()
+                if candidate.get("gender") in audition_genders
+            ),
+            key=str.casefold,
+        )
         if not actor_ids:
             raise RuntimeError("No auditionable Pocket references are available.")
         base_assets = prepare_reference_assets(
