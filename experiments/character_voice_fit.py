@@ -23,7 +23,6 @@ import subprocess
 import sys
 import time
 import wave
-import zipfile
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
@@ -57,9 +56,6 @@ PUNCTUATION_MS = {
     "comma": 180, "semicolon": 240, "colon": 240, "period": 320,
     "question": 400, "exclamation": 400, "ellipsis": 480, "dash": 240,
 }
-DEFAULT_ARTICULATION_WPM = 160.0
-MIN_REFERENCE_SPEED = 0.80
-MAX_REFERENCE_SPEED = 1.00
 MAX_TRIES_LIMIT = 5
 
 
@@ -329,104 +325,6 @@ def analyze_speakers(rows: list[dict[str, str]]) -> tuple[list[dict[str, Any]], 
     return summary_rows, profiles
 
 
-def _rank_percentiles(values: dict[str, float]) -> dict[str, float]:
-    if not values:
-        return {}
-    ordered = sorted(values.items(), key=lambda item: (item[1], item[0]))
-    n = len(ordered)
-    if n == 1:
-        return {ordered[0][0]: 0.5}
-    # Average ranks for ties; larger gross WPM is faster, so 1.0 is fastest.
-    result: dict[str, float] = {}
-    index = 0
-    while index < n:
-        end = index + 1
-        while end < n and ordered[end][1] == ordered[index][1]:
-            end += 1
-        avg_rank = ((index + 1) + end) / 2.0
-        percentile = (avg_rank - 1) / (n - 1)
-        for j in range(index, end):
-            result[ordered[j][0]] = percentile
-        index = end
-    return result
-
-
-def speed_rows_from_cadence(rows: list[dict[str, str]]) -> dict[str, dict[str, float]]:
-    grouped: dict[str, dict[str, list[float]]] = defaultdict(lambda: defaultdict(list))
-    for row in rows:
-        actor = (row.get("voice_actor") or "").strip()
-        sample = (row.get("sample_id") or "").strip()
-        try:
-            value = float(row.get("gross_wpm") or "")
-        except ValueError:
-            continue
-        if actor and sample in SAMPLE_IDS and math.isfinite(value):
-            grouped[sample][actor].append(value)
-    means = {
-        sample: {actor: statistics.mean(values) for actor, values in voices.items()}
-        for sample, voices in grouped.items()
-    }
-    percentiles = {
-        sample: _rank_percentiles(values) for sample, values in means.items()
-    }
-    result: dict[str, dict[str, float]] = defaultdict(dict)
-    for sample in SAMPLE_IDS:
-        for actor, value in means.get(sample, {}).items():
-            result[actor][f"{sample}_gross_wpm"] = value
-            result[actor][f"{sample}_speed_percentile"] = percentiles[sample].get(actor, 0.5)
-    return result
-
-
-def load_zip_csv(path: Path, basename: str) -> list[dict[str, str]]:
-    if not path.is_file():
-        raise FileNotFoundError(f"Benchmark archive not found: {path}")
-    with zipfile.ZipFile(path) as archive:
-        matches = [name for name in archive.namelist() if Path(name).name == basename]
-        if not matches:
-            raise FileNotFoundError(f"{basename} not present in {path}")
-        # Prefer the shortest path (normally the archive root).
-        member = min(matches, key=len)
-        with archive.open(member) as raw:
-            import io
-            return list(csv.DictReader(io.TextIOWrapper(raw, encoding="utf-8-sig", newline="")))
-
-
-def load_speed_profiles(root: Path, benchmark_zip: Path, analysis_zip: Path,
-                        refreshed_cadence_csv: Path | None = None,
-                        benchmark_dir: Path | None = None) -> dict[str, dict[str, float]]:
-    if refreshed_cadence_csv and refreshed_cadence_csv.is_file():
-        return speed_rows_from_cadence(read_csv(refreshed_cadence_csv))
-    live_cadence = (benchmark_dir / "cadence_rows.csv") if benchmark_dir else None
-    if live_cadence and live_cadence.is_file():
-        return speed_rows_from_cadence(read_csv(live_cadence))
-    analysis_csv = root / "Working_files" / "pocket_cadence_analysis" / "voice_speed_grades.csv"
-    if analysis_csv.is_file():
-        rows = read_csv(analysis_csv)
-    else:
-        rows = load_zip_csv(analysis_zip, "voice_speed_grades.csv")
-    result: dict[str, dict[str, float]] = {}
-    for row in rows:
-        actor = (row.get("voice_actor") or "").strip()
-        if not actor:
-            continue
-        values: dict[str, float] = {}
-        for sample in SAMPLE_IDS:
-            for suffix in ("gross_wpm", "speed_percentile"):
-                key = f"{sample}_{suffix}"
-                try:
-                    value = float(row.get(key) or "")
-                except ValueError:
-                    continue
-                if math.isfinite(value):
-                    values[key] = value
-        if actor:
-            result[actor] = values
-    if not result:
-        # The benchmark archive is still useful if only the analysis ZIP is
-        # missing: compute per-sample percentiles from its original WAV index.
-        cadence = load_zip_csv(benchmark_zip, "cadence_rows.csv")
-        return speed_rows_from_cadence(cadence)
-    return result
 
 
 def load_quality(path: Path) -> dict[str, dict[str, float]]:
@@ -538,52 +436,18 @@ def order_candidates(
         item["static_rank"] = index
     return ordered
 
-def reference_speed(target_gross_wpm: float, benchmark_gross_wpm: float) -> float:
-    if target_gross_wpm <= 0 or benchmark_gross_wpm <= 0:
-        return 1.0
-    # This is only a starting estimate: slowing a reference does not scale
-    # generated WPM linearly, so rendered cadence is measured and refined.
-    return min(MAX_REFERENCE_SPEED, max(MIN_REFERENCE_SPEED, target_gross_wpm / benchmark_gross_wpm))
 
 
 REFERENCE_SPEED_GRID = (1.00, 0.95, 0.90, 0.85, 0.80)
 
 
-def reference_speed_options(base: float = 1.00, attempts: int = 5, refine: bool = True) -> list[float]:
+def reference_speed_options(attempts: int = 5, refine: bool = True) -> list[float]:
     """Return the fixed, fair comparison grid with the original reference first."""
     if not 1 <= attempts <= MAX_TRIES_LIMIT:
         raise ValueError(f"attempts must be between 1 and {MAX_TRIES_LIMIT}")
-    if not refine:
-        return [1.00]
-    return list(REFERENCE_SPEED_GRID[:attempts])
+    return list(REFERENCE_SPEED_GRID[:attempts]) if refine else [1.00]
 
-def choose_best_trial(
-    attempts: list[dict[str, Any]],
-    minimum_relative_improvement: float = 0.05,
-) -> dict[str, Any] | None:
-    """Prefer the original reference unless a variant beats it by a clear margin."""
-    if not 0.0 <= minimum_relative_improvement <= 1.0:
-        raise ValueError("minimum_relative_improvement must be between 0 and 1")
-    baseline = next(
-        (item for item in attempts
-         if math.isclose(float(item.get("reference_speed", 0)), 1.0, abs_tol=0.001)),
-        None,
-    )
-    if baseline is None or not math.isfinite(float(baseline.get("trial_score", math.inf))):
-        return None
-    best = min(
-        attempts,
-        key=lambda item: (float(item.get("trial_score", math.inf)),
-                          -float(item.get("reference_speed", 0))),
-    )
-    baseline_score = float(baseline["trial_score"])
-    best_score = float(best["trial_score"])
-    if best is baseline or baseline_score <= 0:
-        return baseline
-    relative_improvement = (baseline_score - best_score) / baseline_score
-    if relative_improvement + 1e-12 < minimum_relative_improvement:
-        return baseline
-    return best
+
 
 def representative_lines(
     texts: list[str],
@@ -928,26 +792,7 @@ def pause_alignment_metrics(model: Any, wav_path: Path, text: str) -> dict[str, 
     }
 
 
-def static_priority_index(candidate: dict[str, Any], priority: str) -> tuple[Any, ...]:
-    """The two cast suggestions mirror assign_voices.py's static priority modes."""
-    if priority == "user_rating":
-        tier = candidate.get("priority_tier", "other_approved")
-        tier_rank = TIER_ORDER.index(tier) if tier in TIER_ORDER else len(TIER_ORDER)
-        return (
-            tier_rank,
-            -float(candidate.get("user_rating", 0)),
-            -float(candidate.get("machine_quality_percentile", 0)),
-            str(candidate["voice_actor"]).casefold(),
-        )
-    if priority == "machine_quality":
-        raw_rank = candidate.get("machine_quality_rank")
-        return (
-            raw_rank is None,
-            float(raw_rank) if raw_rank is not None else math.inf,
-            -float(candidate.get("user_rating", 0)),
-            str(candidate["voice_actor"]).casefold(),
-        )
-    raise ValueError(f"Unknown cast priority: {priority}")
+
 
 def safe_name(value: str) -> str:
     cleaned = re.sub(r"[^A-Za-z0-9_.-]+", "_", str(value)).strip("._")
@@ -964,33 +809,6 @@ def prepare_speed_prompt(ffmpeg: str, source_prompt: Path, destination: Path, sp
     )
 
 
-def refresh_benchmark(project_root: Path, output_dir: Path, registry: Path,
-                      tts_python: str | None) -> Path:
-    """Rebenchmark the approved roster without reading the user's book assignments."""
-    benchmark_script = project_root / "experiments" / "pocket_cadence_benchmark.py"
-    if not benchmark_script.is_file():
-        raise FileNotFoundError(f"Benchmark script missing: {benchmark_script}")
-    benchmark_dir = output_dir / "refreshed_benchmark"
-    benchmark_dir.mkdir(parents=True, exist_ok=True)
-    # The upstream benchmark requires a Pocket book roster for legacy controls.
-    # Use a synthetic roster with one known-good legacy control; never pass the
-    # user's book.csv here, so its voice_actor values cannot affect the roster.
-    roster_csv = output_dir / ".approved_voice_benchmark_roster.csv"
-    write_csv(roster_csv, [{
-        "voice_actor": "train_dotrice.M",
-        "voice_assignment_engine": "pocket",
-    }], ["voice_actor", "voice_assignment_engine"])
-    command = [
-        sys.executable, str(benchmark_script),
-        "--book-csv", str(roster_csv),
-        "--voice-registry", str(registry),
-        "--output-dir", str(benchmark_dir),
-        "--force",
-    ]
-    if tts_python:
-        command.extend(["--tts-python", tts_python])
-    subprocess.run(command, cwd=project_root, check=True)
-    return benchmark_dir / "cadence_rows.csv"
 
 
 def write_outputs(
