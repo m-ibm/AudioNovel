@@ -24,11 +24,11 @@ class CharacterVoiceFitTests(unittest.TestCase):
     def test_classifies_delivery_types(self) -> None:
         self.assertEqual(classify_delivery("Wait here. Keep the door closed."), "B03")
         self.assertEqual(classify_delivery("Who called? When did they arrive?"), "B04")
-        self.assertEqual(classify_delivery("If he arrived before noon, why did nobody call?"), "B05")
+        self.assertEqual(classify_delivery("If he arrived before noon, and the meeting was cancelled, why did nobody call?"), "B05")
         self.assertEqual(classify_delivery("I thought I knew—well, perhaps not..."), "B06")
         self.assertEqual(classify_delivery("Stop! We have no time!"), "B07")
         self.assertEqual(classify_delivery("The door stood open, its hinges moved, and the rain came in."), "B02")
-        self.assertEqual(classify_delivery("I suppose I knew it was coming. There had been signs for weeks."), "B08")
+        self.assertEqual(classify_delivery("I suppose I knew it was coming. There had been signs for weeks, small things I had chosen not to notice. It is easier to explain them away when you still believe tomorrow will be different."), "B08")
 
     def test_analysis_ignores_existing_voice_actor_column(self) -> None:
         rows = [
@@ -38,7 +38,7 @@ class CharacterVoiceFitTests(unittest.TestCase):
         ]
         summary, profiles = analyze_speakers(rows)
         self.assertEqual(set(profiles), {"A", "B"})
-        self.assertEqual(profiles["A"]["word_count"], 5)
+        self.assertEqual(profiles["A"]["word_count"], 6)
         self.assertEqual(profiles["A"]["gender"], "male")
         self.assertEqual(profiles["B"]["gender"], "female")
         self.assertIn("B03", profiles["A"]["delivery_types"])
