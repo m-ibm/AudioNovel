@@ -401,7 +401,7 @@ class CharacterVoiceFitTests(unittest.TestCase):
             self.assertLessEqual(measured["estimated_internal_pause_seconds"], 0.30)
             self.assertGreater(measured["gross_wpm"], 0)
 
-    def test_outputs_keep_score_based_cast_suggestion(self) -> None:
+    def test_outputs_keep_both_score_based_cast_suggestions(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             output = Path(temp)
             speaker_rows = [{
@@ -410,39 +410,66 @@ class CharacterVoiceFitTests(unittest.TestCase):
             }]
             profiles = {"Narrator": {"speaker": "Narrator", "line_count": 2, "word_count": 7}}
             test_order = [{
-                "cast_priority": "audition_score", "speaker": "Narrator",
+                "cast_priority": "pace", "speaker": "Narrator",
                 "role_order": 1, "role_importance_percent": 1.5,
                 "important_role": True, "sample_line_count": 4,
                 "line_count": 2, "word_count": 7, "gender": "male",
                 "test_order": 1, "voice_actor": "vctk-p292",
                 "candidate_order": 1, "baseline_status": "complete",
                 "baseline_gross_wpm": 154.0, "baseline_score": 99.35,
-                "best_gross_wpm": 155.0, "best_score": 100.0, "best_speed": 1.0,
+                "baseline_pace_score": 99.35, "baseline_acting_score": 50.0,
+                "best_gross_wpm": 155.0, "best_score": 100.0,
+                "best_pace_score": 100.0, "best_acting_score": 99.0, "best_speed": 1.0,
+            }, {
+                "cast_priority": "acting", "speaker": "Narrator",
+                "role_order": 1, "role_importance_percent": 1.5,
+                "important_role": True, "sample_line_count": 4,
+                "line_count": 2, "word_count": 7, "gender": "male",
+                "test_order": 1, "voice_actor": "vctk-p232",
+                "candidate_order": 2, "baseline_status": "complete",
+                "baseline_gross_wpm": 150.0, "baseline_score": 97.0,
+                "baseline_pace_score": 96.77, "baseline_acting_score": 97.23,
+                "best_gross_wpm": 155.0, "best_score": 100.0,
+                "best_pace_score": 100.0, "best_acting_score": 100.0, "best_speed": 1.0,
             }]
             auditions = [{
-                "speaker": "Narrator", "cast_priorities": "audition_score",
+                "speaker": "Narrator", "cast_priorities": "pace;acting",
                 "candidate_test_order": 1, "voice_actor": "vctk-p292",
                 "phase": "baseline", "reference_speed": 1.0,
                 "line_id": "A01", "line_types": "short_statement",
                 "text": "Wait here.", "output_file": "auditions/Narrator/vctk-p292/tempo_1.00/A01.wav",
                 "status": "generated", "generation_seconds": 0.8,
                 "gross_wpm": 150.0, "target_wpm": 155.0,
-                "audition_score": 96.77, "scoring_mode": "gross_wpm_target_fit",
-                "pause_alignment_status": "ok",
-                "pause_alignment_json": "{\"pause_detected_at_expected_boundaries\": 1}",
+                "audition_score": 96.77, "pace_score": 96.77,
+                "acting_score": 50.0, "acting_coverage": "",
+                "acting_composite_score": 73.39, "scoring_mode": "pace_gross_wpm",
+                "pause_alignment_status": "no_internal_punctuation",
+                "pause_alignment_json": "",
             }]
             casts = [{
-                "cast_priority": "audition_score", "role_order": 1,
+                "cast_priority": "pace", "role_order": 1,
                 "speaker": "Narrator", "voice_actor": "vctk-p292",
                 "role_importance_percent": 1.5, "important_role": True,
                 "assignment_kind": "unique_audition_score",
                 "assignment_permitted": True, "usage_status": "",
-                "audition_score": 100.0, "gross_wpm": 155.0,
+                "audition_score": 100.0, "pace_score": 100.0,
+                "acting_score": 90.0, "acting_composite_score": 95.0,
+                "scoring_mode": "pace_gross_wpm", "gross_wpm": 155.0,
                 "target_wpm": 155.0, "selected_reference_speed": 1.0,
+            }, {
+                "cast_priority": "acting", "role_order": 1,
+                "speaker": "Narrator", "voice_actor": "vctk-p232",
+                "role_importance_percent": 1.5, "important_role": True,
+                "assignment_kind": "unique_audition_score",
+                "assignment_permitted": True, "usage_status": "",
+                "audition_score": 100.0, "pace_score": 100.0,
+                "acting_score": 100.0, "acting_composite_score": 100.0,
+                "scoring_mode": "acting_50_pace_50_punctuation",
+                "gross_wpm": 155.0, "target_wpm": 155.0, "selected_reference_speed": 1.0,
             }]
             stale = output / "candidate_rankings.csv"
             stale.write_text("stale", encoding="utf-8")
-            results = {"script_version": 4}
+            results = {"script_version": 5}
             write_outputs(output, speaker_rows, profiles, test_order, auditions, casts, results)
 
             self.assertTrue((output / "candidate_test_order.csv").exists())
@@ -450,11 +477,11 @@ class CharacterVoiceFitTests(unittest.TestCase):
             self.assertTrue((output / "cast_suggestions.csv").exists())
             self.assertFalse(stale.exists())
             saved = json.loads((output / "results.json").read_text(encoding="utf-8"))
-            self.assertEqual(len(saved["cast_suggestions"]), 1)
+            self.assertEqual(len(saved["cast_suggestions"]), 2)
             self.assertEqual(saved["auditions"][0]["reference_speed"], 1.0)
             with (output / "cast_suggestions.csv").open(encoding="utf-8-sig", newline="") as handle:
                 rows = list(csv.DictReader(handle))
-            self.assertEqual({row["cast_priority"] for row in rows}, {"audition_score"})
+            self.assertEqual({row["cast_priority"] for row in rows}, {"pace", "acting"})
 
 if __name__ == "__main__":
     unittest.main()
