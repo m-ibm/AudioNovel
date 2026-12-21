@@ -861,8 +861,9 @@ def write_outputs(
         "voice_actor", "profile_type", "source_pool", "source_license",
         "source_attribution", "source_citation", "assignment_permitted",
         "usage_status", "assignment_kind", "auditioned_for_this_role",
-        "audition_score", "gross_wpm", "target_wpm", "selected_reference_speed",
-        "reuse_source_speakers", "minimum_reuse_chapter_gap", "available_voice_count",
+        "audition_score", "score_source_speaker", "gross_wpm", "target_wpm",
+        "selected_reference_speed", "reuse_source_speakers",
+        "minimum_reuse_chapter_gap", "available_voice_count",
     ])
     # The old candidate ranking file is removed; cast selection now follows
     # measured gross-WPM fit in this single score-based cast.
@@ -1312,6 +1313,8 @@ def main() -> int:
         for priority in priorities:
             used_actors: set[str] = set()
             assigned_roles_by_actor: dict[str, list[str]] = defaultdict(list)
+            assigned_audition_by_actor: dict[str, dict[str, Any]] = {}
+            assigned_score_source_by_actor: dict[str, str] = {}
 
             for role_index, speaker in enumerate(roles, start=1):
                 profile = speaker_profiles[speaker]
@@ -1469,7 +1472,7 @@ def main() -> int:
                     safe_reuse: list[tuple[int, dict[str, Any], list[str]]] = []
                     for candidate in eligible_pool:
                         actor = candidate["voice_actor"]
-                        if actor not in assigned_roles_by_actor:
+                        if actor not in assigned_roles_by_actor or actor not in assigned_audition_by_actor:
                             continue
                         if speaker in chapter_missing_speakers or not chapter_positions.get(speaker):
                             continue
@@ -1479,130 +1482,36 @@ def main() -> int:
                         ):
                             continue
                         safe, gap, existing_roles = reusable_actor_is_safe(
-                            actor,
-                            speaker,
-                            assigned_roles_by_actor,
-                            chapter_positions,
-                            chapter_order,
-                            args.reuse_min_chapter_gap,
+                            actor, speaker, assigned_roles_by_actor, chapter_positions,
+                            chapter_order, args.reuse_min_chapter_gap,
                         )
                         if safe and gap is not None:
                             safe_reuse.append((gap, candidate, existing_roles))
 
                     if safe_reuse:
+                        # Separation is the primary rule. Only among voices tied at the
+                        # greatest chapter distance does the recorded audition score decide.
                         greatest_gap = max(item[0] for item in safe_reuse)
-                        farthest = [
-                            item for item in safe_reuse if item[0] == greatest_gap
-                        ]
-                        # Re-audition every candidate at the maximum safe chapter distance.
-                        reuse_baselines: dict[str, dict[str, Any]] = {}
-                        reuse_candidate_by_actor: dict[str, dict[str, Any]] = {}
-                        reuse_sources_by_actor: dict[str, list[str]] = {}
-                        reuse_gap_by_actor: dict[str, int] = {}
-                        reuse_order_start = len(test_order_rows) + 1
-                        for offset, (gap, candidate, existing_roles) in enumerate(
-                            sorted(farthest, key=lambda item: item[1]["voice_actor"].casefold())
-                        ):
-                            actor = candidate["voice_actor"]
-                            reuse_order = reuse_order_start + offset
-                            baseline = run_candidate_audition(
-                                speaker, candidate, 1.00, "reuse_baseline",
-                                reuse_order, priority, pause_check=False,
-                            )
-                            if baseline.get("status") == "complete":
-                                reuse_baselines[actor] = baseline
-                                reuse_candidate_by_actor[actor] = candidate
-                                reuse_sources_by_actor[actor] = existing_roles
-                                reuse_gap_by_actor[actor] = gap
-                                test_order_rows.append({
-                                    "cast_priority": priority,
-                                    "speaker": speaker,
-                                    "role_order": role_index,
-                                    "role_importance_percent": round(importance, 4),
-                                    "important_role": important,
-                                    "sample_line_count": len(selected_lines[speaker]),
-                                    "line_count": profile["line_count"],
-                                    "word_count": profile["word_count"],
-                                    "gender": gender,
-                                    "test_order": reuse_order,
-                                    "voice_actor": actor,
-                                    "candidate_order": "",
-                                    "profile_type": candidate.get("profile_type", ""),
-                                    "source_pool": candidate.get("source_pool", ""),
-                                    "assignment_permitted": candidate.get("assignment_permitted", True),
-                                    "usage_status": candidate.get("usage_status", ""),
-                                    "user_rating": candidate.get("user_rating", ""),
-                                    "baseline_status": "complete",
-                                    "baseline_gross_wpm": baseline.get("gross_wpm", ""),
-                                    "baseline_score": baseline.get("audition_score", ""),
-                                    "best_gross_wpm": baseline.get("gross_wpm", ""),
-                                    "best_score": baseline.get("audition_score", ""),
-                                    "best_speed": 1.00,
-                                    "speed_refined": False,
-                                    "speed_trials": "1.00",
-                                })
-
-                        reuse_ranked = sorted(
-                            reuse_baselines,
-                            key=lambda actor: (
-                                -float(reuse_baselines[actor].get("audition_score") or -1.0),
-                                actor.casefold(),
+                        farthest = [item for item in safe_reuse if item[0] == greatest_gap]
+                        gap, selected, reuse_source_speakers = min(
+                            farthest,
+                            key=lambda item: (
+                                -float(assigned_audition_by_actor[item[1]["voice_actor"]].get("audition_score")
+                                       if assigned_audition_by_actor[item[1]["voice_actor"]].get("audition_score") is not None else -1.0),
+                                item[1]["voice_actor"].casefold(),
                             ),
                         )
-                        reuse_refine = reuse_ranked[:refine_top]
-                        reuse_results: dict[str, list[dict[str, Any]]] = {
-                            actor: [reuse_baselines[actor]] for actor in reuse_ranked
-                        }
-                        for actor in reuse_refine:
-                            candidate = reuse_candidate_by_actor[actor]
-                            reuse_order = next(
-                                item["test_order"] for item in reversed(test_order_rows)
-                                if item["speaker"] == speaker and item["voice_actor"] == actor
-                                and item["cast_priority"] == priority
-                            )
-                            run_candidate_audition(
-                                speaker, candidate, 1.00, "reuse_baseline",
-                                reuse_order, priority, pause_check=True,
-                            )
-                            for speed_value in speed_options[1:]:
-                                variant = run_candidate_audition(
-                                    speaker, candidate, speed_value, "reuse_speed_refinement",
-                                    reuse_order, priority, pause_check=True,
-                                )
-                                if variant.get("status") == "complete":
-                                    reuse_results[actor].append(variant)
-                            for entry in reversed(test_order_rows):
-                                if entry["speaker"] == speaker and entry["voice_actor"] == actor:
-                                    entry["speed_refined"] = True
-                                    entry["speed_trials"] = ",".join(f"{value:.2f}" for value in speed_options)
-                                    break
-                        if reuse_results:
-                            selected_actor = min(
-                                reuse_results,
-                                key=lambda actor: (
-                                    -max(
-                                        float(item.get("audition_score")
-                                              if item.get("audition_score") is not None else -1.0)
-                                        for item in reuse_results[actor]
-                                    ),
-                                    actor.casefold(),
-                                ),
-                            )
-                            selected = reuse_candidate_by_actor[selected_actor]
-                            selected_result = max(
-                                reuse_results[selected_actor],
-                                key=lambda item: (
-                                    float(item.get("audition_score") or -1.0),
-                                    -abs(1.0 - float(item.get("reference_speed", 1.0))),
-                                ),
-                            )
-                            assignment_kind = "reused_farthest_chapter_gap"
-                            reuse_gap = reuse_gap_by_actor[selected_actor]
-                            reuse_source_speakers = reuse_sources_by_actor[selected_actor]
-                    if selected is None:
+                        actor = selected["voice_actor"]
+                        selected_result = assigned_audition_by_actor[actor]
+                        reuse_gap = gap
+                        reuse_score_source = assigned_score_source_by_actor[actor]
+                        assignment_kind = "reused_farthest_chapter_gap"
+                        assigned_roles_by_actor[actor].append(speaker)
+                    else:
                         assignment_kind = "unassigned_no_safe_chapter_separated_reuse"
 
                 if selected is None or selected_result is None:
+                    cast_rows.append({                if selected is None or selected_result is None:
                     cast_rows.append({
                         "cast_priority": priority,
                         "role_order": role_index,
@@ -1624,8 +1533,8 @@ def main() -> int:
                 if assignment_kind == "unique_audition_score":
                     used_actors.add(actor)
                     assigned_roles_by_actor[actor].append(speaker)
-                else:
-                    assigned_roles_by_actor[actor].append(speaker)
+                    assigned_audition_by_actor[actor] = selected_result
+                    assigned_score_source_by_actor[actor] = speaker
                 cast_rows.append({
                     "cast_priority": priority,
                     "role_order": role_index,
@@ -1645,8 +1554,12 @@ def main() -> int:
                     "assignment_permitted": selected.get("assignment_permitted", True),
                     "usage_status": selected.get("usage_status", ""),
                     "assignment_kind": assignment_kind,
-                    "auditioned_for_this_role": True,
+                    "auditioned_for_this_role": assignment_kind == "unique_audition_score",
                     "audition_score": selected_result.get("audition_score", ""),
+                    "score_source_speaker": (
+                        speaker if assignment_kind == "unique_audition_score"
+                        else reuse_score_source
+                    ),
                     "gross_wpm": selected_result.get("gross_wpm", ""),
                     "target_wpm": args.target_wpm,
                     "selected_reference_speed": selected_result.get("reference_speed", 1.00),
