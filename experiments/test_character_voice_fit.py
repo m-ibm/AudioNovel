@@ -9,7 +9,7 @@ from pathlib import Path
 from experiments.character_voice_fit import (
     _rank_percentiles,
     analyze_speakers,
-    choose_refinement_speed,
+    reference_speed_options,
     classify_delivery,
     expected_pause_seconds,
     representative_lines,
@@ -17,6 +17,7 @@ from experiments.character_voice_fit import (
     score_candidates,
     speed_rows_from_cadence,
     wav_metrics,
+    write_outputs,
 )
 
 
@@ -118,8 +119,62 @@ class CharacterVoiceFitTests(unittest.TestCase):
         self.assertEqual(reference_speed(120, 100), 1.0)
         self.assertEqual(reference_speed(100, 200), 0.8)
         self.assertEqual(reference_speed(190, 200), 0.95)
-        self.assertEqual(choose_refinement_speed(0.9, 160, 200), 0.8)
-        self.assertIsNone(choose_refinement_speed(0.9, 160, 160))
+        self.assertEqual(reference_speed_options(0.90, attempts=3), [0.90, 0.85, 0.95])
+        self.assertEqual(reference_speed_options(0.80, attempts=5), [0.80, 0.85, 0.90, 0.95, 1.00])
+        self.assertEqual(reference_speed_options(0.91, attempts=3, refine=False), [0.90])
+        self.assertTrue(all(0.80 <= value <= 1.00 for value in reference_speed_options(0.99, 5)))
+        with self.assertRaises(ValueError):
+            reference_speed_options(0.90, attempts=6)
+
+    def test_outputs_persist_profile_rankings_and_auditions(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            output_dir = Path(temp)
+            speaker_rows = [{
+                "speaker": "A",
+                "line_count": 1,
+                "word_count": 4,
+                "gender": "female",
+                "target_gross_wpm": 150.0,
+            }]
+            profiles = {"A": {"speaker": "A", "word_count": 4}}
+            rankings = {"A": [{
+                "speaker": "A",
+                "rank": 1,
+                "voice_actor": "vctk-p232",
+                "score": 0.9,
+                "initial_reference_speed": 0.8,
+            }]}
+            auditions = [{
+                "speaker": "A",
+                "candidate_rank": 1,
+                "voice_actor": "vctk-p232",
+                "reference_speed": 0.8,
+                "try_number": 1,
+                "line_id": "A01",
+                "line_types": "short_statement",
+                "text": "Wait here.",
+                "output_file": "auditions/A/vctk-p232/tempo_0.80/A01.wav",
+                "status": "generated",
+                "duration_seconds": 1.5,
+                "estimated_internal_pause_seconds": 0.0,
+                "expected_internal_pause_seconds": 0.0,
+                "gross_wpm": 80.0,
+                "articulation_wpm": 80.0,
+                "trial_score": 0.1,
+                "error": "",
+            }]
+            results = {"script_version": 1}
+            write_outputs(output_dir, speaker_rows, profiles, rankings, auditions, results)
+            with (output_dir / "results.json").open(encoding="utf-8") as handle:
+                saved = __import__("json").load(handle)
+            self.assertEqual(saved["candidate_rankings"]["A"][0]["voice_actor"], "vctk-p232")
+            self.assertEqual(saved["auditions"][0]["text"], "Wait here.")
+            with (output_dir / "candidate_rankings.csv").open(encoding="utf-8-sig", newline="") as handle:
+                ranking_rows = list(__import__("csv").DictReader(handle))
+            self.assertEqual(ranking_rows[0]["voice_actor"], "vctk-p232")
+            with (output_dir / "auditions.csv").open(encoding="utf-8-sig", newline="") as handle:
+                audition_rows = list(__import__("csv").DictReader(handle))
+            self.assertEqual(audition_rows[0]["status"], "generated")
 
     def test_wav_metrics_detects_a_bounded_internal_pause(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
