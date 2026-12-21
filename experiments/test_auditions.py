@@ -189,7 +189,7 @@ class CharacterVoiceFitTests(unittest.TestCase):
         result = score_audition_result({
             "line_metrics": [{
                 "text": "Wait, stop; now.",
-                "duration_seconds": 4 * 60.0 / 155.0,
+                "duration_seconds": 3 * 60.0 / 155.0,
                 "pause_alignment": {
                     "expected_punctuation_boundaries": 2,
                     "aligned_punctuation_boundaries": 2,
