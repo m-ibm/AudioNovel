@@ -31,6 +31,8 @@ from typing import Any
 from scripts.voice_library.assignment import (
     TIER_ORDER,
     canonicalize_speaker_rows,
+    has_usable_reference,
+    is_engine_eligible,
     profile_gender,
     profile_tier,
     resolve_speaker_aliases,
@@ -263,11 +265,6 @@ def analyze_speakers(rows: list[dict[str, str]]) -> tuple[list[dict[str, Any]], 
                 item_punc.update(punctuation_counts(item))
             category_word_count = sum(item_words)
             category_pause_seconds = sum(expected_pause_seconds(item) for item in items)
-            category_target_wpm = (
-                category_word_count * 60.0 /
-                (category_word_count * 60.0 / DEFAULT_ARTICULATION_WPM + category_pause_seconds)
-                if category_word_count else None
-            )
             category_profile[sample_id] = {
                 "category": CATEGORY_NAMES[sample_id],
                 "line_count": len(items),
@@ -275,7 +272,6 @@ def analyze_speakers(rows: list[dict[str, str]]) -> tuple[list[dict[str, Any]], 
                 "word_weight": round(category_word_count / max(1, sum(len(words(t)) for t in texts)), 5),
                 "line_words": _summary([float(n) for n in item_words]),
                 "expected_internal_pause_seconds": round(category_pause_seconds, 3),
-                "target_gross_wpm": round(category_target_wpm, 2) if category_target_wpm else None,
                 "punctuation_counts": {key: item_punc.get(key, 0) for key in PUNCTUATION_MS},
                 "punctuation_per_100_words": {
                     key: round(item_punc.get(key, 0) * 100 / max(1, category_word_count), 3)
@@ -286,11 +282,6 @@ def analyze_speakers(rows: list[dict[str, str]]) -> tuple[list[dict[str, Any]], 
 
         total_words = sum(len(words(text)) for text in texts)
         internal_pause_seconds = sum(expected_pause_seconds(text) for text in texts)
-        expected_gross_wpm = (
-            total_words * 60.0 /
-            (total_words * 60.0 / DEFAULT_ARTICULATION_WPM + internal_pause_seconds)
-            if total_words else DEFAULT_ARTICULATION_WPM
-        )
         profile = {
             "speaker": speaker,
             "line_count": len(texts),
@@ -304,7 +295,6 @@ def analyze_speakers(rows: list[dict[str, str]]) -> tuple[list[dict[str, Any]], 
                 for key, value in punc.items()
             },
             "expected_internal_pause_seconds": round(internal_pause_seconds, 3),
-            "target_gross_wpm": round(expected_gross_wpm, 2),
             "delivery_types": category_profile,
             "delivery_word_weights": word_weights,
         }
@@ -314,14 +304,12 @@ def analyze_speakers(rows: list[dict[str, str]]) -> tuple[list[dict[str, Any]], 
             "line_count": len(texts),
             "word_count": total_words,
             "gender": "",
-            "target_gross_wpm": profile["target_gross_wpm"],
             "expected_internal_pause_seconds": profile["expected_internal_pause_seconds"],
             **{f"{key}_count": punc.get(key, 0) for key in PUNCTUATION_MS},
             **{f"{sample_id}_line_count": category_profile[sample_id]["line_count"] for sample_id in SAMPLE_IDS},
             **{f"{sample_id}_word_count": category_profile[sample_id]["word_count"] for sample_id in SAMPLE_IDS},
             **{f"{sample_id}_word_weight": category_profile[sample_id]["word_weight"] for sample_id in SAMPLE_IDS},
             **{f"{sample_id}_expected_pause_seconds": category_profile[sample_id]["expected_internal_pause_seconds"] for sample_id in SAMPLE_IDS},
-            **{f"{sample_id}_target_gross_wpm": category_profile[sample_id]["target_gross_wpm"] or "" for sample_id in SAMPLE_IDS},
             **{
                 f"{sample_id}_{metric}": category_profile[sample_id]["line_words"].get(statistic) or ""
                 for sample_id in SAMPLE_IDS
@@ -460,24 +448,28 @@ def load_quality(path: Path) -> dict[str, dict[str, float]]:
             result[actor] = item
     return result
 
-def approved_profiles(registry_path: Path) -> dict[str, dict[str, Any]]:
+def approved_profiles(registry_path: Path, project_root: Path) -> dict[str, dict[str, Any]]:
     data = json.loads(registry_path.read_text(encoding="utf-8"))
     profiles = data.get("profiles", {})
+    ready_ids = data.get("engines", {}).get("pocket", {}).get("assignment_ready_profile_ids", [])
+    legacy_ids = [
+        actor for actor, profile in profiles.items()
+        if profile.get("profile_type") == "legacy" and actor.startswith("train_")
+    ]
+    # assign_voices.py deliberately permits these local/internal legacy controls
+    # as the second candidate tier even though their provenance is still on hold.
+    candidate_ids = dict.fromkeys([*ready_ids, *legacy_ids])
     result: dict[str, dict[str, Any]] = {}
-    for actor in data.get("engines", {}).get("pocket", {}).get("assignment_ready_profile_ids", []):
+    for actor in candidate_ids:
         profile = profiles.get(actor)
         if not isinstance(profile, dict):
             continue
-        state = profile.get("engines", {}).get("pocket", {})
-        source = profile.get("source", {})
-        if not (
-            state.get("assignment_ready") is True
-            and state.get("generation_test") == "passed"
-            and state.get("user_review") == "approved"
-            and source.get("assignment_permitted", True) is not False
-        ):
+        if not is_engine_eligible(actor, profile, "pocket"):
+            continue
+        if not has_usable_reference(project_root, profile):
             continue
         assessment = profile.get("user_assessments", {}).get("pocket", {})
+        source = profile.get("source", {})
         gender = profile_gender(actor, profile, "pocket") or "unknown"
         result[actor] = {
             "voice_actor": actor,
@@ -490,6 +482,8 @@ def approved_profiles(registry_path: Path) -> dict[str, dict[str, Any]]:
             "source_license": source.get("license", ""),
             "source_attribution": source.get("attribution", ""),
             "source_citation": source.get("citation", ""),
+            "assignment_permitted": source.get("assignment_permitted", True) is not False,
+            "usage_status": source.get("usage_status", ""),
             "reference": profile.get("reference", {}),
         }
     return result
@@ -956,7 +950,7 @@ def write_outputs(
         "cast_priority", "role_order", "speaker", "aliases", "line_count",
         "word_count", "gender", "voice_actor", "priority_tier", "user_rating",
         "machine_quality_rank", "machine_quality_percentile",
-        "assignment_kind", "auditioned_for_this_role", "reuse_source_speakers",
+        "assignment_permitted", "usage_status", "assignment_kind", "auditioned_for_this_role", "reuse_source_speakers",
         "minimum_reuse_row_gap", "default_reference_speed", "available_voice_count",
     ])
     # The old single-score ranking is intentionally removed. An audition now
@@ -1078,7 +1072,7 @@ def main() -> int:
     )
     role_order = {speaker: index for index, speaker in enumerate(roles, start=1)}
 
-    candidates = approved_profiles(registry_path)
+    candidates = approved_profiles(registry_path, project_root)
     quality_table = load_quality(quality_path)
     candidate_gender_counts = Counter(item["gender"] for item in candidates.values())
     role_gender_counts = Counter(profile.get("gender", "unknown") for profile in speaker_profiles.values())
@@ -1110,6 +1104,10 @@ def main() -> int:
         "speaker_count": len(speaker_profiles),
         "candidate_count": len(candidates),
         "candidate_gender_counts": dict(candidate_gender_counts),
+        "candidate_roster_note": (
+            "Includes assignment-ready Pocket profiles plus local train_* legacy references "
+            "allowed by assign_voices.py for internal audition; train_* remain on provenance hold."
+        ),
         "role_gender_counts": dict(role_gender_counts),
         "cast_priorities": priorities,
         "max_voices_per_character": args.max_voices_per_character,
@@ -1121,7 +1119,7 @@ def main() -> int:
         "pause_alignment_model": args.pause_asr_model if args.render and not args.skip_pause_alignment else None,
         "generated_at_local": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         "render_policy": {
-            "stage_1": "Every currently-unused approved voice with an exact gender match is auditioned at 1.00 for the current role.",
+            "stage_1": "Every currently-unused eligible Pocket voice with an exact gender match is auditioned at 1.00 for the current role; this includes local train_* legacy audition controls with provenance hold.",
             "stage_2": "The statically highest-priority --refine-top voices receive the full fixed speed grid; the 1.00 WAV is reused.",
             "cast_options": "One role-by-role cast per static priority mode: user_rating and machine_quality by default.",
             "voice_exclusivity": "Within a cast, a selected actor is removed from later auditions. Reuse is only for the lower half of the static candidate pool, and only when the nearest dialogue rows are sufficiently far apart.",
@@ -1209,7 +1207,9 @@ def main() -> int:
             if pause_check and pause_aligner is not None:
                 for record in existing["records"]:
                     if record["status"] == "generated" and expected_pause_seconds(record["text"]) > 0:
-                        if record.get("pause_alignment_status") in {"not_checked", "unavailable"}:
+                        if record.get("pause_alignment_status") in {
+                            "not_checked", "unavailable", "not_requested_for_initial_screen"
+                        }:
                             try:
                                 aligned = pause_alignment_metrics(
                                     pause_aligner, output_dir / record["output_file"], record["text"]
@@ -1443,6 +1443,8 @@ def main() -> int:
                         "user_rating": selected["user_rating"],
                         "machine_quality_rank": selected.get("machine_quality_rank", ""),
                         "machine_quality_percentile": selected.get("machine_quality_percentile", ""),
+                        "assignment_permitted": selected.get("assignment_permitted", True),
+                        "usage_status": selected.get("usage_status", ""),
                         "assignment_kind": "unique",
                         "auditioned_for_this_role": bool(args.render),
                         "reuse_source_speakers": "",
@@ -1495,6 +1497,8 @@ def main() -> int:
                         "user_rating": reused["user_rating"],
                         "machine_quality_rank": reused.get("machine_quality_rank", ""),
                         "machine_quality_percentile": reused.get("machine_quality_percentile", ""),
+                        "assignment_permitted": reused.get("assignment_permitted", True),
+                        "usage_status": reused.get("usage_status", ""),
                         "assignment_kind": "reused_lower_half",
                         "auditioned_for_this_role": False,
                         "reuse_source_speakers": "; ".join(existing_roles),
@@ -1516,6 +1520,8 @@ def main() -> int:
                         "user_rating": "",
                         "machine_quality_rank": "",
                         "machine_quality_percentile": "",
+                        "assignment_permitted": "",
+                        "usage_status": "",
                         "assignment_kind": "unassigned_no_safe_reuse",
                         "auditioned_for_this_role": False,
                         "reuse_source_speakers": "",
