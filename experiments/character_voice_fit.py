@@ -514,9 +514,11 @@ def order_candidates(profile: dict[str, Any], candidates: dict[str, dict[str, An
             available_weight += weight
             speed_weight += weight
             weighted_speed_wpm += weight * rate
-        if available_weight <= 0 or speed_weight <= 0:
-            continue
-        cadence_fit = sum(weight * value for weight, value in fit_parts) / available_weight
+        has_benchmark_data = available_weight > 0 and speed_weight > 0
+        cadence_fit = (
+            sum(weight * value for weight, value in fit_parts) / available_weight
+            if has_benchmark_data else 0.0
+        )
         quality_info = quality.get(actor, {})
         quality_fit = quality_info.get("machine_quality_percentile", 0.5)
         rating = quality_info.get("user_rating", candidate.get("user_rating", 0))
@@ -535,9 +537,10 @@ def order_candidates(profile: dict[str, Any], candidates: dict[str, dict[str, An
             "user_rating": rating,
             "benchmark_weighted_gross_wpm": round(weighted_speed_wpm / speed_weight, 2),
             "target_gross_wpm": profile["target_gross_wpm"],
+            "benchmark_order_data_available": has_benchmark_data,
             "estimated_reference_speed": round(reference_speed(
                 profile["target_gross_wpm"], weighted_speed_wpm / speed_weight
-            ), 2),
+            ) if has_benchmark_data else 1.0, 2),
             "source_license": candidate.get("source_license", ""),
             "source_attribution": candidate.get("source_attribution", ""),
             "source_citation": candidate.get("source_citation", ""),
@@ -547,6 +550,7 @@ def order_candidates(profile: dict[str, Any], candidates: dict[str, dict[str, An
             },
         })
     ordered.sort(key=lambda row: (
+        not row["benchmark_order_data_available"],
         -row["benchmark_order_score"],
         -row["benchmark_cadence_fit"],
         -row["machine_quality_percentile"],
@@ -1254,8 +1258,6 @@ def main() -> int:
                 measured_candidates.append(candidate)
             measured_candidates.sort(key=lambda item: (
                 item["book_trial_score"],
-                -item["machine_quality_percentile"],
-                -item["user_rating"],
                 item["voice_actor"],
             ))
             candidate_rankings[speaker] = measured_candidates
