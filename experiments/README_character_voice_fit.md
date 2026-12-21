@@ -34,9 +34,10 @@ PY=tts_comparison/.venvs/common/bin/python
 This writes:
 
 - `speaker_delivery_profiles.csv`: speaker-level line/word totals, punctuation rates, target gross WPM and word-weighted delivery-category distribution.
-- `candidate_rankings.csv`: the top five approved, gender-compatible Pocket profiles per speaker.
-- `results.json`: full per-category feature detail, source metadata (including the exact cadence-results file used), category weights, benchmark values and ranking details.
+- `candidate_test_order.csv`: the approved, gender-compatible Pocket profiles in the order they will be auditioned. The historical benchmark and quality data are used for ordering only; this is **not** a voice ranking for the current book.
+- `results.json`: full per-category feature detail, source metadata (including the exact cadence-results file used), category weights, benchmark ordering details, and selected lines.
 - `auditions.csv`: created by a rendering run; one row per rendered representative line and reference-speed attempt.
+- `candidate_rankings.csv`: **not created by an analysis-only run**. It is written only after the book-specific audition WAVs have been generated and measured.
 
 The eight delivery categories correspond to the existing Pocket benchmark:
 
@@ -63,11 +64,17 @@ Each source row is placed in one primary category. The profile stores line count
   --render
 ```
 
-For each selected speaker, the script extracts a short statement, a long sentence, a question, and up to two examples of the punctuation types most characteristic of that speaker. It renders those lines with each of the top-five candidates.
+For each selected character, the script extracts a short statement, a long sentence, a question, and up to two examples of the punctuation types most characteristic of that character.
 
-The initial reference tempo is estimated from the character's target gross WPM (the configurable articulation target plus a punctuation pause budget) and each candidate's measured benchmark WPM across the relevant delivery categories. The tempo is clamped to 80–100%. This is only a starting estimate; reference slowdown is not assumed to scale generated speaking rate linearly.
+The benchmark-based candidate order determines **which voices are tested first**, not which voices are recommended. By default, up to **25 approved, gender-compatible voices per character** are auditioned. Every selected voice is rendered at **1.00 using its original, unmodified reference prompt**. If a voice has no benchmark measurements, it is placed after the benchmark-ordered voices rather than silently excluded. Use `--max-voices-per-character 0` to test every eligible approved voice.
 
-By default, the two highest-ranked candidates per speaker also receive up to three measured reference-tempo variants selected from 80%, 85%, 90%, 95% and 100%. The first variant is the benchmark-based estimate; nearby slower/faster variants are bounded by the selected grid. The script chooses the best measured variant using gross WPM error and approximate internal-pause error. The Pocket worker is started once per run, and prepared voice references/tempo variants are reused across speakers.
+Only after all baseline auditions for a character have been measured does the script select the best `--refine-top` voices and try additional reference tempos. `--max-speed-tries` is the total number of tempo trials per refined voice, including the mandatory 1.00 baseline. Additional settings are selected from 80%, 85%, 90%, 95% and 100%, guided by the historical benchmark estimate. No 1.00 baseline is regenerated during refinement.
+
+The original 1.00 reference remains the chosen setting unless an alternative improves the measured book-specific trial score by at least `--minimum-speed-improvement` (default 5%). This conservative threshold prevents small measurement fluctuations from replacing the original voice reference. The best measured setting and all trials are retained in the results.
+
+The final voice ranking is produced only after rendering. It uses the current character's generated dialogue measurements: lower is better, combining relative gross-WPM error (70%) and approximate internal-pause error (30%). Historical benchmark cadence, machine-quality percentiles and user ratings do not contribute to this final ranking. The benchmark score only determines test order.
+
+The Pocket worker is started once per run, and normalized reference assets and tempo variants are reused across characters.
 
 Outputs include:
 
@@ -95,10 +102,11 @@ This invokes the existing cadence benchmark across all Pocket-approved profiles,
 
 ## Options
 
-- `--max-speakers N`: smoke-test the N speakers with the most spoken words; 0 means all.
-- `--top-k N`: number of candidates, 1–5 (default 5).
-- `--max-speed-tries N`: max tempo variants for each refined candidate, 1–5 (default 3).
-- `--refine-top N`: number of leading candidates per speaker to audition at multiple tempo variants (default 2).
+- `--max-speakers N`: limit the number of characters with the most spoken words; 0 means all. This is independent of the voice limit.
+- `--max-voices-per-character N` (default 25): maximum voices to audition per character in benchmark-derived test order; 0 means all eligible approved voices. The old `--top-k` spelling remains an alias.
+- `--max-speed-tries N`: total tempo trials for each refined candidate, including the mandatory 1.00 baseline, 1–5 (default 3).
+- `--refine-top N`: number of best-measured baseline candidates per character to audition at additional tempos (default 2).
+- `--minimum-speed-improvement N`: minimum relative improvement in measured trial score required to replace 1.00 (default 0.05, i.e. 5%).
 - `--target-articulation-wpm N`: soft target articulation rate before the punctuation budget (default 160).
 - `--target-speed-percentile N`: target relative speed percentile within each benchmark type (default 0.50).
 - `--max-punctuation-examples N`: number of character-specific punctuation examples to select (default 2).
@@ -111,4 +119,4 @@ This invokes the existing cadence benchmark across all Pocket-approved profiles,
 "$PY" -m unittest experiments.test_character_voice_fit
 ```
 
-The experiment deliberately treats the benchmark's speed percentiles as relative measures. They are not absolute speech-rate judgements. The selected candidate and reference tempo should still be listened to before production assignment.
+The experiment deliberately treats the benchmark's speed percentiles as relative measures. They are not absolute speech-rate judgements, and benchmark-derived test order is not a recommendation. Only the generated book-specific measurements create the final ranking. The selected candidate and reference tempo should still be listened to before production assignment.
