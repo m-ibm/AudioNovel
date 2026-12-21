@@ -1252,6 +1252,22 @@ def main() -> int:
                         except Exception as exc:
                             record["pause_alignment_status"] = f"error:{type(exc).__name__}"
                             record["pause_alignment_json"] = json.dumps({"error": str(exc)})
+                            metric = next(
+                                (item for item in existing["line_metrics"]
+                                 if item.get("line_id") == record.get("line_id")),
+                                None,
+                            )
+                            if metric is not None:
+                                expected_count = sum(
+                                    1 for boundary in text_word_boundaries(record["text"])
+                                    if boundary["punctuation_expected"]
+                                )
+                                metric["pause_alignment"] = {
+                                    "status": "alignment_error",
+                                    "expected_punctuation_boundaries": expected_count,
+                                    "aligned_punctuation_boundaries": 0,
+                                    "boundaries": [],
+                                }
             existing.update(score_audition_result(existing, args.target_wpm))
             for cached_record in existing["records"]:
                 cached_record.update({
@@ -1316,6 +1332,17 @@ def main() -> int:
                     record["pause_alignment_status"] = pause_alignment_status
                 else:
                     record["pause_alignment_status"] = "not_requested_for_initial_screen"
+                if pause_check and alignment is None and expected_pause_seconds(line["text"]) > 0:
+                    expected_count = sum(
+                        1 for boundary in text_word_boundaries(line["text"])
+                        if boundary["punctuation_expected"]
+                    )
+                    alignment = {
+                        "status": "alignment_error",
+                        "expected_punctuation_boundaries": expected_count,
+                        "aligned_punctuation_boundaries": 0,
+                        "boundaries": [],
+                    }
                 line_metric = {
                     **measured,
                     "line_id": line["line_id"],
