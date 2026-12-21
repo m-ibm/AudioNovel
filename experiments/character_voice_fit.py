@@ -287,7 +287,10 @@ def analyze_speakers(rows: list[dict[str, str]]) -> tuple[list[dict[str, Any]], 
             "target_gross_wpm": profile["target_gross_wpm"],
             "expected_internal_pause_seconds": profile["expected_internal_pause_seconds"],
             **{f"{key}_count": punc.get(key, 0) for key in PUNCTUATION_MS},
+            **{f"{sample_id}_line_count": category_profile[sample_id]["line_count"] for sample_id in SAMPLE_IDS},
+            **{f"{sample_id}_word_count": category_profile[sample_id]["word_count"] for sample_id in SAMPLE_IDS},
             **{f"{sample_id}_word_weight": category_profile[sample_id]["word_weight"] for sample_id in SAMPLE_IDS},
+            **{f"{sample_id}_expected_pause_seconds": category_profile[sample_id]["expected_internal_pause_seconds"] for sample_id in SAMPLE_IDS},
             **{f"{sample_id}_target_gross_wpm": category_profile[sample_id]["target_gross_wpm"] or "" for sample_id in SAMPLE_IDS},
             **{
                 f"{sample_id}_{metric}": category_profile[sample_id]["line_words"].get(statistic) or ""
