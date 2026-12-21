@@ -1032,7 +1032,7 @@ def main() -> int:
         "voice_registry": str(registry_path),
         "pause_config_source": str(pause_config_path),
         "pause_durations_ms": PUNCTUATION_MS,
-        "voice_actor_column_policy": "Ignored. Only Speaker, Text and assigned_gender are read from book.csv.",
+        "voice_actor_column_policy": "Existing voice_actor values are ignored. Speaker, Text, assigned_gender, and chapter/chapter_title metadata are read from book.csv.",
         "alias_map": alias_map,
         "aliases_by_canonical": dict(aliases_by_canonical),
         "character_priority": "Descending count of book.csv rows containing words for each canonical character identity.",
