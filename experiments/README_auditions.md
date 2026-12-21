@@ -73,7 +73,7 @@ A candidate is reusable only when:
 1. chapter metadata exists for the current role and every role already assigned to that actor; and
 2. the current role shares **no chapter** with any of those existing roles.
 
-Among safe candidates, the script first maximizes the minimum chapter distance between the new role and every role already assigned to that actor. Only candidates tied at that greatest distance are auditioned for the new role; the tie is then resolved by the same audition score. Missing chapter metadata fails closed and prevents reuse. The default minimum chapter-index gap is one.
+Among safe candidates, the script first maximizes the minimum chapter distance between the new role and every role already assigned to that actor. If several actors have the same greatest separation, the existing audition score from the actor's first unique assignment breaks the tie; no additional WAV is generated for reuse. The reused cast row records that source role in `score_source_speaker`, and `auditioned_for_this_role` is false. Missing chapter metadata fails closed and prevents reuse. The default minimum chapter-index gap is one.
 
 ## Pause diagnostics
 
