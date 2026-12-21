@@ -1,0 +1,140 @@
+from __future__ import annotations
+
+import tempfile
+import unittest
+import wave
+from array import array
+from pathlib import Path
+
+from experiments.character_voice_fit import (
+    _rank_percentiles,
+    analyze_speakers,
+    choose_refinement_speed,
+    classify_delivery,
+    expected_pause_seconds,
+    representative_lines,
+    reference_speed,
+    score_candidates,
+    speed_rows_from_cadence,
+    wav_metrics,
+)
+
+
+class CharacterVoiceFitTests(unittest.TestCase):
+    def test_classifies_delivery_types(self) -> None:
+        self.assertEqual(classify_delivery("Wait here. Keep the door closed."), "B03")
+        self.assertEqual(classify_delivery("Who called? When did they arrive?"), "B04")
+        self.assertEqual(classify_delivery("If he arrived before noon, why did nobody call?"), "B05")
+        self.assertEqual(classify_delivery("I thought I knew—well, perhaps not..."), "B06")
+        self.assertEqual(classify_delivery("Stop! We have no time!"), "B07")
+        self.assertEqual(classify_delivery("The door stood open, its hinges moved, and the rain came in."), "B02")
+        self.assertEqual(classify_delivery("I suppose I knew it was coming. There had been signs for weeks."), "B08")
+
+    def test_analysis_ignores_existing_voice_actor_column(self) -> None:
+        rows = [
+            {"Speaker": "A", "Text": "Wait here.", "assigned_gender": "male", "voice_actor": "wrong-voice"},
+            {"Speaker": "A", "Text": "Why did you leave?", "assigned_gender": "male", "voice_actor": "another-wrong-voice"},
+            {"Speaker": "B", "Text": "I am ready, although I am not certain.", "assigned_gender": "female", "voice_actor": "anything"},
+        ]
+        summary, profiles = analyze_speakers(rows)
+        self.assertEqual(set(profiles), {"A", "B"})
+        self.assertEqual(profiles["A"]["word_count"], 5)
+        self.assertEqual(profiles["A"]["gender"], "male")
+        self.assertEqual(profiles["B"]["gender"], "female")
+        self.assertIn("B03", profiles["A"]["delivery_types"])
+        self.assertIn("B04", profiles["A"]["delivery_types"])
+        self.assertEqual(len(summary), 2)
+
+    def test_expected_pause_excludes_final_punctuation(self) -> None:
+        self.assertAlmostEqual(expected_pause_seconds("Wait, stop."), 0.18)
+        self.assertAlmostEqual(expected_pause_seconds("Wait, stop?"), 0.18)
+        self.assertAlmostEqual(expected_pause_seconds("Wait..."), 0.0)
+
+    def test_representative_lines_cover_required_types(self) -> None:
+        lines = representative_lines([
+            "Wait here. The door is open, and the lights are still on.",
+            "Where did you go?",
+            "I thought I recognised the voice—well, almost recognised it.",
+            "If this was planned before midnight, why did nobody tell me what was happening?",
+        ])
+        kinds = {kind for line in lines for kind in line["line_types"]}
+        self.assertIn("short_statement", kinds)
+        self.assertIn("long_sentence", kinds)
+        self.assertIn("question", kinds)
+        self.assertTrue(any(kind.startswith("punctuation:") for kind in kinds))
+        self.assertTrue(all(line["expected_pause_seconds"] >= 0 for line in lines))
+
+    def test_percentile_ranking_is_normalized_and_fastest_is_one(self) -> None:
+        result = _rank_percentiles({"slow": 100.0, "middle": 150.0, "fast": 200.0})
+        self.assertEqual(result["slow"], 0.0)
+        self.assertEqual(result["middle"], 0.5)
+        self.assertEqual(result["fast"], 1.0)
+
+    def test_cadence_rows_build_per_delivery_percentiles(self) -> None:
+        rows = [
+            {"voice_actor": "a", "sample_id": "B03", "gross_wpm": "100"},
+            {"voice_actor": "a", "sample_id": "B03", "gross_wpm": "110"},
+            {"voice_actor": "b", "sample_id": "B03", "gross_wpm": "180"},
+            {"voice_actor": "a", "sample_id": "B04", "gross_wpm": "140"},
+            {"voice_actor": "b", "sample_id": "B04", "gross_wpm": "120"},
+        ]
+        result = speed_rows_from_cadence(rows)
+        self.assertAlmostEqual(result["a"]["B03_gross_wpm"], 105.0)
+        self.assertEqual(result["a"]["B03_speed_percentile"], 0.0)
+        self.assertEqual(result["b"]["B03_speed_percentile"], 1.0)
+        self.assertEqual(result["a"]["B04_speed_percentile"], 1.0)
+        self.assertEqual(result["b"]["B04_speed_percentile"], 0.0)
+
+    def test_candidate_ranking_uses_character_delivery_weights(self) -> None:
+        profile = {
+            "speaker": "questioner",
+            "gender": "female",
+            "target_gross_wpm": 150.0,
+            "delivery_word_weights": {sample: (100 if sample == "B04" else 0) for sample in
+                                      ("B01", "B02", "B03", "B04", "B05", "B06", "B07", "B08")},
+        }
+        candidates = {
+            "question-fit": {"voice_actor": "question-fit", "gender": "female", "user_rating": 8},
+            "wrong-fit": {"voice_actor": "wrong-fit", "gender": "female", "user_rating": 8},
+            "male": {"voice_actor": "male", "gender": "male", "user_rating": 10},
+        }
+        speed = {
+            "question-fit": {"B04_speed_percentile": 0.5, "B04_gross_wpm": 150},
+            "wrong-fit": {"B04_speed_percentile": 1.0, "B04_gross_wpm": 190},
+            "male": {"B04_speed_percentile": 0.5, "B04_gross_wpm": 150},
+        }
+        quality = {"question-fit": {"machine_quality_percentile": 0.8},
+                   "wrong-fit": {"machine_quality_percentile": 0.8},
+                   "male": {"machine_quality_percentile": 1.0}}
+        ranked = score_candidates(profile, candidates, speed, quality)
+        self.assertEqual(ranked[0]["voice_actor"], "question-fit")
+        self.assertNotIn("male", [row["voice_actor"] for row in ranked])
+
+    def test_reference_speed_stays_in_80_to_100_percent_band(self) -> None:
+        self.assertEqual(reference_speed(120, 100), 1.0)
+        self.assertEqual(reference_speed(100, 200), 0.8)
+        self.assertEqual(reference_speed(190, 200), 0.95)
+        self.assertEqual(choose_refinement_speed(0.9, 160, 200), 0.8)
+        self.assertIsNone(choose_refinement_speed(0.9, 160, 160))
+
+    def test_wav_metrics_detects_a_bounded_internal_pause(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "pause.wav"
+            sample_rate = 24000
+            samples = array("h")
+            samples.extend([1200] * (sample_rate // 2))
+            samples.extend([0] * (sample_rate // 4))
+            samples.extend([1200] * (sample_rate // 2))
+            with wave.open(str(path), "wb") as handle:
+                handle.setnchannels(1)
+                handle.setsampwidth(2)
+                handle.setframerate(sample_rate)
+                handle.writeframes(samples.tobytes())
+            measured = wav_metrics(path, "One two three four.")
+            self.assertGreaterEqual(measured["estimated_internal_pause_seconds"], 0.20)
+            self.assertLessEqual(measured["estimated_internal_pause_seconds"], 0.30)
+            self.assertGreater(measured["gross_wpm"], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
