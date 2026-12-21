@@ -24,7 +24,7 @@ class CharacterVoiceFitTests(unittest.TestCase):
     def test_classifies_delivery_types(self) -> None:
         self.assertEqual(classify_delivery("Wait here. Keep the door closed."), "B03")
         self.assertEqual(classify_delivery("Who called? When did they arrive?"), "B04")
-        self.assertEqual(classify_delivery("If he arrived before noon, and the meeting was cancelled, why did nobody call?"), "B05")
+        self.assertEqual(classify_delivery("If he arrived before noon, and the meeting was cancelled, why did nobody from the office call the inspector?"), "B05")
         self.assertEqual(classify_delivery("I thought I knew—well, perhaps not..."), "B06")
         self.assertEqual(classify_delivery("Stop! We have no time!"), "B07")
         self.assertEqual(classify_delivery("The door stood open, its hinges moved, and the rain came in."), "B02")
