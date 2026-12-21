@@ -904,7 +904,9 @@ def write_outputs(
         "gender", "test_order", "voice_actor", "candidate_order", "profile_type",
         "source_pool", "assignment_permitted", "usage_status", "user_rating",
         "baseline_status", "baseline_gross_wpm", "baseline_score",
-        "best_gross_wpm", "best_score", "best_speed", "speed_refined", "speed_trials",
+        "baseline_pace_score", "baseline_acting_score",
+        "best_gross_wpm", "best_score", "best_pace_score", "best_acting_score",
+        "best_speed", "speed_refined", "speed_trials",
     ])
     write_csv(output_dir / "auditions.csv", auditions, [
         "speaker", "cast_priorities", "candidate_test_order", "voice_actor",
@@ -912,7 +914,8 @@ def write_outputs(
         "text", "output_file", "status", "generation_seconds",
         "duration_seconds", "estimated_internal_pause_seconds",
         "expected_internal_pause_seconds", "gross_wpm", "articulation_wpm",
-        "target_wpm", "audition_score", "scoring_mode",
+        "target_wpm", "audition_score", "pace_score", "acting_score",
+        "acting_coverage", "acting_composite_score", "scoring_mode",
         "pause_alignment_status", "pause_alignment_json", "error",
     ])
     write_csv(output_dir / "cast_suggestions.csv", casts, [
@@ -921,12 +924,13 @@ def write_outputs(
         "voice_actor", "profile_type", "source_pool", "source_license",
         "source_attribution", "source_citation", "assignment_permitted",
         "usage_status", "assignment_kind", "auditioned_for_this_role",
-        "audition_score", "score_source_speaker", "gross_wpm", "target_wpm",
+        "audition_score", "pace_score", "acting_score", "acting_composite_score",
+        "scoring_mode", "score_source_speaker", "gross_wpm", "target_wpm",
         "selected_reference_speed", "reuse_source_speakers",
         "minimum_reuse_chapter_gap", "available_voice_count",
     ])
-    # The old candidate ranking file is removed; cast selection now follows
-    # measured gross-WPM fit in this single score-based cast.
+    # The old candidate ranking file is removed; results now contain the
+    # separate pace-only and pace-plus-acting casts.
     (output_dir / "candidate_rankings.csv").unlink(missing_ok=True)
     results["speaker_profiles"] = profiles
     results["candidate_test_order"] = candidate_test_order
@@ -1130,9 +1134,10 @@ def main() -> int:
             "important_roles": "At or above the importance threshold: up to five excerpts; the three highest baseline scores get a five-speed comparison.",
             "minor_roles": "Below the threshold: one excerpt by default (optionally two); only the top baseline scorer gets a two-speed comparison.",
             "cast": "Two independent whole-book casts are assigned in descending role line-count order: pace uses gross-WPM fit; acting uses 50% pace plus 50% punctuation-to-pause alignment.",
-            "reuse": "Voices assigned to important roles are protected from reuse. Only minor-role assigned voices may be reused, and only across non-overlapping, sufficiently distant chapters; otherwise leave the role unassigned and warn.",
-            "reuse": "Only after the unused candidate pool is exhausted; disallow any shared chapter and prefer the greatest minimum chapter distance from every prior role assigned to that actor.",
-            "score": "Gross-WPM fit to target_wpm; all pauses remain included in clip duration. Punctuation timing is reported separately as a diagnostic.",
+            "reuse": "Voices assigned to important roles are protected from reuse. Only voices assigned to minor roles may be reused, only across non-overlapping chapters, and greatest chapter distance takes precedence. An impossible reuse leaves the role unassigned and emits a warning.",
+            "pace_score": "Gross-WPM fit to target_wpm with all pauses included in clip duration.",
+            "acting_score": "Expected punctuation boundaries are checked with word timestamps. Boundary score is 70% pause detection plus 30% pause-duration fit, multiplied by alignment coverage.",
+            "acting_cast_score": "50% pace score plus 50% acting score.",
             "pause_location_analysis": "faster-whisper word timestamps compare actual gaps after words with source punctuation boundaries.",
         },
     }
