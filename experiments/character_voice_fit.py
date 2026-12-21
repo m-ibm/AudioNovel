@@ -585,69 +585,146 @@ def choose_best_trial(
         return baseline
     return best
 
-def representative_lines(texts: list[str], max_punctuation_examples: int = 2) -> list[dict[str, Any]]:
-    sentences = [s for text in texts for s in sentence_spans(text)]
+def representative_lines(
+    texts: list[str],
+    max_punctuation_examples: int = 2,
+) -> list[dict[str, Any]]:
+    """Select distinct excerpts that cover delivery forms and varied punctuation."""
+    sentences = [sentence for text in texts for sentence in sentence_spans(text)]
     if not sentences:
         return []
-    candidates = []
+
+    candidates: list[dict[str, Any]] = []
     for index, text in enumerate(sentences):
-        p = punctuation_counts(text)
-        wc = len(words(text))
-        candidates.append({"line_id": f"L{index + 1:03d}", "text": text, "word_count": wc, "punctuation": p})
+        candidates.append({
+            "line_id": f"L{index + 1:03d}",
+            "text": text,
+            "word_count": len(words(text)),
+            "punctuation": punctuation_counts(text),
+            "tokens": {token.casefold() for token in words(text)},
+        })
 
     selected: list[dict[str, Any]] = []
-    def add(kind: str, candidate: dict[str, Any] | None) -> None:
+
+    def novelty(candidate: dict[str, Any]) -> float:
+        tokens = candidate["tokens"]
+        if not selected or not tokens:
+            return 1.0
+        similarities = []
+        for prior in selected:
+            prior_tokens = prior["tokens"]
+            union = tokens | prior_tokens
+            similarities.append(len(tokens & prior_tokens) / max(1, len(union)))
+        return 1.0 - max(similarities, default=0.0)
+
+    def add(kind: str, candidate: dict[str, Any] | None) -> dict[str, Any] | None:
         if candidate is None:
-            return
+            return None
         existing = next((item for item in selected if item["text"] == candidate["text"]), None)
-        if existing:
-            existing["line_types"].append(kind)
-            return
-        selected.append({**candidate, "line_types": [kind]})
+        if existing is not None:
+            if kind not in existing["line_types"]:
+                existing["line_types"].append(kind)
+            return existing
+        result = {**candidate, "line_types": [kind]}
+        selected.append(result)
+        return result
 
-    short = [item for item in candidates if 1 <= item["word_count"] <= 12
-             and item["punctuation"]["question"] == 0
-             and item["punctuation"]["exclamation"] == 0
-             and item["punctuation"]["dash"] == 0
-             and item["punctuation"]["ellipsis"] == 0]
-    add("short_statement", min(short, key=lambda item: (abs(item["word_count"] - 7), item["line_id"])) if short else
-        min(candidates, key=lambda item: (abs(item["word_count"] - 7), item["line_id"])))
+    short_lines = [
+        item for item in candidates
+        if 1 <= item["word_count"] <= 12
+        and item["punctuation"]["question"] == 0
+        and item["punctuation"]["exclamation"] == 0
+        and item["punctuation"]["dash"] == 0
+        and item["punctuation"]["ellipsis"] == 0
+    ]
+    short = max(
+        short_lines or candidates,
+        key=lambda item: (
+            -abs(item["word_count"] - 7) + 3.0 * novelty(item),
+            item["line_id"],
+        ),
+    )
+    add("short_statement", short)
+
     long_lines = [item for item in candidates if item["word_count"] >= 20]
-    add("long_sentence", max(long_lines, key=lambda item: (item["word_count"], item["line_id"])) if long_lines else
-        max(candidates, key=lambda item: (item["word_count"], item["line_id"])))
-    questions = [item for item in candidates if item["punctuation"]["question"]]
-    add("question", max(questions, key=lambda item: (item["word_count"], item["line_id"])) if questions else None)
+    if long_lines:
+        long_choice = max(
+            long_lines,
+            key=lambda item: (
+                min(item["word_count"], 60) + 8.0 * novelty(item),
+                -item["word_count"],
+                item["line_id"],
+            ),
+        )
+    else:
+        long_choice = max(
+            candidates,
+            key=lambda item: (item["word_count"] + 8.0 * novelty(item), item["line_id"]),
+        )
+    add("long_sentence", long_choice)
 
-    # Pick up to two punctuation types with the highest speaker-specific rate,
-    # excluding '?' (already tested) and common sentence-final full stops.
+    questions = [item for item in candidates if item["punctuation"]["question"] > 0]
+    question_choice = max(
+        questions,
+        key=lambda item: (
+            item["punctuation"]["question"] * 3
+            + min(item["word_count"], 35) / 10.0
+            + 5.0 * novelty(item),
+            item["line_id"],
+        ),
+    ) if questions else None
+    add("question", question_choice)
+
+    # A punctuation example is chosen for its *new* features and dissimilarity
+    # from the already-selected excerpts, not merely because one symbol is frequent.
+    punctuation_priority = ("comma", "dash", "ellipsis", "semicolon", "colon", "exclamation")
     aggregate = Counter()
     for item in candidates:
         aggregate.update(item["punctuation"])
-    punctuation_priority = ("comma", "dash", "ellipsis", "semicolon", "colon", "exclamation")
-    total_speaker_words = max(1, sum(len(words(text)) for text in texts))
-    characteristic_types = sorted(
-        punctuation_priority,
-        key=lambda key: (
-            -(aggregate[key] * 100.0 / total_speaker_words),
-            punctuation_priority.index(key),
-        ),
-    )
-    for punctuation in characteristic_types:
-        if len([x for x in selected if any(t.startswith("punctuation:") for t in x["line_types"])]) >= max_punctuation_examples:
+    total_words = max(1, sum(len(words(text)) for text in texts))
+    feature_weights = {
+        punctuation: aggregate[punctuation] * 100.0 / total_words
+        for punctuation in punctuation_priority
+    }
+    for _ in range(max_punctuation_examples):
+        covered = {
+            punctuation
+            for item in selected
+            for punctuation in punctuation_priority
+            if item["punctuation"].get(punctuation, 0) > 0
+        }
+        remaining = [p for p in punctuation_priority if p not in covered and aggregate[p] > 0]
+        if not remaining:
             break
-        if aggregate[punctuation] <= 0:
-            continue
-        options = [item for item in candidates if item["punctuation"][punctuation] > 0]
-        if options:
-            chosen = max(options, key=lambda item: (
-                item["punctuation"][punctuation], min(item["word_count"], 40), item["line_id"]
-            ))
-            add(f"punctuation:{punctuation}", chosen)
+        choices = []
+        for item in candidates:
+            if any(item["text"] == prior["text"] for prior in selected):
+                continue
+            newly_covered = [
+                punctuation for punctuation in remaining
+                if item["punctuation"].get(punctuation, 0) > 0
+            ]
+            if not newly_covered:
+                continue
+            feature_gain = sum(feature_weights[p] for p in newly_covered)
+            distinctness = novelty(item)
+            score = feature_gain + 2.0 * len(newly_covered) + 3.0 * distinctness
+            choices.append((score, item["line_id"], item, newly_covered))
+        if not choices:
+            break
+        _score, _line_id, chosen, newly_covered = max(choices, key=lambda item: (item[0], item[1]))
+        added = add("punctuation_example", chosen)
+        if added is not None:
+            for punctuation in newly_covered:
+                label = f"punctuation:{punctuation}"
+                if label not in added["line_types"]:
+                    added["line_types"].append(label)
+
     for index, item in enumerate(selected, start=1):
         item["line_id"] = f"A{index:02d}"
+        item.pop("tokens", None)
         item["expected_pause_seconds"] = round(expected_pause_seconds(item["text"]), 3)
     return selected
-
 
 def wav_metrics(path: Path, text: str) -> dict[str, float]:
     with wave.open(str(path), "rb") as wav:
@@ -1112,7 +1189,7 @@ def main() -> int:
         "cast_priorities": priorities,
         "max_voices_per_character": args.max_voices_per_character,
         "refine_top": args.refine_top,
-        "reference_speed_grid": list(REFERENCE_SPEED_GRID[:args.max_speed_tries]),
+        "reference_speed_grid": reference_speed_options(attempts=args.max_speed_tries),
         "reuse_separation_rows": args.reuse_separation_rows,
         "rendered": bool(args.render),
         "pause_alignment_requested": bool(args.render and not args.skip_pause_alignment),
@@ -1397,7 +1474,7 @@ def main() -> int:
                             speaker, candidate, 1.00, "baseline", test_order, priority,
                             pause_check=True,
                         )
-                        for speed_value in REFERENCE_SPEED_GRID[1:args.max_speed_tries]:
+                        for speed_value in reference_speed_options(attempts=args.max_speed_tries)[1:]:
                             run_candidate_audition(
                                 speaker, candidate, speed_value, "speed_refinement",
                                 test_order, priority, pause_check=True,
