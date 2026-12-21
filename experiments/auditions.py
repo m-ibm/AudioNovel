@@ -875,7 +875,7 @@ def main() -> int:
     parser.add_argument("--book-csv", type=Path, default=Path("Working_files/Book/book.csv"))
     parser.add_argument("--voice-registry", type=Path, default=Path("voice_library/voice_registry.json"))
     parser.add_argument("--pause-config", type=Path, default=Path("pause_defaults.json"))
-    parser.add_argument("--output-dir", type=Path, default=Path("Working_files/character_voice_fit"))
+    parser.add_argument("--output-dir", type=Path, default=Path("Working_files/auditions"))
     parser.add_argument("--alias", action="append", default=[], metavar="ALIAS=CANONICAL",
                         help="Merge Speaker labels as one identity; may be repeated (same syntax as assign_voices.py).")
     parser.add_argument("--max-speakers", type=int, default=0,
