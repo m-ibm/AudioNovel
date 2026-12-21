@@ -1072,14 +1072,14 @@ def main() -> int:
         if not args.skip_pause_alignment:
             try:
                 pause_aligner = load_pause_aligner(args.pause_asr_model)
-                pause_alignment_status = f"enabled:{args.pause_asr_model}"
             except Exception as exc:
-                pause_alignment_status = f"unavailable:{type(exc).__name__}: {exc}"
-                print(
-                    f"WARNING: punctuation pause alignment is unavailable "
-                    f"({type(exc).__name__}: {exc}); whole-clip silence metrics will still be saved.",
-                    file=sys.stderr,
-                )
+                raise RuntimeError(
+                    "Punctuation-to-pause alignment is required by default but the local "
+                    f"faster-whisper model {args.pause_asr_model!r} could not be loaded: "
+                    f"{type(exc).__name__}: {exc}. Install faster-whisper and make the model "
+                    "available locally, or explicitly pass --skip-pause-alignment."
+                ) from exc
+            pause_alignment_status = f"enabled:{args.pause_asr_model}"
         else:
             pause_alignment_status = "disabled_by_flag"
 
@@ -1267,7 +1267,7 @@ def main() -> int:
                     if args.render:
                         baseline = run_candidate_audition(
                             speaker, candidate, 1.00, "baseline", index, priority,
-                            pause_check=False,
+                            pause_check=True,
                         )
                     baseline_by_actor[actor] = baseline or {"status": "planned"}
 
@@ -1304,7 +1304,8 @@ def main() -> int:
                         if baseline.get("status") != "complete":
                             continue
                         test_order = test_order_by_actor[actor]
-                        # Run word-timestamp pause checks on the 1.00 baseline for this shortlist.
+                        # The 1.00 baseline already has punctuation alignment; the cache hit
+                        # reuses those measurements without running ASR a second time.
                         run_candidate_audition(
                             speaker, candidate, 1.00, "baseline", test_order, priority,
                             pause_check=True,
