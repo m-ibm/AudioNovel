@@ -224,7 +224,7 @@ class CharacterVoiceFitTests(unittest.TestCase):
         })
         self.assertAlmostEqual(result["pace_score"], 100.0, places=2)
         self.assertAlmostEqual(result["acting_score"], 44.75, places=2)
-        self.assertAlmostEqual(result["acting_composite_score"], 72.375, places=2)
+        self.assertAlmostEqual(result["acting_composite_score"], 72.38, places=2)
 
     def test_acting_score_penalizes_unaligned_expected_pause_boundaries(self) -> None:
         result = score_audition_result({
