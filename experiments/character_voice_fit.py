@@ -153,19 +153,22 @@ def expected_pause_seconds(text: str, include_terminal: bool = False) -> float:
     value = str(text or "").rstrip()
     p = punctuation_counts(value)
     if not include_terminal:
-        # Final punctuation determines intonation but does not create an
-        # expected internal pause at the end of an independently rendered line.
-        if value.endswith(("...", "…")):
+        # Strip closing quotation/bracket marks before checking terminal
+        # punctuation: dialogue rows commonly end with “...?”.
+        terminal = value
+        while terminal and terminal[-1] in ("”", "’", '"', "'", ")", "]", "}"):
+            terminal = terminal[:-1].rstrip()
+        if terminal.endswith(("...", "…")):
             p["ellipsis"] = max(0, p["ellipsis"] - 1)
-        elif value.endswith("?"):
+        elif terminal.endswith("?"):
             p["question"] = max(0, p["question"] - 1)
-        elif value.endswith("!"):
+        elif terminal.endswith("!"):
             p["exclamation"] = max(0, p["exclamation"] - 1)
-        elif value.endswith("."):
+        elif terminal.endswith("."):
             p["period"] = max(0, p["period"] - 1)
-        elif value.endswith(";"):
+        elif terminal.endswith(";"):
             p["semicolon"] = max(0, p["semicolon"] - 1)
-        elif value.endswith(":"):
+        elif terminal.endswith(":"):
             p["colon"] = max(0, p["colon"] - 1)
     return sum(p[key] * PUNCTUATION_MS[key] for key in PUNCTUATION_MS) / 1000.0
 
@@ -552,7 +555,12 @@ def representative_lines(texts: list[str], max_punctuation_examples: int = 2) ->
     aggregate = Counter()
     for item in candidates:
         aggregate.update(item["punctuation"])
-    for punctuation in ("comma", "dash", "ellipsis", "semicolon", "colon", "exclamation"):
+    punctuation_priority = ("comma", "dash", "ellipsis", "semicolon", "colon", "exclamation")
+    characteristic_types = sorted(
+        punctuation_priority,
+        key=lambda key: (-aggregate[key], punctuation_priority.index(key)),
+    )
+    for punctuation in characteristic_types:
         if len([x for x in selected if any(t.startswith("punctuation:") for t in x["line_types"])]) >= max_punctuation_examples:
             break
         if aggregate[punctuation] <= 0:
@@ -618,7 +626,9 @@ def wav_metrics(path: Path, text: str) -> dict[str, float]:
 def score_trial(metrics: list[dict[str, Any]], target_wpm: float) -> float:
     if not metrics:
         return float("inf")
-    observed = statistics.mean(float(item["gross_wpm"]) for item in metrics)
+    total_words = sum(len(words(str(item.get("text", "")))) for item in metrics)
+    total_duration = sum(float(item["duration_seconds"]) for item in metrics)
+    observed = total_words * 60.0 / max(0.001, total_duration)
     speed_error = abs(observed - target_wpm) / max(1.0, target_wpm)
     actual_pause = sum(float(item["estimated_internal_pause_seconds"]) for item in metrics)
     expected_pause = sum(float(item["expected_internal_pause_seconds"]) for item in metrics)
