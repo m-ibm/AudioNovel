@@ -487,9 +487,24 @@ def select_role_audition_lines(
     if important or len(selected) <= minor_sample_lines:
         return selected
     short = next((item for item in selected if "short_statement" in item["line_types"]), None)
+    short_with_pause = next(
+        (
+            item for item in selected
+            if "short_statement" in item["line_types"]
+            and any(item["punctuation"].get(mark, 0) for mark in ("comma", "semicolon", "colon", "dash", "ellipsis"))
+        ),
+        None,
+    )
+    punctuation_line = next(
+        (
+            item for item in selected
+            if any(item["punctuation"].get(mark, 0) for mark in ("comma", "semicolon", "colon", "dash", "ellipsis"))
+        ),
+        None,
+    )
     question = next((item for item in selected if "question" in item["line_types"]), None)
     long_line = next((item for item in selected if "long_sentence" in item["line_types"]), None)
-    first = short or question or long_line or selected[0]
+    first = short_with_pause or punctuation_line or short or question or long_line or selected[0]
     if minor_sample_lines == 1:
         return [first]
     second = question if question and question["text"] != first["text"] else long_line
