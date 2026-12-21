@@ -1,6 +1,6 @@
 # Pocket voice auditions
 
-`auditions.py` auditions Pocket voices against representative lines from a prepared book and builds one automatically scored whole-book cast. It is an experiment only: it does not modify `book.csv`, production voice assignments, production audio, or the production manifest.
+`auditions.py` auditions Pocket voices against representative lines from a prepared book and builds two automatically scored whole-book casts. It is an experiment only: it does not modify `book.csv`, production voice assignments, production audio, or the production manifest.
 
 ## Inputs and identity handling
 
@@ -52,41 +52,48 @@ gross_wpm = total words in audition excerpts * 60 / total WAV duration in second
 
 The denominator is the **full WAV duration**. Natural and punctuation pauses are included; the script does not subtract silence to calculate the target pace.
 
-The audition score is:
+The first cast uses the pace score:
 
 ```
-score = max(0, 100 * (1 - abs(gross_wpm - target_wpm) / target_wpm))
+pace_score = max(0, 100 * (1 - abs(gross_wpm - target_wpm) / target_wpm))
 ```
 
-A result at exactly 155 WPM scores 100. A result 10% away from the target scores 90. A result at least 100% away scores 0. The calculation is aggregated across all selected excerpts for that voice, rather than averaging the per-line WPM values.
+A result at exactly 155 WPM scores 100. A result 10% away from the target scores 90. A result at least 100% away scores 0. The calculation is aggregated across all selected excerpts for that voice, rather than averaging per-line WPM values.
 
-For each candidate, the best score among its baseline and tested speed variants is retained. Ties prefer the speed closest to the original reference (`1.00`), then a stable actor-ID order. The cast assigns the highest-scoring available candidate to the current role, then removes that actor from the unused pool before processing the next role.
+The second cast uses an acting score derived from punctuation-to-pause alignment. For each expected internal punctuation boundary, the boundary score is 70% pause detection plus 30% pause-duration fit. Duration fit is 100 at the configured expected pause and decreases linearly with absolute error, reaching zero when the error is at least the larger of 200 ms or the expected duration. Missing ASR-aligned boundaries reduce the score through an alignment-coverage multiplier. If the sample contains no internal punctuation, the acting score is neutral 50; if punctuation exists but none of its boundaries can be aligned, the acting score is zero.
 
-This is an automatic **pace-fit score**, not a subjective measure of timbre, expressiveness, or acting quality. Punctuation-location checks are retained as diagnostics but do not alter the score: word timestamps from speech recognition can be imperfect, so they should not silently change cast ranking. The gross-WPM calculation already includes the effect of pauses on total running time.
+```
+acting_score = mean(boundary_score) * aligned_expected_boundaries / all_expected_boundaries
+acting_cast_score = 0.5 * pace_score + 0.5 * acting_score
+```
+
+The pace cast ranks only by pace score. The acting cast ranks by the 50/50 composite. For each candidate, the best score among its baseline and tested speed variants is retained. Ties prefer the speed closest to the original reference (`1.00`), then a stable actor-ID order. Each cast independently assigns the highest-scoring available candidate to the current role, then removes that actor from that cast's unused pool. The two casts may assign the same voice to different roles.
+
+These are automatic pace-and-pause-fit measures, not subjective measures of timbre or expressiveness. Punctuation alignment uses local Faster-Whisper word timestamps and can be imperfect; unmatched boundaries are penalized through coverage. Gross WPM includes all pauses in the total clip duration.
 
 ## Reusing voices for minor roles
 
-Voice reuse is considered only after the unused exact-gender candidate pool is exhausted. Reuse is not restricted to a static “lower half” of the registry.
+Voice reuse is considered only after the unused exact-gender candidate pool is exhausted. Voices assigned to important roles (at least the configured 1% threshold) are **protected and never reused**. Reuse candidates must therefore have been assigned to minor roles. If no safe minor-role voice is available, the role stays unassigned and a warning is printed and stored in `results.json`; the script does not reuse a main character's voice just to fill the role.
 
 A candidate is reusable only when:
 
 1. chapter metadata exists for the current role and every role already assigned to that actor; and
 2. the current role shares **no chapter** with any of those existing roles.
 
-Among safe candidates, the script first maximizes the minimum chapter distance between the new role and every role already assigned to that actor. If several actors have the same greatest separation, the existing audition score from the actor's first unique assignment breaks the tie; no additional WAV is generated for reuse. The reused cast row records that source role in `score_source_speaker`, and `auditioned_for_this_role` is false. Missing chapter metadata fails closed and prevents reuse. The default minimum chapter-index gap is one.
+Among safe candidates, the script maximizes the minimum chapter distance between the new role and every role already assigned to that actor. If several actors have the same greatest separation, the existing audition score from the actor's first unique assignment breaks the tie; no additional WAV is generated for reuse. The reused cast row records that source role in `score_source_speaker`, and `auditioned_for_this_role` is false. Missing chapter metadata fails closed and prevents reuse. The default minimum chapter-index gap is one.
 
 ## Pause diagnostics
 
-The script uses `pause_defaults.json` to identify expected internal breaks. For the speed-refined shortlist it runs local Faster-Whisper word timestamps to check whether measurable gaps occur at punctuation boundaries (for example, after a comma), and records unexpected long gaps.
+The script uses `pause_defaults.json` to identify expected internal breaks. For the acting cast, it runs local Faster-Whisper word timestamps on **every 1.00 baseline audition**, not just the speed-refined shortlist, so that the 50% acting component is available for every candidate. It also aligns the speed-refined variants for the acting cast. The pace cast does not need word-level alignment for ranking.
 
-This is a diagnostic rather than forced alignment: speech-recognition substitutions or timestamp errors can make individual boundaries unmatched. By default, the script loads Faster-Whisper `base.en` on CPU/int8. If the package/model is unavailable, it stops before Pocket generation and explains the issue. Use `--skip-pause-alignment` only when you intentionally want to omit punctuation-location checks.
+This is a diagnostic rather than forced alignment: speech-recognition substitutions or timestamp errors can make individual boundaries unmatched. By default, the script loads Faster-Whisper `base.en` on CPU/int8. If the package/model is unavailable, it stops before Pocket generation and explains the issue. Alignment cannot be skipped because the acting cast depends on it.
 
 ## Outputs
 
 - `speaker_delivery_profiles.csv`: per-character counts, sentence lengths, punctuation density, delivery-type breakdown, and role importance.
 - `candidate_test_order.csv`: every candidate screened for each role, its baseline score, refinement status, and best measured score/speed.
 - `auditions.csv`: per-excerpt/per-speed generation time, duration, gross and articulation WPM, score, and pause diagnostics.
-- `cast_suggestions.csv`: the single suggested cast, including selected score, gross WPM, speed, and chapter-gap data for reuse.
+- `cast_suggestions.csv`: two alternative casts (`pace` and `acting`), including component scores, selected score, gross WPM, speed, and chapter-gap data for reuse.
 - `results.json`: run settings, speaker profiles, representative excerpts, all auditions, and cast summary.
 - `auditions/<speaker>/<voice_actor>/tempo_<factor>/<line>.wav`: generated WAVs.
 - `.voice_assets/` and `.speed_refs/`: prepared references and speed-adjusted prompt copies.
@@ -147,8 +154,7 @@ Run the full audition:
 - `--minor-sample-lines 1|2`: sample excerpts per minor role (default 1).
 - `--reuse-min-chapter-gap N`: minimum chapter-index separation for reuse (default 1).
 - `--pause-asr-model NAME`: local Faster-Whisper model for punctuation-location checks (default `base.en`).
-- `--skip-pause-alignment`: skip word-timestamp punctuation checks.
 - `--tts-python PATH`: explicit Pocket worker interpreter.
 - `--ffmpeg PATH`: FFmpeg binary.
 
-The suggested cast is generated automatically from measured WAVs and the configured scoring rule. No listening or manual approval is required by the script.
+The two casts are generated automatically from measured WAVs and the configured scoring rules. No listening or manual approval is required by the script.
