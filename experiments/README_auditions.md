@@ -34,7 +34,7 @@ role line count / total dialogue-bearing rows in book.csv * 100
 The default threshold is **1%**.
 
 - **Important roles (at least 1%):** every still-unassigned, gender-matched candidate is screened at reference speed `1.00` using up to five excerpts: a short statement, long sentence, question, and up to two distinctive punctuation examples. The three best baseline scores receive the five-speed comparison.
-- **Minor roles (below 1%):** every still-unassigned, gender-matched candidate is still screened at `1.00`, but with one representative excerpt by default (configurable to two). Only the highest-scoring baseline candidate receives the two-speed comparison.
+- **Minor roles (below 1%):** every still-unassigned, gender-matched candidate is still screened at `1.00`, but with one representative excerpt by default (configurable to two). The selector prefers a line with internal punctuation when available, so the acting score has evidence to evaluate. Only the highest-scoring baseline candidate receives the two-speed comparison.
 
 The major-role speed grid is `1.00, 0.95, 0.90, 0.85, 0.80`. The minor-role grid is `1.00, 0.95`. A baseline WAV is reused; it is not generated twice.
 
