@@ -1146,7 +1146,7 @@ def main() -> int:
         "target_wpm": args.target_wpm,
         "wpm_measurement": "Gross WPM = source words / full WAV duration; pauses are included.",
         "pace_score_formula": "max(0, 100 * (1 - abs(gross_wpm - target_wpm) / target_wpm)).",
-        "acting_score_formula": "Expected punctuation boundaries are scored by alignment coverage multiplied by the mean of 70% pause-detected score and 30% pause-duration fit; neutral 50 when sample has no internal punctuation.",
+        "acting_score_formula": "Expected punctuation boundaries are scored by alignment coverage multiplied by the mean of 70% pause-detection strength (linear up to max(80 ms, half the expected pause)) and 30% pause-duration fit; neutral 50 when no internal punctuation exists; unavailable when alignment was not run.",
         "acting_cast_formula": "0.5 * pace_score + 0.5 * acting_score.",
         "important_role_percent": args.important_role_percent,
         "minor_sample_lines": args.minor_sample_lines,
