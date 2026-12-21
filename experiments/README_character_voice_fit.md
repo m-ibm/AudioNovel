@@ -35,7 +35,7 @@ This writes:
 
 - `speaker_delivery_profiles.csv`: speaker-level line/word totals, punctuation rates, target gross WPM and word-weighted delivery-category distribution.
 - `candidate_rankings.csv`: the top five approved, gender-compatible Pocket profiles per speaker.
-- `results.json`: full per-category feature detail, source metadata, category weights, benchmark values and ranking details.
+- `results.json`: full per-category feature detail, source metadata (including the exact cadence-results file used), category weights, benchmark values and ranking details.
 - `auditions.csv`: created by a rendering run; one row per rendered representative line and reference-speed attempt.
 
 The eight delivery categories correspond to the existing Pocket benchmark:
