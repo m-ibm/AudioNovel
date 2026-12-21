@@ -926,54 +926,46 @@ def write_outputs(
     output_dir: Path,
     speaker_rows: list[dict[str, Any]],
     profiles: dict[str, Any],
-    test_order: dict[str, list[dict[str, Any]]],
-    rankings: dict[str, list[dict[str, Any]]] | None,
-    audition_rows: list[dict[str, Any]],
+    candidate_test_order: list[dict[str, Any]],
+    auditions: list[dict[str, Any]],
+    casts: list[dict[str, Any]],
     results: dict[str, Any],
 ) -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
-    write_csv(output_dir / "speaker_delivery_profiles.csv", speaker_rows,
-              list(speaker_rows[0].keys()) if speaker_rows else
-              ["speaker", "line_count", "word_count", "gender", "target_gross_wpm"])
-    flat_order = [
-        item for speaker in sorted(test_order, key=str.casefold)
-        for item in test_order[speaker]
-    ]
-    write_csv(output_dir / "candidate_test_order.csv", flat_order, [
-        "speaker", "test_order", "voice_actor", "gender", "benchmark_order_score",
-        "benchmark_cadence_fit", "machine_quality_percentile", "user_rating",
-        "benchmark_weighted_gross_wpm", "benchmark_order_data_available",
-        "target_gross_wpm", "estimated_reference_speed",
-        "baseline_trial_score", "best_reference_speed", "best_trial_score",
-        "render_status", "source_license", "source_attribution", "source_citation",
+    write_csv(
+        output_dir / "speaker_delivery_profiles.csv",
+        speaker_rows,
+        list(speaker_rows[0].keys()) if speaker_rows else
+        ["speaker", "line_count", "word_count", "gender"],
+    )
+    write_csv(output_dir / "candidate_test_order.csv", candidate_test_order, [
+        "cast_priority", "speaker", "role_order", "line_count", "word_count",
+        "gender", "test_order", "voice_actor", "static_rank", "priority_tier",
+        "user_rating", "machine_quality_rank", "machine_quality_percentile",
+        "baseline_status", "speed_refined", "speed_trials",
     ])
-    rankings_path = output_dir / "candidate_rankings.csv"
-    if rankings is None:
-        # Do not leave a stale ranking from an earlier render in an analysis-only run.
-        rankings_path.unlink(missing_ok=True)
-        results.pop("candidate_rankings", None)
-    else:
-        flat_rankings = [
-            item for speaker in sorted(rankings, key=str.casefold)
-            for item in rankings[speaker]
-        ]
-        write_csv(output_dir / "candidate_rankings.csv", flat_rankings, [
-            "speaker", "rank", "voice_actor", "gender", "book_trial_score",
-            "baseline_trial_score", "best_reference_speed", "benchmark_order_score",
-            "machine_quality_percentile", "user_rating", "render_status",
-            "source_license", "source_attribution", "source_citation",
-        ])
-        results["candidate_rankings"] = rankings
-    write_csv(output_dir / "auditions.csv", audition_rows, [
-        "speaker", "candidate_test_order", "voice_actor", "phase", "reference_speed",
-        "try_number", "line_id", "line_types", "text", "output_file", "status",
+    write_csv(output_dir / "auditions.csv", auditions, [
+        "speaker", "cast_priorities", "candidate_test_order", "voice_actor",
+        "phase", "reference_speed", "try_number", "line_id", "line_types",
+        "text", "output_file", "status", "generation_seconds",
         "duration_seconds", "estimated_internal_pause_seconds",
         "expected_internal_pause_seconds", "gross_wpm", "articulation_wpm",
-        "trial_score", "error",
+        "pause_alignment_status", "pause_alignment_json", "error",
     ])
+    write_csv(output_dir / "cast_suggestions.csv", casts, [
+        "cast_priority", "role_order", "speaker", "aliases", "line_count",
+        "word_count", "gender", "voice_actor", "priority_tier", "user_rating",
+        "machine_quality_rank", "machine_quality_percentile",
+        "assignment_kind", "auditioned_for_this_role", "reuse_source_speakers",
+        "minimum_reuse_row_gap", "default_reference_speed", "available_voice_count",
+    ])
+    # The old single-score ranking is intentionally removed. An audition now
+    # presents actor priorities, measured samples and two whole-book cast plans.
+    (output_dir / "candidate_rankings.csv").unlink(missing_ok=True)
     results["speaker_profiles"] = profiles
-    results["candidate_test_order"] = test_order
-    results["auditions"] = audition_rows
+    results["candidate_test_order"] = candidate_test_order
+    results["auditions"] = auditions
+    results["cast_suggestions"] = casts
     write_json(output_dir / "results.json", results)
 
 def main() -> int:
@@ -981,53 +973,45 @@ def main() -> int:
     parser.add_argument("--book-csv", type=Path, default=Path("Working_files/Book/book.csv"))
     parser.add_argument("--voice-registry", type=Path, default=Path("voice_library/voice_registry.json"))
     parser.add_argument("--quality-csv", type=Path, default=Path("voice_library/pocket_machine_quality.csv"))
-    parser.add_argument("--pause-config", type=Path, default=Path("pause_defaults.json"),
-                        help="Punctuation pause durations used as the target pause budget.")
-    parser.add_argument("--benchmark-zip", type=Path, default=Path("experiments/results/pocket_cadence_benchmark.zip"))
-    parser.add_argument("--analysis-zip", type=Path, default=Path("experiments/results/pocket_cadence_analysis.zip"))
-    parser.add_argument("--benchmark-dir", type=Path, default=Path("Working_files/pocket_cadence_benchmark"))
+    parser.add_argument("--pause-config", type=Path, default=Path("pause_defaults.json"))
     parser.add_argument("--output-dir", type=Path, default=Path("Working_files/character_voice_fit"))
-    parser.add_argument(
-        "--max-voices-per-character", "--top-k",
-        dest="max_voices_per_character", type=int, default=25,
-        help="Maximum approved voices to audition per character, in benchmark-based test order; 0 means all.",
-    )
-    parser.add_argument("--target-speed-percentile", type=float, default=0.50,
-                        help="Desired relative pace within each benchmark delivery type; 0.5 is cohort median.")
-    parser.add_argument("--target-articulation-wpm", type=float, default=DEFAULT_ARTICULATION_WPM,
-                        help="Soft starting pace used with expected punctuation pauses.")
-    parser.add_argument("--max-punctuation-examples", type=int, default=2)
+    parser.add_argument("--alias", action="append", default=[], metavar="ALIAS=CANONICAL",
+                        help="Merge Speaker labels as one identity; may be repeated (same syntax as assign_voices.py).")
+    parser.add_argument("--cast-priority", action="append", choices=("user_rating", "machine_quality"),
+                        dest="cast_priorities", default=None,
+                        help="Static actor priority for a suggested cast; repeat to create multiple casts. Default: both.")
     parser.add_argument("--max-speakers", type=int, default=0,
-                        help="Limit the number of book characters to test; 0 means all.")
-    parser.add_argument("--max-speed-tries", type=int, default=3,
-                        help="Total tempo trials for refined voices, including the mandatory 1.00 baseline (1-5).")
-    parser.add_argument("--refine-top", type=int, default=2,
-                        help="After baseline auditions, try alternate tempos for this many best-measured voices per character.")
-    parser.add_argument("--minimum-speed-improvement", type=float, default=0.05,
-                        help="Minimum relative trial-score improvement required to replace 1.00 (default 0.05 = 5%%).")
-    parser.add_argument("--render", action="store_true", help="Generate Pocket audition WAVs and measured rankings.")
-    parser.add_argument("--rerun-benchmark", action="store_true",
-                        help="Regenerate the approved-voice Pocket benchmark into the experiment output directory.")
+                        help="Limit the number of characters auditioned, choosing the highest line counts first; 0 means all.")
+    parser.add_argument("--max-voices-per-character", type=int, default=0,
+                        help="Maximum currently-unused, gender-matched voices auditioned per character; 0 means all.")
+    parser.add_argument("--refine-top", type=int, default=10,
+                        help="Number of statically highest-priority voices per character to test at additional speeds.")
+    parser.add_argument("--max-speed-tries", type=int, default=5,
+                        help="Total speed settings including 1.00; fixed grid is 1.00, 0.95, 0.90, 0.85, 0.80.")
+    parser.add_argument("--max-punctuation-examples", type=int, default=2)
+    parser.add_argument("--reuse-separation-rows", type=int, default=5,
+                        help="Minimum book.csv row gap required before a minor role may reuse an actor.")
+    parser.add_argument("--pause-asr-model", default="base.en",
+                        help="Local faster-whisper model used for punctuation-to-pause alignment (default: base.en).")
+    parser.add_argument("--skip-pause-alignment", action="store_true",
+                        help="Skip word-timestamp pause-location checks; still reports whole-clip silence.")
+    parser.add_argument("--render", action="store_true", help="Generate local Pocket audition WAVs.")
     parser.add_argument("--tts-python", default=None, help="Optional Pocket worker interpreter override.")
     parser.add_argument("--ffmpeg", default="ffmpeg")
     args = parser.parse_args()
 
-    if args.max_voices_per_character < 0:
-        parser.error("--max-voices-per-character cannot be negative (0 means all).")
-    if not 1 <= args.max_speed_tries <= MAX_TRIES_LIMIT:
-        parser.error(f"--max-speed-tries must be between 1 and {MAX_TRIES_LIMIT}.")
     if args.max_speakers < 0:
         parser.error("--max-speakers cannot be negative.")
-    if args.max_punctuation_examples < 0:
-        parser.error("--max-punctuation-examples cannot be negative.")
+    if args.max_voices_per_character < 0:
+        parser.error("--max-voices-per-character cannot be negative.")
     if args.refine_top < 0:
         parser.error("--refine-top cannot be negative.")
-    if not 0.0 <= args.minimum_speed_improvement <= 1.0:
-        parser.error("--minimum-speed-improvement must be between 0 and 1.")
-    if not 0.0 <= args.target_speed_percentile <= 1.0:
-        parser.error("--target-speed-percentile must be between 0 and 1.")
-    if args.target_articulation_wpm <= 0:
-        parser.error("--target-articulation-wpm must be positive.")
+    if not 1 <= args.max_speed_tries <= MAX_TRIES_LIMIT:
+        parser.error(f"--max-speed-tries must be between 1 and {MAX_TRIES_LIMIT}.")
+    if args.max_punctuation_examples < 0:
+        parser.error("--max-punctuation-examples cannot be negative.")
+    if args.reuse_separation_rows < 0:
+        parser.error("--reuse-separation-rows cannot be negative.")
 
     project_root = Path.cwd().resolve()
     resolve = lambda value: value if value.is_absolute() else project_root / value
@@ -1035,11 +1019,11 @@ def main() -> int:
     registry_path = resolve(args.voice_registry)
     quality_path = resolve(args.quality_csv)
     pause_config_path = resolve(args.pause_config)
+    output_dir = resolve(args.output_dir)
+    priorities = args.cast_priorities or ["user_rating", "machine_quality"]
     global PUNCTUATION_MS
     PUNCTUATION_MS = load_pause_durations(pause_config_path)
-    benchmark_zip = resolve(args.benchmark_zip)
-    analysis_zip = resolve(args.analysis_zip)
-    output_dir = resolve(args.output_dir)
+
     book_rows = read_csv(book_path)
     required = {"Speaker", "Text"}
     available = set(book_rows[0].keys()) if book_rows else set()
@@ -1049,119 +1033,115 @@ def main() -> int:
     if not book_rows:
         raise ValueError(f"book.csv contains no rows: {book_path}")
 
-    speaker_rows, speaker_profiles = analyze_speakers(book_rows)
-    candidates = approved_profiles(registry_path)
-    for profile in speaker_profiles.values():
-        total_words = int(profile["word_count"])
-        pause_seconds = float(profile["expected_internal_pause_seconds"])
-        profile["target_articulation_wpm"] = args.target_articulation_wpm
-        profile["target_gross_wpm"] = round(
-            total_words * 60.0 / (total_words * 60.0 / args.target_articulation_wpm + pause_seconds)
-            if total_words else args.target_articulation_wpm, 2
-        )
-        for category in profile["delivery_types"].values():
-            category_words = int(category["word_count"])
-            category_pauses = float(category["expected_internal_pause_seconds"])
-            category["target_gross_wpm"] = round(
-                category_words * 60.0 /
-                (category_words * 60.0 / args.target_articulation_wpm + category_pauses), 2
-            ) if category_words else None
-    for row in speaker_rows:
-        speaker_profile = speaker_profiles[row["speaker"]]
-        row["gender"] = speaker_profile["gender"]
-        row["target_gross_wpm"] = speaker_profile["target_gross_wpm"]
-        for category_id, category in speaker_profile["delivery_types"].items():
-            row[f"{category_id}_target_gross_wpm"] = category["target_gross_wpm"] or ""
+    # Reuse the exact alias and gender-validation behavior of assign_voices.py.
+    alias_map = resolve_speaker_aliases(book_rows, args.alias)
+    canonical_rows = canonicalize_speaker_rows(book_rows, alias_map)
+    genders = speaker_genders(canonical_rows)
+    aliases_by_canonical: dict[str, list[str]] = defaultdict(list)
+    for original, canonical in alias_map.items():
+        if original != canonical:
+            aliases_by_canonical[canonical].append(original)
+
+    speaker_rows, speaker_profiles = analyze_speakers(canonical_rows)
+    for speaker, profile in speaker_profiles.items():
+        profile["gender"] = genders.get(speaker) or "unknown"
+        profile["aliases"] = sorted(aliases_by_canonical.get(speaker, []), key=str.casefold)
+
+    # Keep source row positions for dialogue-proximity checks. This is based on
+    # book.csv order, not CSV line numbers, and aliases share one position set.
+    row_positions: dict[str, list[int]] = defaultdict(list)
+    for row_index, row in enumerate(canonical_rows):
+        speaker = str(row.get("Speaker", "") or "").strip()
+        if speaker and words(str(row.get("Text", "") or "")):
+            row_positions[speaker].append(row_index)
+
     if args.max_speakers:
         speaker_rows = select_speaker_rows(speaker_rows, args.max_speakers)
         selected_names = {row["speaker"] for row in speaker_rows}
         speaker_profiles = {
-            key: value for key, value in speaker_profiles.items() if key in selected_names
+            name: profile for name, profile in speaker_profiles.items()
+            if name in selected_names
+        }
+        row_positions = {
+            name: positions for name, positions in row_positions.items()
+            if name in selected_names
         }
 
-    refreshed_cadence = None
-    if args.rerun_benchmark:
-        if not args.render:
-            parser.error("--rerun-benchmark requires --render (it actually generates benchmark audio).")
-        refreshed_cadence = refresh_benchmark(project_root, output_dir, registry_path, args.tts_python)
-    speed_table = load_speed_profiles(
-        project_root, benchmark_zip, analysis_zip, refreshed_cadence, resolve(args.benchmark_dir)
+    # Explicit line-count ordering: the most frequently occurring role is cast first.
+    roles = sorted(
+        speaker_profiles,
+        key=lambda name: (
+            -int(speaker_profiles[name]["line_count"]),
+            -int(speaker_profiles[name]["word_count"]),
+            name.casefold(),
+        ),
     )
+    role_order = {speaker: index for index, speaker in enumerate(roles, start=1)}
+
+    candidates = approved_profiles(registry_path)
     quality_table = load_quality(quality_path)
+    candidate_gender_counts = Counter(item["gender"] for item in candidates.values())
+    role_gender_counts = Counter(profile.get("gender", "unknown") for profile in speaker_profiles.values())
 
-    # The historical benchmark determines audition order only. It must not be
-    # represented as a book-specific voice ranking.
-    test_order: dict[str, list[dict[str, Any]]] = {}
-    for speaker, profile in speaker_profiles.items():
-        ordered = order_candidates(
-            profile, candidates, speed_table, quality_table, args.target_speed_percentile
+    selected_lines: dict[str, list[dict[str, Any]]] = {}
+    for speaker in roles:
+        texts = [
+            str(row.get("Text", "") or "")
+            for row in canonical_rows
+            if str(row.get("Speaker", "") or "").strip() == speaker
+        ]
+        selected_lines[speaker] = representative_lines(
+            texts, args.max_punctuation_examples
         )
-        selected = ordered[:args.max_voices_per_character] if args.max_voices_per_character else ordered
-        test_order[speaker] = selected
-    for row in test_order.values():
-        for index, candidate in enumerate(row, start=1):
-            candidate["test_order"] = index
-
-    live_cadence_csv = resolve(args.benchmark_dir) / "cadence_rows.csv"
-    local_speed_grades_csv = project_root / "Working_files" / "pocket_cadence_analysis" / "voice_speed_grades.csv"
-    if refreshed_cadence is not None:
-        speed_data_source = refreshed_cadence
-    elif live_cadence_csv.is_file():
-        speed_data_source = live_cadence_csv
-    elif local_speed_grades_csv.is_file():
-        speed_data_source = local_speed_grades_csv
-    else:
-        speed_data_source = analysis_zip
+    if not any(selected_lines.values()):
+        raise ValueError("No representative lines could be selected from the supplied book.csv.")
 
     results: dict[str, Any] = {
         "script_version": SCRIPT_VERSION,
         "book_csv": str(book_path),
         "voice_registry": str(registry_path),
-        "benchmark_source": str(refreshed_cadence or benchmark_zip),
-        "speed_data_source": str(speed_data_source),
-        "benchmark_refreshed": bool(args.rerun_benchmark),
         "quality_source": str(quality_path),
         "pause_config_source": str(pause_config_path),
         "pause_durations_ms": PUNCTUATION_MS,
-        "target_speed_percentile": args.target_speed_percentile,
-        "target_articulation_wpm": args.target_articulation_wpm,
-        "speed_reference_note": (
-            "Benchmark speed and quality data determine test order only. Every tested "
-            "voice is rendered at the original 1.00 reference tempo. Only generated "
-            "book-specific measurements determine the final ranking."
-        ),
         "voice_actor_column_policy": "Ignored. Only Speaker, Text and assigned_gender are read from book.csv.",
-        "candidate_count": len(candidates),
+        "alias_map": alias_map,
+        "aliases_by_canonical": dict(aliases_by_canonical),
+        "character_priority": "Descending count of book.csv rows containing words for each canonical character identity.",
         "speaker_count": len(speaker_profiles),
-        "voices_tested_per_character_limit": args.max_voices_per_character,
-        "generated_at_local": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
-        "final_ranking_status": "pending_render" if args.render else "not_created_analysis_only",
-    }
-
-    audition_rows: list[dict[str, Any]] = []
-    selected_lines: dict[str, list[dict[str, Any]]] = {}
-    for speaker in speaker_profiles:
-        selected_lines[speaker] = representative_lines(
-            [row.get("Text", "") for row in book_rows
-             if (row.get("Speaker") or "").strip() == speaker],
-            args.max_punctuation_examples,
-        )
-    results["representative_lines"] = selected_lines
-    results["render_policy"] = {
-        "benchmark_use": "test_order_only",
+        "candidate_count": len(candidates),
+        "candidate_gender_counts": dict(candidate_gender_counts),
+        "role_gender_counts": dict(role_gender_counts),
+        "cast_priorities": priorities,
         "max_voices_per_character": args.max_voices_per_character,
-        "baseline_reference_speed": 1.00,
-        "every_tested_voice_gets_baseline": True,
-        "refined_candidates_per_character": args.refine_top,
-        "max_tempo_trials_for_refined_candidate_including_baseline": args.max_speed_tries,
-        "reference_speed_grid": list(REFERENCE_SPEED_GRID),
-        "minimum_relative_improvement_to_replace_baseline": args.minimum_speed_improvement,
-        "refinement_selection": "best complete book-specific 1.00 baseline audition scores",
-        "final_ranking": "book-specific generated audition trial score only",
-        "pause_measurement": "Approximate internal silence from 10ms RMS frames; not word-level forced alignment.",
+        "refine_top": args.refine_top,
+        "reference_speed_grid": list(REFERENCE_SPEED_GRID[:args.max_speed_tries]),
+        "reuse_separation_rows": args.reuse_separation_rows,
+        "rendered": bool(args.render),
+        "pause_alignment_requested": bool(args.render and not args.skip_pause_alignment),
+        "pause_alignment_model": args.pause_asr_model if args.render and not args.skip_pause_alignment else None,
+        "generated_at_local": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        "render_policy": {
+            "stage_1": "Every currently-unused approved voice with an exact gender match is auditioned at 1.00 for the current role.",
+            "stage_2": "The statically highest-priority --refine-top voices receive the full fixed speed grid; the 1.00 WAV is reused.",
+            "cast_options": "One role-by-role cast per static priority mode: user_rating and machine_quality by default.",
+            "voice_exclusivity": "Within a cast, a selected actor is removed from later auditions. Reuse is only for the lower half of the static candidate pool, and only when the nearest dialogue rows are sufficiently far apart.",
+            "speed_choice": "All tested speeds are retained for listening; no single WPM/pause scalar decides which actor is cast.",
+            "pause_location_analysis": "faster-whisper word timestamps compare actual gaps after words with source punctuation boundaries. Whole-clip silence remains a separate approximate metric.",
+        },
     }
 
-    candidate_rankings: dict[str, list[dict[str, Any]]] | None = None
+    # Select all eligible references once; prompt tempo variants are created lazily.
+    audition_rows: list[dict[str, Any]] = []
+    test_order_rows: list[dict[str, Any]] = []
+    cast_rows: list[dict[str, Any]] = []
+    render_cache: dict[tuple[str, str, float], dict[str, Any]] = {}
+    base_assets: dict[str, dict[str, Any]] = {}
+    worker_assets: dict[str, dict[str, Any]] = {}
+    prompt_paths: dict[tuple[str, float], Path] = {}
+    worker = None
+    pause_aligner = None
+    pause_alignment_status = "not_rendered"
+
     if args.render:
         import shutil
         if shutil.which(args.ffmpeg) is None:
@@ -1169,272 +1149,441 @@ def main() -> int:
         sys.path.insert(0, str(project_root))
         from voxnovel_tts_engine import JsonlTTSWorker, prepare_reference_assets
 
-        actor_ids = sorted({
-            item["voice_actor"]
-            for shortlist in test_order.values()
-            for item in shortlist
-        })
+        actor_ids = sorted(candidates, key=str.casefold)
         if not actor_ids:
-            raise RuntimeError(
-                "No gender-compatible approved Pocket candidates were available to audition."
-            )
-
+            raise RuntimeError("No approved Pocket voices are available.")
         base_assets = prepare_reference_assets(
             project_root, actor_ids, output_dir / ".voice_assets", "pocket"
         )
-        # The persistent worker receives its complete actor map at startup.
-        # Prepare all prompt variants up front; actual TTS is still limited to
-        # baseline auditions plus variants for the best measured baseline voices.
-        worker_assets: dict[str, dict[str, Any]] = {}
-        prompt_cache: dict[tuple[str, float], Path] = {}
         for actor in actor_ids:
-            base_prompt = Path(base_assets[actor]["pocket_prompt"])
             for speed_value in REFERENCE_SPEED_GRID:
-                if math.isclose(speed_value, 1.0, abs_tol=0.001):
-                    prompt_path = base_prompt
+                if math.isclose(speed_value, 1.00, abs_tol=0.001):
+                    prompt_path = Path(base_assets[actor]["pocket_prompt"])
                 else:
                     prompt_path = (
                         output_dir / ".speed_refs" / actor /
                         f"reference_{int(round(speed_value * 100)):03d}.wav"
                     )
-                    if not prompt_path.is_file():
-                        prepare_speed_prompt(args.ffmpeg, base_prompt, prompt_path, speed_value)
-                prompt_cache[(actor, speed_value)] = prompt_path
+                prompt_paths[(actor, speed_value)] = prompt_path
                 synthetic_actor = f"{actor}__tempo_{int(round(speed_value * 100)):03d}"
                 worker_assets[synthetic_actor] = {
                     **base_assets[actor],
                     "pocket_prompt": str(prompt_path.resolve()),
                 }
 
-        baseline_jobs: list[dict[str, Any]] = []
-        for speaker, shortlist in test_order.items():
-            lines = selected_lines.get(speaker, [])
-            if not lines:
-                continue
-            profile = speaker_profiles[speaker]
-            for candidate in shortlist:
-                actor = candidate["voice_actor"]
-                baseline_jobs.append({
-                    "speaker": speaker,
-                    "profile": profile,
-                    "candidate": candidate,
-                    "actor": actor,
-                    "reference_speed": 1.00,
-                    "try_number": 1,
-                    "phase": "baseline",
-                    "lines": lines,
-                })
+        if not args.skip_pause_alignment:
+            try:
+                pause_aligner = load_pause_aligner(args.pause_asr_model)
+                pause_alignment_status = f"enabled:{args.pause_asr_model}"
+            except Exception as exc:
+                pause_alignment_status = f"unavailable:{type(exc).__name__}: {exc}"
+                print(
+                    f"WARNING: punctuation pause alignment is unavailable "
+                    f"({type(exc).__name__}: {exc}); whole-clip silence metrics will still be saved.",
+                    file=sys.stderr,
+                )
+        else:
+            pause_alignment_status = "disabled_by_flag"
 
-        attempts_by_candidate: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
         worker = JsonlTTSWorker(
             project_root, "pocket", "cpu", worker_assets,
             python=args.tts_python,
         )
         results["pocket_worker"] = worker.info
+        results["pause_alignment_status"] = pause_alignment_status
 
-        def execute_jobs(jobs: list[dict[str, Any]]) -> None:
-            for job_index, job in enumerate(jobs, start=1):
-                speaker = job["speaker"]
-                candidate = job["candidate"]
-                actor = job["actor"]
-                speed_value = job["reference_speed"]
-                synthetic_actor = f"{actor}__tempo_{int(round(speed_value * 100)):03d}"
-                line_metrics: list[dict[str, Any]] = []
-                print(
-                    f"[{job['phase']} {job_index}/{len(jobs)}] {speaker} / {actor} / "
-                    f"reference {speed_value:.2f}",
-                    flush=True,
+    def run_candidate_audition(
+        speaker: str,
+        candidate: dict[str, Any],
+        speed_value: float,
+        phase: str,
+        test_order: int,
+        cast_priority: str,
+        pause_check: bool = False,
+    ) -> dict[str, Any]:
+        actor = str(candidate["voice_actor"])
+        cache_key = (speaker, actor, float(speed_value))
+        existing = render_cache.get(cache_key)
+        if existing is not None:
+            existing["cast_priorities"].add(cast_priority)
+            if pause_check and pause_aligner is not None:
+                for record in existing["records"]:
+                    if record["status"] == "generated" and expected_pause_seconds(record["text"]) > 0:
+                        if record.get("pause_alignment_status") in {"not_checked", "unavailable"}:
+                            try:
+                                aligned = pause_alignment_metrics(
+                                    pause_aligner, output_dir / record["output_file"], record["text"]
+                                )
+                                record["pause_alignment_status"] = aligned["status"]
+                                record["pause_alignment_json"] = json.dumps(aligned, ensure_ascii=False)
+                            except Exception as exc:
+                                record["pause_alignment_status"] = f"error:{type(exc).__name__}"
+                                record["pause_alignment_json"] = json.dumps({"error": str(exc)})
+            return existing
+
+        lines = selected_lines[speaker]
+        line_metrics: list[dict[str, Any]] = []
+        records: list[dict[str, Any]] = []
+        prompt_path = prompt_paths[(actor, float(speed_value))]
+        if speed_value < 0.999 and not prompt_path.is_file():
+            prepare_speed_prompt(
+                args.ffmpeg,
+                Path(base_assets[actor]["pocket_prompt"]),
+                prompt_path,
+                speed_value,
+            )
+        synthetic_actor = f"{actor}__tempo_{int(round(speed_value * 100)):03d}"
+        for line in lines:
+            output_path = (
+                output_dir / "auditions" / safe_name(speaker) / actor /
+                f"tempo_{speed_value:.2f}" / f"{line['line_id']}.wav"
+            )
+            record: dict[str, Any] = {
+                "speaker": speaker,
+                "cast_priorities": cast_priority,
+                "candidate_test_order": test_order,
+                "voice_actor": actor,
+                "phase": phase,
+                "reference_speed": speed_value,
+                "try_number": list(REFERENCE_SPEED_GRID).index(speed_value) + 1,
+                "line_id": line["line_id"],
+                "line_types": ",".join(line["line_types"]),
+                "text": line["text"],
+                "output_file": str(output_path.relative_to(output_dir)),
+                "pause_alignment_status": "not_checked",
+                "pause_alignment_json": "",
+            }
+            try:
+                response = worker.synthesize(
+                    line["text"], synthetic_actor, "en", output_path
                 )
-                job_records: list[dict[str, Any]] = []
-                for line in job["lines"]:
-                    output_path = (
-                        output_dir / "auditions" / safe_name(speaker) / actor /
-                        f"tempo_{speed_value:.2f}" / f"{line['line_id']}.wav"
-                    )
-                    record = {
-                        "speaker": speaker,
-                        "candidate_test_order": candidate["test_order"],
-                        "voice_actor": actor,
-                        "phase": job["phase"],
-                        "reference_speed": speed_value,
-                        "try_number": job["try_number"],
-                        "line_id": line["line_id"],
-                        "line_types": ",".join(line["line_types"]),
-                        "text": line["text"],
-                        "output_file": str(output_path.relative_to(output_dir)),
-                    }
+                measured = wav_metrics(output_path, line["text"])
+                alignment: dict[str, Any] | None = None
+                if pause_check and pause_aligner is not None and expected_pause_seconds(line["text"]) > 0:
                     try:
-                        worker.synthesize(line["text"], synthetic_actor, "en", output_path)
-                        measured = wav_metrics(output_path, line["text"])
-                        line_metrics.append({
-                            **measured,
-                            "line_id": line["line_id"],
-                            "line_types": line["line_types"],
-                            "text": line["text"],
-                            "output_file": record["output_file"],
-                        })
-                        record.update({
-                            "status": "generated",
-                            "duration_seconds": measured["duration_seconds"],
-                            "estimated_internal_pause_seconds": measured["estimated_internal_pause_seconds"],
-                            "expected_internal_pause_seconds": measured["expected_internal_pause_seconds"],
-                            "gross_wpm": measured["gross_wpm"],
-                            "articulation_wpm": measured["articulation_wpm"],
-                            "error": "",
-                        })
+                        alignment = pause_alignment_metrics(pause_aligner, output_path, line["text"])
+                        record["pause_alignment_status"] = alignment["status"]
+                        record["pause_alignment_json"] = json.dumps(alignment, ensure_ascii=False)
                     except Exception as exc:
-                        record.update({
-                            "status": "failed",
-                            "duration_seconds": "",
-                            "estimated_internal_pause_seconds": "",
-                            "expected_internal_pause_seconds": line["expected_pause_seconds"],
-                            "gross_wpm": "",
-                            "articulation_wpm": "",
-                            "error": f"{type(exc).__name__}: {exc}",
-                        })
-                    audition_rows.append(record)
-                    job_records.append(record)
-
-                # A trial is comparable only when every selected representative
-                # line was generated and measured successfully.
-                if len(line_metrics) == len(job["lines"]) and line_metrics:
-                    trial_score = score_trial(
-                        line_metrics, float(job["profile"]["target_gross_wpm"])
-                    )
-                    attempts_by_candidate[(speaker, actor)].append({
-                        "reference_speed": speed_value,
-                        "try_number": job["try_number"],
-                        "phase": job["phase"],
-                        "trial_score": trial_score,
-                        "line_metrics": line_metrics,
-                    })
-                    for record in job_records:
-                        record["trial_score"] = trial_score
+                        record["pause_alignment_status"] = f"error:{type(exc).__name__}"
+                        record["pause_alignment_json"] = json.dumps({"error": str(exc)})
+                elif pause_check and pause_aligner is not None:
+                    record["pause_alignment_status"] = "no_internal_punctuation"
+                elif pause_check:
+                    record["pause_alignment_status"] = pause_alignment_status
                 else:
-                    for record in job_records:
-                        record["trial_score"] = ""
+                    record["pause_alignment_status"] = "not_requested_for_initial_screen"
+                line_metric = {
+                    **measured,
+                    "line_id": line["line_id"],
+                    "line_types": line["line_types"],
+                    "text": line["text"],
+                    "output_file": record["output_file"],
+                    "pause_alignment": alignment,
+                }
+                line_metrics.append(line_metric)
+                record.update({
+                    "status": "generated",
+                    "generation_seconds": response.get("generation_seconds", ""),
+                    "duration_seconds": measured["duration_seconds"],
+                    "estimated_internal_pause_seconds": measured["estimated_internal_pause_seconds"],
+                    "expected_internal_pause_seconds": measured["expected_internal_pause_seconds"],
+                    "gross_wpm": measured["gross_wpm"],
+                    "articulation_wpm": measured["articulation_wpm"],
+                    "error": "",
+                })
+            except Exception as exc:
+                record.update({
+                    "status": "failed",
+                    "generation_seconds": "",
+                    "duration_seconds": "",
+                    "estimated_internal_pause_seconds": "",
+                    "expected_internal_pause_seconds": line["expected_pause_seconds"],
+                    "gross_wpm": "",
+                    "articulation_wpm": "",
+                    "pause_alignment_status": "not_available",
+                    "pause_alignment_json": "",
+                    "error": f"{type(exc).__name__}: {exc}",
+                })
+            audition_rows.append(record)
+            records.append(record)
 
-        try:
-            # Phase one: every selected voice gets the original, unmodified 1.00 reference.
-            execute_jobs(baseline_jobs)
+        result = {
+            "speaker": speaker,
+            "voice_actor": actor,
+            "reference_speed": float(speed_value),
+            "phase": phase,
+            "status": "complete" if len(line_metrics) == len(lines) and line_metrics else "incomplete",
+            "line_metrics": line_metrics,
+            "records": records,
+            "cast_priorities": {cast_priority},
+            "gross_wpm": None,
+            "internal_pause_seconds": None,
+            "expected_pause_seconds": None,
+        }
+        if line_metrics:
+            total_words = sum(len(words(item["text"])) for item in line_metrics)
+            total_duration = sum(float(item["duration_seconds"]) for item in line_metrics)
+            result["gross_wpm"] = round(total_words * 60.0 / max(0.001, total_duration), 2)
+            result["internal_pause_seconds"] = round(sum(
+                float(item["estimated_internal_pause_seconds"]) for item in line_metrics
+            ), 3)
+            result["expected_pause_seconds"] = round(sum(
+                float(item["expected_internal_pause_seconds"]) for item in line_metrics
+            ), 3)
+        render_cache[cache_key] = result
+        return result
 
-            # Phase two: choose refinement candidates using measured 1.00 book auditions,
-            # not the benchmark order. Baseline is already a completed attempt.
-            refinement_jobs: list[dict[str, Any]] = []
-            for speaker, shortlist in test_order.items():
-                measured_baselines = []
-                for candidate in shortlist:
-                    attempts = attempts_by_candidate.get((speaker, candidate["voice_actor"]), [])
-                    baseline = next(
-                        (item for item in attempts
-                         if math.isclose(item["reference_speed"], 1.0, abs_tol=0.001)),
-                        None,
-                    )
-                    if baseline is not None:
-                        measured_baselines.append((baseline["trial_score"], candidate))
-                measured_baselines.sort(
-                    key=lambda item: (item[0], item[1]["test_order"], item[1]["voice_actor"])
-                )
-                for _baseline_score, candidate in measured_baselines[:args.refine_top]:
+    try:
+        for priority in priorities:
+            used_actors: set[str] = set()
+            assignment_counts: Counter[str] = Counter()
+            assigned_roles_by_actor: dict[str, list[str]] = defaultdict(list)
+
+            for role_index, speaker in enumerate(roles, start=1):
+                profile = speaker_profiles[speaker]
+                gender = profile.get("gender", "unknown")
+                ordered = order_candidates(profile, candidates, quality_table, priority)
+                eligible_pool = ordered
+                available = [item for item in ordered if item["voice_actor"] not in used_actors]
+                if args.max_voices_per_character:
+                    available = available[:args.max_voices_per_character]
+
+                # Stage one: test every still-unused exact-gender candidate at 1.00.
+                baseline_by_actor: dict[str, dict[str, Any]] = {}
+                test_order_by_actor: dict[str, int] = {}
+                for index, candidate in enumerate(available, start=1):
                     actor = candidate["voice_actor"]
-                    options = reference_speed_options(
-                        float(candidate["estimated_reference_speed"]),
-                        args.max_speed_tries,
-                        refine=True,
+                    test_order_by_actor[actor] = index
+                    baseline = None
+                    if args.render:
+                        baseline = run_candidate_audition(
+                            speaker, candidate, 1.00, "baseline", index, priority,
+                            pause_check=False,
+                        )
+                    baseline_by_actor[actor] = baseline or {"status": "planned"}
+
+                    test_order_rows.append({
+                        "cast_priority": priority,
+                        "speaker": speaker,
+                        "role_order": role_index,
+                        "line_count": profile["line_count"],
+                        "word_count": profile["word_count"],
+                        "gender": gender,
+                        "test_order": index,
+                        "voice_actor": actor,
+                        "static_rank": candidate["static_rank"],
+                        "priority_tier": candidate["priority_tier"],
+                        "user_rating": candidate["user_rating"],
+                        "machine_quality_rank": candidate.get("machine_quality_rank", ""),
+                        "machine_quality_percentile": candidate.get("machine_quality_percentile", ""),
+                        "baseline_status": baseline_by_actor[actor]["status"],
+                        "speed_refined": False,
+                        "speed_trials": "1.00",
+                    })
+
+                # Stage two: the top N *static actors* receive all requested tempos.
+                # The base 1.00 WAV is reused; no candidate gets an untested tempo estimate.
+                refine_candidates = available[:args.refine_top]
+                if args.render:
+                    for candidate in refine_candidates:
+                        actor = candidate["voice_actor"]
+                        baseline = baseline_by_actor.get(actor, {})
+                        if baseline.get("status") != "complete":
+                            continue
+                        test_order = test_order_by_actor[actor]
+                        # Run word-timestamp pause checks on the 1.00 baseline for this shortlist.
+                        run_candidate_audition(
+                            speaker, candidate, 1.00, "baseline", test_order, priority,
+                            pause_check=True,
+                        )
+                        for speed_value in REFERENCE_SPEED_GRID[1:args.max_speed_tries]:
+                            run_candidate_audition(
+                                speaker, candidate, speed_value, "speed_refinement",
+                                test_order, priority, pause_check=True,
+                            )
+                        order_entry = next(
+                            (item for item in reversed(test_order_rows)
+                             if item["cast_priority"] == priority
+                             and item["speaker"] == speaker
+                             and item["voice_actor"] == actor),
+                            None,
+                        )
+                        if order_entry is not None:
+                            order_entry["speed_refined"] = True
+                            order_entry["speed_trials"] = ",".join(
+                                f"{value:.2f}" for value in REFERENCE_SPEED_GRID[:args.max_speed_tries]
+                            )
+
+                # Cast choice is driven by the selected static priority policy.
+                # Role-specific audio measurements are retained for human review,
+                # but gross WPM is not allowed to masquerade as character suitability.
+                selected = None
+                for candidate in available:
+                    actor = candidate["voice_actor"]
+                    if not args.render or baseline_by_actor.get(actor, {}).get("status") == "complete":
+                        selected = candidate
+                        break
+
+                if selected is not None:
+                    actor = selected["voice_actor"]
+                    used_actors.add(actor)
+                    assigned_roles_by_actor[actor].append(speaker)
+                    assignment_counts[actor] += 1
+                    cast_rows.append({
+                        "cast_priority": priority,
+                        "role_order": role_index,
+                        "speaker": speaker,
+                        "aliases": "; ".join(profile.get("aliases", [])),
+                        "line_count": profile["line_count"],
+                        "word_count": profile["word_count"],
+                        "gender": gender,
+                        "voice_actor": actor,
+                        "priority_tier": selected["priority_tier"],
+                        "user_rating": selected["user_rating"],
+                        "machine_quality_rank": selected.get("machine_quality_rank", ""),
+                        "machine_quality_percentile": selected.get("machine_quality_percentile", ""),
+                        "assignment_kind": "unique",
+                        "auditioned_for_this_role": bool(args.render),
+                        "reuse_source_speakers": "",
+                        "minimum_reuse_row_gap": "",
+                        "default_reference_speed": 1.00,
+                        "available_voice_count": len(eligible_pool),
+                    })
+                    continue
+
+                # No unused actor remains. Match assign_voices.py's lower-half
+                # reuse rule, then add the requested dialogue-proximity safeguard.
+                protected_count = (len(eligible_pool) + 1) // 2
+                reusable = eligible_pool[protected_count:]
+                safe_reuse: list[tuple[int, int, dict[str, Any], int | None, list[str]]] = []
+                pool_position = {
+                    item["voice_actor"]: index for index, item in enumerate(eligible_pool)
+                }
+                for candidate in reusable:
+                    actor = candidate["voice_actor"]
+                    if actor not in assigned_roles_by_actor:
+                        continue
+                    safe, gap, existing_roles = reusable_actor_is_safe(
+                        actor, speaker, assigned_roles_by_actor, row_positions,
+                        args.reuse_separation_rows,
                     )
-                    for try_number, speed_value in enumerate(options[1:], start=2):
-                        refinement_jobs.append({
-                            "speaker": speaker,
-                            "profile": speaker_profiles[speaker],
-                            "candidate": candidate,
-                            "actor": actor,
-                            "reference_speed": speed_value,
-                            "try_number": try_number,
-                            "phase": "refinement",
-                            "lines": selected_lines[speaker],
-                        })
-            execute_jobs(refinement_jobs)
-        finally:
+                    if safe:
+                        safe_reuse.append((
+                            assignment_counts[actor],
+                            pool_position[actor],
+                            candidate,
+                            gap,
+                            existing_roles,
+                        ))
+                if safe_reuse:
+                    safe_reuse.sort(key=lambda item: (item[0], item[1]))
+                    _count, _position, reused, gap, existing_roles = safe_reuse[0]
+                    actor = reused["voice_actor"]
+                    assigned_roles_by_actor[actor].append(speaker)
+                    assignment_counts[actor] += 1
+                    cast_rows.append({
+                        "cast_priority": priority,
+                        "role_order": role_index,
+                        "speaker": speaker,
+                        "aliases": "; ".join(profile.get("aliases", [])),
+                        "line_count": profile["line_count"],
+                        "word_count": profile["word_count"],
+                        "gender": gender,
+                        "voice_actor": actor,
+                        "priority_tier": reused["priority_tier"],
+                        "user_rating": reused["user_rating"],
+                        "machine_quality_rank": reused.get("machine_quality_rank", ""),
+                        "machine_quality_percentile": reused.get("machine_quality_percentile", ""),
+                        "assignment_kind": "reused_lower_half",
+                        "auditioned_for_this_role": False,
+                        "reuse_source_speakers": "; ".join(existing_roles),
+                        "minimum_reuse_row_gap": gap if gap is not None else "",
+                        "default_reference_speed": 1.00,
+                        "available_voice_count": 0,
+                    })
+                else:
+                    cast_rows.append({
+                        "cast_priority": priority,
+                        "role_order": role_index,
+                        "speaker": speaker,
+                        "aliases": "; ".join(profile.get("aliases", [])),
+                        "line_count": profile["line_count"],
+                        "word_count": profile["word_count"],
+                        "gender": gender,
+                        "voice_actor": "",
+                        "priority_tier": "",
+                        "user_rating": "",
+                        "machine_quality_rank": "",
+                        "machine_quality_percentile": "",
+                        "assignment_kind": "unassigned_no_safe_reuse",
+                        "auditioned_for_this_role": False,
+                        "reuse_source_speakers": "",
+                        "minimum_reuse_row_gap": "",
+                        "default_reference_speed": "",
+                        "available_voice_count": 0,
+                    })
+    finally:
+        if worker is not None:
             worker.close()
 
-        candidate_rankings = {}
-        for speaker, shortlist in test_order.items():
-            measured_candidates = []
-            for candidate in shortlist:
-                attempts = attempts_by_candidate.get((speaker, candidate["voice_actor"]), [])
-                baseline = next(
-                    (item for item in attempts
-                     if math.isclose(item["reference_speed"], 1.0, abs_tol=0.001)),
-                    None,
-                )
-                if baseline is None:
-                    candidate["render_status"] = "baseline_failed"
-                    candidate["baseline_trial_score"] = None
-                    candidate["best_trial_score"] = None
-                    candidate["best_reference_speed"] = None
-                    continue
-                best = choose_best_trial(attempts, args.minimum_speed_improvement)
-                candidate["baseline_trial_score"] = baseline["trial_score"]
-                candidate["best_reference_speed"] = best["reference_speed"] if best else 1.00
-                candidate["best_trial_score"] = best["trial_score"] if best else baseline["trial_score"]
-                candidate["render_status"] = "measured"
-                candidate["best_rendered_metrics"] = best["line_metrics"] if best else baseline["line_metrics"]
-                candidate["speed_trials"] = [
-                    {
-                        "reference_speed": item["reference_speed"],
-                        "trial_score": item["trial_score"],
-                        "rendered_line_count": len(item["line_metrics"]),
-                        "phase": item["phase"],
-                    }
-                    for item in attempts
-                ]
-                candidate["book_trial_score"] = candidate["best_trial_score"]
-                measured_candidates.append(candidate)
-            measured_candidates.sort(key=lambda item: (
-                item["book_trial_score"],
-                item["voice_actor"],
-            ))
-            candidate_rankings[speaker] = measured_candidates
-            for rank, candidate in enumerate(measured_candidates, start=1):
-                candidate["rank"] = rank
-        results["final_ranking_status"] = "based_on_book_specific_generated_auditions"
-        results["ranking_score_definition"] = (
-            "Lower is better: measured book-specific audition score (70% relative gross-WPM "
-            "error, 30% approximate internal-pause error). Benchmark scores do not contribute."
-        )
-        results["speed_selection_rule"] = (
-            "The 1.00 original reference is mandatory and remains selected unless an alternative "
-            "tempo improves the measured trial score by at least the configured relative threshold."
-        )
+    # Update cache rows with all cast strategies that reused the same generated clips.
+    for item in render_cache.values():
+        priorities_for_clip = ";".join(sorted(item["cast_priorities"]))
+        for record in item["records"]:
+            record["cast_priorities"] = priorities_for_clip
+
+    results["pause_alignment_status"] = pause_alignment_status
+    results["render_cache_entries"] = len(render_cache)
+    results["candidate_test_order_count"] = len(test_order_rows)
+    results["cast_suggestion_count"] = len(cast_rows)
+    results["representative_lines"] = selected_lines
+    results["cast_summary"] = {
+        priority: {
+            "unique_assignments": sum(
+                row["cast_priority"] == priority and row["assignment_kind"] == "unique"
+                for row in cast_rows
+            ),
+            "reused_assignments": sum(
+                row["cast_priority"] == priority and row["assignment_kind"] == "reused_lower_half"
+                for row in cast_rows
+            ),
+            "unassigned": sum(
+                row["cast_priority"] == priority and row["assignment_kind"] == "unassigned_no_safe_reuse"
+                for row in cast_rows
+            ),
+        }
+        for priority in priorities
+    }
 
     write_outputs(
-        output_dir, speaker_rows, speaker_profiles, test_order,
-        candidate_rankings, audition_rows, results,
+        output_dir, speaker_rows, speaker_profiles, test_order_rows,
+        audition_rows, cast_rows, results,
     )
     print(f"Characters analysed: {len(speaker_profiles)}")
-    print(f"Approved Pocket candidates: {len(candidates)}")
-    print(f"Maximum voices tested per character: {args.max_voices_per_character or 'all'}")
+    print(f"Approved Pocket voices: {len(candidates)}")
+    print(
+        "Approved Pocket voices by reviewed gender: "
+        + ", ".join(f"{gender}={candidate_gender_counts.get(gender, 0)}"
+                    for gender in ("male", "female", "unknown"))
+    )
+    print(f"Roles ordered by line count: {len(roles)}")
     print(f"Output: {output_dir}")
     if not args.render:
-        print("Rendering: disabled (benchmark order only; no book-specific voice ranking)")
+        print("Rendering: disabled (cast suggestions and audition order only)")
     else:
-        print("Rendering: enabled; final ranking uses generated book-specific measurements")
-    for speaker in sorted(test_order, key=lambda name: -speaker_profiles[name]["word_count"])[:10]:
-        candidates_for_speaker = (
-            candidate_rankings.get(speaker, []) if candidate_rankings is not None
-            else test_order[speaker]
+        print(f"Rendering: enabled; {len(audition_rows)} WAVs generated or attempted")
+        print(f"Word-timestamp pause alignment: {pause_alignment_status}")
+    for priority in priorities:
+        summary = results["cast_summary"][priority]
+        print(
+            f"  Cast ({priority}): {summary['unique_assignments']} unique, "
+            f"{summary['reused_assignments']} reused, {summary['unassigned']} unassigned"
         )
-        top = candidates_for_speaker[:3]
-        if args.render:
-            shown = ", ".join(
-                f"{item['voice_actor']}@{item.get('best_reference_speed', 1.00):.2f}"
-                for item in top
-            )
-            label = "measured"
-        else:
-            shown = ", ".join(item["voice_actor"] for item in top)
-            label = "test order"
-        print(f"  {speaker} ({label}): {shown}")
+    print("  Role order: " + " -> ".join(
+        f"{speaker} ({speaker_profiles[speaker]['line_count']})"
+        for speaker in roles[:5]
+    ))
     return 0
 
 if __name__ == "__main__":
