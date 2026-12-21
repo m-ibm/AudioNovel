@@ -192,11 +192,13 @@ class CharacterVoiceFitTests(unittest.TestCase):
             "I thought I recognised the voice—well, almost recognised it.",
         ]
         minor = select_role_audition_lines(texts, important=False)
+        minor_two = select_role_audition_lines(texts, important=False, minor_sample_lines=2)
         major = select_role_audition_lines(texts, important=True)
-        self.assertLessEqual(len(minor), 2)
-        self.assertGreaterEqual(len(major), len(minor))
-        self.assertTrue(any("short_statement" in line["line_types"] for line in minor))
-        self.assertTrue(any("question" in line["line_types"] for line in minor))
+        self.assertEqual(len(minor), 1)
+        self.assertLessEqual(len(minor_two), 2)
+        self.assertGreaterEqual(len(major), len(minor_two))
+        self.assertIn("short_statement", minor[0]["line_types"])
+        self.assertTrue(any("question" in line["line_types"] for line in minor_two))
 
     def test_approved_roster_includes_approved_pocket_and_local_train_controls(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
