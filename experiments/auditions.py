@@ -1952,9 +1952,7 @@ def main() -> int:
                 expected_pause = expected_pause_seconds(line["text"])
                 if expected_pause <= 0:
                     alignment = None
-                    alignment_status = "no_internal_punctuation" if pause_check else (
-                        alignment_status or "not_requested_for_initial_screen"
-                    )
+                    alignment_status = "no_internal_punctuation"
                     alignment_available = True
                 elif pause_check and not alignment_available:
                     try:
@@ -1967,7 +1965,7 @@ def main() -> int:
                     except Exception as exc:
                         alignment_status = f"error:{type(exc).__name__}"
                         alignment = {"error": str(exc)}
-                elif not pause_check and not alignment_status:
+                elif not pause_check and alignment_status in {"", "not_checked"}:
                     alignment_status = "not_requested_for_initial_screen"
 
                 record["pause_alignment_status"] = alignment_status
