@@ -299,9 +299,13 @@ def resolve_worker_python(project_root: Path, engine: str,
     return path
 
 
-def inspect_worker_environment(project_root: Path, engine: str,
-                              explicit_python: str | Path | None = None) -> dict[str, str]:
-    """Read installed package and source revisions without loading model weights."""
+def inspect_worker_environment(
+    project_root: Path,
+    engine: str,
+    explicit_python: str | Path | None = None,
+    verify_imports: bool = True,
+) -> dict[str, str]:
+    """Read installed package versions; optionally run the full import check."""
     interpreter = resolve_worker_python(project_root, engine, explicit_python)
     packages = {
         "pocket": [
@@ -329,6 +333,14 @@ def inspect_worker_environment(project_root: Path, engine: str,
             "langid", "tqdm", "tensorboard", "loguru",
         ],
     }[engine]
+    if not verify_imports:
+        # A cache-only audition needs only the TTS fingerprint versions.
+        # Avoid importing Torch, Transformers, spaCy, or Pocket for cache hits.
+        packages = {
+            "pocket": ["pocket-tts", "torch"],
+            "kokoro": ["kokoro", "torch"],
+            "openvoice": ["myshell-openvoice", "melotts", "torch", "torchaudio"],
+        }[engine]
     code = (
         "import importlib.metadata as m, json, sys\n"
         + "names = " + repr(packages) + "\n"
@@ -352,6 +364,9 @@ def inspect_worker_environment(project_root: Path, engine: str,
             f"missing distributions: {', '.join(missing)}. "
             "Run install_native_tts_envs_macos.sh again."
         )
+
+    if not verify_imports:
+        return versions
 
     # Check the actual imports used at model initialization, not just package
     # metadata. Several ML packages defer importing torch/NumPy until runtime.
