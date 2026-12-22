@@ -78,7 +78,7 @@ Among safe candidates, the script maximizes the minimum chapter distance between
 
 ## Pause diagnostics
 
-The script uses `pause_defaults.json` to identify expected internal breaks. For the acting cast, it runs local Faster-Whisper word timestamps on **every 1.00 baseline audition**, not just the speed-refined shortlist, so that the 50% acting component is available for every candidate. It also aligns the speed-refined variants for the acting cast. The pace cast does not need word-level alignment for ranking.
+The script uses `pause_defaults.json` to identify expected internal breaks. For the acting cast, it runs local Faster-Whisper word timestamps on **every 1.00 baseline audition**, not just the speed-refined shortlist, so the configured acting component is available for every candidate. It also aligns the speed-refined variants for the acting cast. The pace cast does not need word-level alignment for ranking.
 
 This is a diagnostic rather than forced alignment: speech-recognition substitutions or timestamp errors can make individual boundaries unmatched. By default, the script loads Faster-Whisper `base.en` on Apple MPS when the installed CTranslate2 runtime reports an MPS device, using its automatic compute type (FP16 on MPS). It falls back to CPU/int8 when MPS is unavailable or cannot initialize. On other systems, it uses CPU/int8. If the package/model is unavailable, it stops before Pocket generation and explains the issue. Alignment cannot be skipped because the acting cast depends on it.
 
@@ -87,7 +87,7 @@ This is a diagnostic rather than forced alignment: speech-recognition substituti
 - `speaker_delivery_profiles.csv`: per-character counts, sentence lengths, punctuation density, delivery-type breakdown, and role importance.
 - `candidate_test_order.csv`: every candidate screened for each role, its baseline and best scores, refinement status, and aggregate gross WPM at each tested reference speed.
 - `auditions.csv`: per-excerpt/per-speed generation time, duration, gross and articulation WPM, score, and pause diagnostics.
-- `cast_suggestions.csv`: two alternative casts (`pace` and `acting`), including component scores, selected score, gross WPM, speed, and chapter-gap data for reuse.
+- `cast_suggestions.csv`: two alternative casts (`pace` and `acting`), including component scores, selected score, gross WPM at every tested reference speed, selected speed, and chapter-gap data for reuse.
 - `results.json`: run settings, speaker profiles, representative excerpts, all auditions, and cast summary.
 - `auditions/<speaker>/<voice_actor>/tempo_<factor>/<line>.wav`: generated WAVs.
 - `.voice_assets/` and `.speed_refs/`: prepared references and speed-adjusted prompt copies.
