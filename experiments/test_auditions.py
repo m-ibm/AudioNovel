@@ -642,6 +642,9 @@ class CharacterVoiceFitTests(unittest.TestCase):
             self.assertEqual(item["pause_alignment_status"], "ok")
             self.assertTrue(item["alignment_available"])
 
+            pace_only = index_previous_audition_analysis([pace_only_row], output)
+            self.assertFalse(pace_only[key]["alignment_available"])
+
     def test_candidate_speed_wpm_aggregates_existing_audition_rows(self) -> None:
         entries = [
             {"cast_priority": "pace", "speaker": "Narrator", "voice_actor": "vctk-p292"},
@@ -764,7 +767,7 @@ class CharacterVoiceFitTests(unittest.TestCase):
             }]
             stale = output / "candidate_rankings.csv"
             stale.write_text("stale", encoding="utf-8")
-            results = {"script_version": 8}
+            results = {"script_version": 9}
             write_outputs(output, speaker_rows, profiles, test_order, auditions, casts, results)
 
             self.assertTrue((output / "candidate_test_order.csv").exists())
