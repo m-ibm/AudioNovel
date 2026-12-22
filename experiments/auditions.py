@@ -1482,6 +1482,13 @@ def main() -> int:
     test_order_rows: list[dict[str, Any]] = []
     cast_rows: list[dict[str, Any]] = []
     render_cache: dict[tuple[str, str, float], dict[str, Any]] = {}
+    clip_cache: AuditionClipCache | None = None
+    legacy_clip_index: dict[tuple[str, str, float, str], Path] = {}
+    previous_base_prompt_hashes: dict[str, str] = {}
+    legacy_cache_compatible = False
+    clip_cache_stats = {"manifest_hits": 0, "legacy_hits": 0, "rendered": 0}
+    worker_script_sha256 = ""
+    engine_wrapper_sha256 = ""
     base_assets: dict[str, dict[str, Any]] = {}
     worker_assets: dict[str, dict[str, Any]] = {}
     prompt_paths: dict[tuple[str, float], Path] = {}
@@ -1506,6 +1513,30 @@ def main() -> int:
         )
         if not actor_ids:
             raise RuntimeError("No auditionable Pocket references are available.")
+
+        # Capture existing prompts before prepare_reference_assets rewrites them.
+        clip_cache = AuditionClipCache(output_dir)
+        previous_audition_rows = (
+            read_csv(output_dir / "auditions.csv")
+            if (output_dir / "auditions.csv").is_file() else []
+        )
+        previous_results: dict[str, Any] = {}
+        previous_results_path = output_dir / "results.json"
+        if previous_results_path.is_file():
+            try:
+                previous_results = json.loads(previous_results_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                previous_results = {}
+        legacy_clip_index = index_legacy_audition_clips(previous_audition_rows, output_dir)
+        previous_worker_versions = (
+            (previous_results.get("pocket_worker") or {}).get("versions")
+            if isinstance(previous_results.get("pocket_worker"), dict) else None
+        )
+        for actor in actor_ids:
+            prior_prompt = output_dir / ".voice_assets" / actor / "pocket_prompt.wav"
+            if prior_prompt.is_file():
+                previous_base_prompt_hashes[actor] = sha256_file(prior_prompt)
+
         base_assets = prepare_reference_assets(
             project_root, actor_ids, output_dir / ".voice_assets", "pocket"
         )
@@ -1542,6 +1573,23 @@ def main() -> int:
         )
         results["pocket_worker"] = worker.info
         results["pause_alignment_status"] = pause_alignment_status
+        legacy_cache_compatible = bool(previous_worker_versions) and (
+            previous_worker_versions == worker.info.get("versions")
+        )
+        worker_script_path = project_root / "voxnovel_tts_worker.py"
+        engine_wrapper_path = project_root / "voxnovel_tts_engine.py"
+        worker_script_sha256 = sha256_file(worker_script_path)
+        engine_wrapper_sha256 = sha256_file(engine_wrapper_path)
+        results["clip_cache"] = {
+            "manifest": ".audition_clip_cache.json",
+            "legacy_auditions_csv_migration": legacy_cache_compatible,
+            "fingerprint_inputs": [
+                "speaker", "voice_actor", "text", "reference_speed",
+                "effective_reference_prompt_sha256", "Pocket/torch versions",
+                "Pocket worker and engine wrapper source hashes",
+            ],
+            "scoring_parameters_invalidate_audio": False,
+        }
 
     def run_candidate_audition(
         speaker: str,
