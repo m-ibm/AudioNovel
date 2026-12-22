@@ -262,12 +262,23 @@ def inspect_worker_environment(project_root: Path, engine: str,
         ),
     }
     try:
-        subprocess.run(
-            [str(interpreter), "-c", import_checks[engine]],
+        import_check_code = import_checks[engine]
+        if engine == "pocket":
+            import_check_code += (
+                "; import json; print(json.dumps({'torch': torch.__version__}))"
+            )
+        import_check = subprocess.run(
+            [str(interpreter), "-c", import_check_code],
             check=True, capture_output=True, text=True,
         )
-    except subprocess.CalledProcessError as exc:
-        detail = (exc.stderr or exc.stdout or str(exc)).strip()
+        if engine == "pocket":
+            runtime_versions = json.loads(import_check.stdout.strip().splitlines()[-1])
+            versions["torch"] = runtime_versions["torch"]
+    except (subprocess.CalledProcessError, IndexError, json.JSONDecodeError) as exc:
+        detail = (
+            (exc.stderr or exc.stdout or str(exc)).strip()
+            if isinstance(exc, subprocess.CalledProcessError) else str(exc)
+        )
         raise RuntimeError(
             f"{engine} worker dependencies failed their import check using "
             f"{interpreter}:\n{detail}\n"
