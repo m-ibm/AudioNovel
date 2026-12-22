@@ -1495,6 +1495,7 @@ def main() -> int:
     previous_base_prompt_hashes: dict[str, str] = {}
     legacy_cache_compatible = False
     clip_cache_stats = {"manifest_hits": 0, "legacy_hits": 0, "rendered": 0}
+    clip_cache_warnings: list[str] = []
     worker_script_sha256 = ""
     engine_wrapper_sha256 = ""
     base_assets: dict[str, dict[str, Any]] = {}
@@ -1540,6 +1541,7 @@ def main() -> int:
             (previous_results.get("pocket_worker") or {}).get("versions")
             if isinstance(previous_results.get("pocket_worker"), dict) else None
         )
+        previous_script_version = previous_results.get("script_version")
         for actor in actor_ids:
             prior_prompt = output_dir / ".voice_assets" / actor / "pocket_prompt.wav"
             if prior_prompt.is_file():
@@ -1581,8 +1583,10 @@ def main() -> int:
         )
         results["pocket_worker"] = worker.info
         results["pause_alignment_status"] = pause_alignment_status
-        legacy_cache_compatible = bool(previous_worker_versions) and (
-            previous_worker_versions == worker.info.get("versions")
+        legacy_cache_compatible = (
+            previous_script_version == 7
+            and bool(previous_worker_versions)
+            and previous_worker_versions == worker.info.get("versions")
         )
         worker_script_path = project_root / "voxnovel_tts_worker.py"
         engine_wrapper_path = project_root / "voxnovel_tts_engine.py"
@@ -1724,7 +1728,9 @@ def main() -> int:
                 reference_speed=speed_value,
                 text=line["text"],
                 prompt_sha256=prompt_sha256,
-                speed_prompt_generator_sha256=speed_prompt_generator_sha256,
+                speed_prompt_generator_sha256=(
+                    speed_prompt_generator_sha256 if speed_value < 0.999 else "not_applicable"
+                ),
                 worker_versions=worker.info.get("versions", {}),
                 worker_script_sha256=worker_script_sha256,
                 engine_wrapper_sha256=engine_wrapper_sha256,
@@ -1803,7 +1809,7 @@ def main() -> int:
                         clip_cache.store(line_fingerprint, output_path)
                     except Exception as cache_exc:
                         record["clip_cache_status"] = "rendered_cache_write_failed"
-                        results.setdefault("warnings", []).append(
+                        clip_cache_warnings.append(
                             f"Could not persist audition clip cache entry for {speaker}/{actor}: "
                             f"{type(cache_exc).__name__}: {cache_exc}"
                         )
@@ -2213,7 +2219,7 @@ def main() -> int:
             record["cast_priorities"] = priorities_for_clip
 
     results["pause_alignment_status"] = pause_alignment_status
-    results["warnings"] = reuse_warnings
+    results["warnings"] = reuse_warnings + clip_cache_warnings
     results["render_cache_entries"] = len(render_cache)
     results["clip_cache_stats"] = dict(clip_cache_stats)
     results["clip_cache_manifest"] = ".audition_clip_cache.json" if args.render else None
