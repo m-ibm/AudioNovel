@@ -22,6 +22,7 @@ from experiments.auditions import (
     pause_alignment_metrics,
     reference_speed_options,
     refresh_speed_wpm_reports,
+    read_csv,
     representative_lines,
     reusable_actor_is_safe,
     score_audition_result,
@@ -30,6 +31,8 @@ from experiments.auditions import (
     select_speaker_rows,
     text_word_boundaries,
     wav_metrics,
+    write_csv,
+    write_json,
     write_outputs,
 )
 from scripts.voice_library.assignment import (
