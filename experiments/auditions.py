@@ -1564,7 +1564,7 @@ def main() -> int:
     legacy_cache_compatible = False
     clip_cache_stats = {
         "manifest_hits": 0, "legacy_hits": 0, "rendered": 0,
-        "analysis_csv_hits": 0, "alignments_computed": 0,
+        "analysis_csv_hits": 0, "alignment_csv_hits": 0, "alignments_computed": 0,
     }
     clip_cache_warnings: list[str] = []
     worker_script_sha256 = ""
@@ -1955,6 +1955,8 @@ def main() -> int:
                     alignment_status = str(prior_analysis.get("pause_alignment_status") or "")
                     alignment_available = bool(prior_analysis.get("alignment_available"))
                 expected_pause = expected_pause_seconds(line["text"])
+                if prior_analysis is not None and prior_analysis.get("alignment_available") and expected_pause > 0:
+                    clip_cache_stats["alignment_csv_hits"] += 1
                 if expected_pause <= 0:
                     alignment = None
                     alignment_status = "no_internal_punctuation"
@@ -2419,7 +2421,8 @@ def main() -> int:
         print(f"Audition clips rendered: {clip_cache_stats['rendered']}")
         print(f"Audition clips reused from manifest: {clip_cache_stats['manifest_hits']}")
         print(f"Audition clips migrated from previous auditions.csv: {clip_cache_stats['legacy_hits']}")
-        print(f"Prior measurements/alignment reused from auditions.csv: {clip_cache_stats['analysis_csv_hits']}")
+        print(f"Prior WAV measurements reused from auditions.csv: {clip_cache_stats['analysis_csv_hits']}")
+        print(f"Prior punctuation alignments reused from auditions.csv: {clip_cache_stats['alignment_csv_hits']}")
         print(f"New word-timestamp alignments computed: {clip_cache_stats['alignments_computed']}")
         print(f"Word-timestamp pause alignment: {pause_alignment_status}")
     for warning in reuse_warnings:
