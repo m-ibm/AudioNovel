@@ -1012,6 +1012,48 @@ def add_candidate_speed_wpm(
             )
 
 
+def refresh_speed_wpm_reports(output_dir: Path) -> tuple[int, int]:
+    """Rebuild per-reference-speed WPM columns from an existing auditions.csv."""
+    auditions_path = output_dir / "auditions.csv"
+    candidate_path = output_dir / "candidate_test_order.csv"
+    cast_path = output_dir / "cast_suggestions.csv"
+    auditions = read_csv(auditions_path)
+    candidates = read_csv(candidate_path)
+    casts = read_csv(cast_path)
+    required = {
+        "cast_priorities", "speaker", "voice_actor", "reference_speed",
+        "text", "duration_seconds", "status",
+    }
+    missing = required - set(auditions[0].keys()) if auditions else required
+    if missing:
+        raise ValueError(f"{auditions_path} is missing required columns: {sorted(missing)}")
+
+    add_candidate_speed_wpm(candidates, auditions)
+    add_candidate_speed_wpm(casts, auditions)
+    speed_columns = [gross_wpm_speed_column(speed) for speed in REFERENCE_SPEED_GRID]
+
+    def rewrite(path: Path, rows: list[dict[str, Any]]) -> None:
+        fields = list(rows[0].keys()) if rows else []
+        fields.extend(column for column in speed_columns if column not in fields)
+        write_csv(path, rows, fields)
+
+    rewrite(candidate_path, candidates)
+    rewrite(cast_path, casts)
+
+    results_path = output_dir / "results.json"
+    if results_path.is_file():
+        results = json.loads(results_path.read_text(encoding="utf-8"))
+        results["candidate_test_order"] = candidates
+        results["cast_suggestions"] = casts
+        results["speed_wpm_refresh"] = {
+            "source": "existing auditions.csv",
+            "rendering_performed": False,
+            "reference_speeds": list(REFERENCE_SPEED_GRID),
+        }
+        write_json(results_path, results)
+    return len(candidates), len(casts)
+
+
 def write_outputs(
     output_dir: Path,
     speaker_rows: list[dict[str, Any]],
@@ -1113,6 +1155,8 @@ def main() -> int:
     parser.add_argument("--pause-asr-model", default="base.en",
                         help="Local faster-whisper model used for punctuation-to-pause alignment (default: base.en).")
     parser.add_argument("--render", action="store_true", help="Generate local Pocket audition WAVs.")
+    parser.add_argument("--refresh-speed-wpm", action="store_true",
+                        help="Rebuild per-reference-speed WPM columns from an existing output directory; does not render WAVs.")
     parser.add_argument("--tts-python", default=None, help="Optional Pocket worker interpreter override.")
     parser.add_argument("--ffmpeg", default="ffmpeg")
     args = parser.parse_args()
@@ -1147,6 +1191,13 @@ def main() -> int:
     registry_path = resolve(args.voice_registry)
     pause_config_path = resolve(args.pause_config)
     output_dir = resolve(args.output_dir)
+    if args.refresh_speed_wpm:
+        if args.render:
+            parser.error("--refresh-speed-wpm cannot be combined with --render.")
+        candidate_count, cast_count = refresh_speed_wpm_reports(output_dir)
+        print(f"Refreshed per-speed WPM for {candidate_count} candidate rows and {cast_count} cast rows.")
+        print(f"Source: {output_dir / 'auditions.csv'} (no WAVs rendered or modified)")
+        return 0
     priorities = ["pace", "acting"]
     global PUNCTUATION_MS
     PUNCTUATION_MS = load_pause_durations(pause_config_path)
