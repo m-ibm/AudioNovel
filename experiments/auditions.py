@@ -10,6 +10,7 @@ import argparse
 import array
 import csv
 import difflib
+import hashlib
 import json
 import math
 import os
@@ -40,7 +41,7 @@ from scripts.voice_library.assignment import (
     speaker_genders,
 )
 
-SCRIPT_VERSION = 7
+SCRIPT_VERSION = 8
 SAMPLE_IDS = [f"B{i:02d}" for i in range(1, 9)]
 CATEGORY_NAMES = {
     "B01": "neutral_narration_paragraph",
@@ -84,6 +85,136 @@ def write_json(path: Path, value: Any) -> None:
     temporary = path.with_suffix(path.suffix + ".tmp")
     temporary.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     temporary.replace(path)
+
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def audition_clip_cache_key(
+    *, speaker: str, voice_actor: str, reference_speed: float, text: str,
+    prompt_sha256: str, worker_versions: dict[str, Any],
+    worker_script_sha256: str, engine_wrapper_sha256: str,
+) -> str:
+    """Fingerprint only inputs that can change the synthesized WAV.
+
+    Pace-band limits and acting weights are intentionally excluded: they change
+    ranking, not audio. The effective voice prompt and TTS runtime/code versions
+    are included so changed references or generators invalidate the cache.
+    """
+    payload = {
+        "engine": "pocket",
+        "speaker": speaker,
+        "voice_actor": voice_actor,
+        "reference_speed": round(float(reference_speed), 2),
+        "text": str(text or "").strip(),
+        "language": "en",
+        "prompt_sha256": prompt_sha256,
+        "worker_versions": worker_versions,
+        "worker_script_sha256": worker_script_sha256,
+        "engine_wrapper_sha256": engine_wrapper_sha256,
+        "pocket_options": {
+            "max_tokens": None,
+            "teacher_force_previous_chunk": False,
+            "frames_after_eos": None,
+        },
+    }
+    encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+
+class AuditionClipCache:
+    """Persistent, integrity-checked cache for already generated Pocket WAVs."""
+
+    def __init__(self, output_dir: Path) -> None:
+        self.output_dir = output_dir.resolve()
+        self.path = self.output_dir / ".audition_clip_cache.json"
+        try:
+            loaded = json.loads(self.path.read_text(encoding="utf-8"))
+            if not isinstance(loaded, dict) or loaded.get("version") != 1:
+                raise ValueError("unsupported clip-cache manifest")
+        except FileNotFoundError:
+            loaded = {}
+        except (OSError, json.JSONDecodeError, ValueError):
+            loaded = {}
+        self.data: dict[str, Any] = loaded
+        self.data.setdefault("version", 1)
+        self.data.setdefault("clips", {})
+        self.data.setdefault("speed_prompt_sources", {})
+
+    def save(self) -> None:
+        write_json(self.path, self.data)
+
+    def lookup(self, fingerprint: str) -> Path | None:
+        entry = self.data["clips"].get(fingerprint)
+        if not isinstance(entry, dict):
+            return None
+        try:
+            relative = Path(str(entry["output_file"]))
+            path = (self.output_dir / relative).resolve()
+            path.relative_to(self.output_dir)
+            if not path.is_file() or sha256_file(path) != entry.get("wav_sha256"):
+                self.data["clips"].pop(fingerprint, None)
+                self.save()
+                return None
+            return path
+        except (KeyError, OSError, ValueError):
+            self.data["clips"].pop(fingerprint, None)
+            self.save()
+            return None
+
+    def store(self, fingerprint: str, wav_path: Path) -> None:
+        resolved = wav_path.resolve()
+        relative = resolved.relative_to(self.output_dir)
+        self.data["clips"][fingerprint] = {
+            "output_file": relative.as_posix(),
+            "wav_sha256": sha256_file(resolved),
+            "size_bytes": resolved.stat().st_size,
+        }
+        self.save()
+
+    def discard(self, fingerprint: str) -> None:
+        if self.data["clips"].pop(fingerprint, None) is not None:
+            self.save()
+
+    def speed_prompt_source(self, key: str) -> str | None:
+        value = self.data["speed_prompt_sources"].get(key)
+        return str(value) if value else None
+
+    def set_speed_prompt_source(self, key: str, source_sha256: str) -> None:
+        self.data["speed_prompt_sources"][key] = source_sha256
+        self.save()
+
+
+def index_legacy_audition_clips(
+    rows: list[dict[str, str]], output_dir: Path,
+) -> dict[tuple[str, str, float, str], Path]:
+    """Index successful clips from pre-cache auditions.csv for one-time migration."""
+    indexed: dict[tuple[str, str, float, str], Path] = {}
+    root = output_dir.resolve()
+    for row in rows:
+        if row.get("status") != "generated":
+            continue
+        try:
+            key = (
+                str(row.get("speaker", "")),
+                str(row.get("voice_actor", "")),
+                round(float(row.get("reference_speed") or 0), 2),
+                str(row.get("text", "")).strip(),
+            )
+            raw_path = Path(str(row.get("output_file", "")))
+            path = (root / raw_path).resolve() if not raw_path.is_absolute() else raw_path.resolve()
+            path.relative_to(root)
+            if key[0] and key[1] and key[3] and path.is_file():
+                indexed.setdefault(key, path)
+        except (OSError, TypeError, ValueError):
+            continue
+    return indexed
 
 
 def words(text: str) -> list[str]:
@@ -1155,6 +1286,8 @@ def main() -> int:
     parser.add_argument("--pause-asr-model", default="base.en",
                         help="Local faster-whisper model used for punctuation-to-pause alignment (default: base.en).")
     parser.add_argument("--render", action="store_true", help="Generate local Pocket audition WAVs.")
+    parser.add_argument("--force-rerender", action="store_true",
+                        help="Ignore previously generated clips and regenerate every requested WAV.")
     parser.add_argument("--refresh-speed-wpm", action="store_true",
                         help="Rebuild per-reference-speed WPM columns from an existing output directory; does not render WAVs.")
     parser.add_argument("--tts-python", default=None, help="Optional Pocket worker interpreter override.")
