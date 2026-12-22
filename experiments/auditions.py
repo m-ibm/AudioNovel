@@ -40,7 +40,7 @@ from scripts.voice_library.assignment import (
     speaker_genders,
 )
 
-SCRIPT_VERSION = 6
+SCRIPT_VERSION = 7
 SAMPLE_IDS = [f"B{i:02d}" for i in range(1, 9)]
 CATEGORY_NAMES = {
     "B01": "neutral_narration_paragraph",
@@ -393,17 +393,23 @@ def order_candidates(
 
 def score_audition_result(
     result: dict[str, Any],
-    target_wpm: float = 155.0,
+    min_target_wpm: float = 155.0,
+    max_target_wpm: float | None = 165.0,
+    acting_weight_percent: float = 50.0,
 ) -> dict[str, Any]:
-    """Return pace, punctuation-acting, and equal-weight composite scores.
+    """Return pace, punctuation-acting, and configurable composite scores.
 
-    Pace is gross-WPM fit against target_wpm using total WAV duration, pauses
-    included. Acting compares word gaps at punctuation boundaries against the
-    configured expected pause, penalizing missed pauses, duration mismatch, and
-    unaligned expected boundaries.
+    Pace receives 100 inside the inclusive acceptable WPM band. Outside the
+    band, the score decreases linearly with relative distance from the nearest
+    boundary. A None maximum means there is no upper WPM limit.
     """
-    if target_wpm <= 0:
-        raise ValueError("target_wpm must be positive")
+    if min_target_wpm <= 0:
+        raise ValueError("min_target_wpm must be positive")
+    if max_target_wpm is not None and max_target_wpm > 0 and max_target_wpm < min_target_wpm:
+        raise ValueError("max_target_wpm must be zero/None or at least min_target_wpm")
+    if not 0.0 <= acting_weight_percent <= 100.0:
+        raise ValueError("acting_weight_percent must be between 0 and 100")
+
     line_metrics = result.get("line_metrics") or []
     total_words = sum(len(words(item.get("text", ""))) for item in line_metrics)
     total_duration = sum(float(item.get("duration_seconds") or 0) for item in line_metrics)
@@ -411,9 +417,18 @@ def score_audition_result(
         pace_score = None
         gross_wpm = None
         pace_error_percent = None
+        pace_band_status = "unmeasured"
     else:
         gross_wpm = total_words * 60.0 / total_duration
-        error_ratio = abs(gross_wpm - target_wpm) / target_wpm
+        if gross_wpm < min_target_wpm:
+            error_ratio = (min_target_wpm - gross_wpm) / min_target_wpm
+            pace_band_status = "below_range"
+        elif max_target_wpm is not None and max_target_wpm > 0 and gross_wpm > max_target_wpm:
+            error_ratio = (gross_wpm - max_target_wpm) / max_target_wpm
+            pace_band_status = "above_range"
+        else:
+            error_ratio = 0.0
+            pace_band_status = "within_range"
         pace_error_percent = error_ratio * 100.0
         pace_score = max(0.0, 100.0 * (1.0 - error_ratio))
 
@@ -459,12 +474,16 @@ def score_audition_result(
         acting_score = statistics.mean(boundary_scores) * acting_coverage
         acting_status = "measured"
 
+    pace_weight_percent = 100.0 - acting_weight_percent
     acting_composite = (
-        0.5 * pace_score + 0.5 * acting_score
+        (pace_weight_percent / 100.0) * pace_score
+        + (acting_weight_percent / 100.0) * acting_score
         if pace_score is not None and acting_score is not None else None
     )
     return {
-        "target_wpm": round(float(target_wpm), 2),
+        "target_wpm_min": round(float(min_target_wpm), 2),
+        "target_wpm_max": round(float(max_target_wpm), 2) if max_target_wpm is not None and max_target_wpm > 0 else None,
+        "pace_band_status": pace_band_status,
         "gross_wpm": round(gross_wpm, 2) if gross_wpm is not None else None,
         "pace_error_percent": round(pace_error_percent, 2) if pace_error_percent is not None else None,
         "pace_score": round(pace_score, 2) if pace_score is not None else None,
@@ -474,6 +493,8 @@ def score_audition_result(
         "acting_aligned_boundaries": aligned_boundaries,
         "acting_unmeasured_boundaries": unmeasured_expected_boundaries,
         "acting_status": acting_status,
+        "acting_weight_percent": round(float(acting_weight_percent), 2),
+        "pace_weight_percent": round(pace_weight_percent, 2),
         "acting_composite_score": round(acting_composite, 2) if acting_composite is not None else None,
         "audition_score": round(pace_score, 2) if pace_score is not None else None,
         "scoring_mode": "pace_gross_wpm",
@@ -488,7 +509,9 @@ def score_for_cast(result: dict[str, Any], cast_priority: str) -> dict[str, Any]
         mode = "pace_gross_wpm"
     elif cast_priority == "acting":
         selected_score = result.get("acting_composite_score")
-        mode = "acting_50_pace_50_punctuation"
+        acting_weight = float(result.get("acting_weight_percent", 50.0))
+        pace_weight = 100.0 - acting_weight
+        mode = f"acting_{acting_weight:g}_pace_{pace_weight:g}_punctuation"
     else:
         raise ValueError(f"Unknown cast scoring mode: {cast_priority}")
     scored["audition_score"] = selected_score
@@ -536,6 +559,11 @@ def select_role_audition_lines(
 
 
 REFERENCE_SPEED_GRID = (1.00, 0.95, 0.90, 0.85, 0.80)
+
+
+def gross_wpm_speed_column(reference_speed: float) -> str:
+    """Return the candidate_test_order column for one measured reference speed."""
+    return f"gross_wpm_{reference_speed:.2f}".replace(".", "_")
 
 
 def reference_speed_options(attempts: int = 5, refine: bool = True) -> list[float]:
@@ -948,6 +976,42 @@ def prepare_speed_prompt(ffmpeg: str, source_prompt: Path, destination: Path, sp
 
 
 
+def add_candidate_speed_wpm(
+    candidate_test_order: list[dict[str, Any]],
+    auditions: list[dict[str, Any]],
+) -> None:
+    """Aggregate per-excerpt durations into candidate WPM at each tested speed."""
+    totals: dict[tuple[str, str, str, float], list[float]] = defaultdict(lambda: [0.0, 0.0])
+    for record in auditions:
+        if str(record.get("status", "")) != "generated":
+            continue
+        try:
+            duration = float(record.get("duration_seconds") or 0)
+            speed = round(float(record.get("reference_speed") or 0), 2)
+        except (TypeError, ValueError):
+            continue
+        if duration <= 0 or speed not in REFERENCE_SPEED_GRID:
+            continue
+        word_count = len(words(str(record.get("text", "") or "")))
+        for priority in str(record.get("cast_priorities", "")).split(";"):
+            priority = priority.strip()
+            if not priority:
+                continue
+            key = (priority, str(record.get("speaker", "")), str(record.get("voice_actor", "")), speed)
+            totals[key][0] += word_count
+            totals[key][1] += duration
+
+    for entry in candidate_test_order:
+        priority = str(entry.get("cast_priority", ""))
+        speaker = str(entry.get("speaker", ""))
+        actor = str(entry.get("voice_actor", ""))
+        for speed in REFERENCE_SPEED_GRID:
+            word_count, duration = totals.get((priority, speaker, actor, speed), (0.0, 0.0))
+            entry[gross_wpm_speed_column(speed)] = (
+                round(word_count * 60.0 / duration, 2) if word_count > 0 and duration > 0 else ""
+            )
+
+
 def write_outputs(
     output_dir: Path,
     speaker_rows: list[dict[str, Any]],
@@ -957,6 +1021,7 @@ def write_outputs(
     casts: list[dict[str, Any]],
     results: dict[str, Any],
 ) -> None:
+    add_candidate_speed_wpm(candidate_test_order, auditions)
     output_dir.mkdir(parents=True, exist_ok=True)
     write_csv(
         output_dir / "speaker_delivery_profiles.csv",
@@ -969,8 +1034,10 @@ def write_outputs(
         "important_role", "sample_line_count", "line_count", "word_count",
         "gender", "test_order", "voice_actor", "candidate_order", "profile_type",
         "source_pool", "assignment_permitted", "usage_status", "user_rating",
+        "target_wpm_min", "target_wpm_max", "acting_weight_percent", "pace_weight_percent",
         "baseline_status", "baseline_gross_wpm", "baseline_score",
         "baseline_pace_score", "baseline_acting_score", "baseline_acting_status",
+        *[gross_wpm_speed_column(speed) for speed in REFERENCE_SPEED_GRID],
         "best_gross_wpm", "best_score", "best_pace_score", "best_acting_score",
         "best_acting_status",
         "best_speed", "speed_refined", "speed_trials",
@@ -981,8 +1048,9 @@ def write_outputs(
         "text", "output_file", "status", "generation_seconds",
         "duration_seconds", "estimated_internal_pause_seconds",
         "expected_internal_pause_seconds", "gross_wpm", "articulation_wpm",
-        "target_wpm", "audition_score", "pace_score", "acting_score",
-        "acting_coverage", "acting_composite_score", "acting_status",
+        "target_wpm_min", "target_wpm_max", "acting_weight_percent", "pace_weight_percent",
+        "audition_score", "pace_score", "acting_score", "acting_coverage",
+        "acting_composite_score", "acting_status",
         "acting_unmeasured_boundaries", "scoring_mode",
         "pause_alignment_status", "pause_alignment_json", "error",
     ])
@@ -993,7 +1061,8 @@ def write_outputs(
         "source_attribution", "source_citation", "assignment_permitted",
         "usage_status", "assignment_kind", "auditioned_for_this_role",
         "audition_score", "pace_score", "acting_score", "acting_composite_score",
-        "acting_coverage", "acting_status", "scoring_mode", "score_source_speaker", "gross_wpm", "target_wpm",
+        "acting_coverage", "acting_status", "scoring_mode", "score_source_speaker", "gross_wpm",
+        "target_wpm_min", "target_wpm_max", "acting_weight_percent", "pace_weight_percent",
         "selected_reference_speed", "reuse_source_speakers",
         "minimum_reuse_chapter_gap", "available_voice_count",
     ])
@@ -1018,8 +1087,12 @@ def main() -> int:
                         help="Limit the number of characters auditioned, choosing the highest line counts first; 0 means all.")
     parser.add_argument("--max-voices-per-character", type=int, default=0,
                         help="Maximum currently-unused, gender-matched voices auditioned per character; 0 means all.")
-    parser.add_argument("--target-wpm", type=float, default=155.0,
-                        help="Target gross WPM measured over the full WAV duration, including pauses (default: 155).")
+    parser.add_argument("--min-target-wpm", "--target-wpm", dest="min_target_wpm", type=float, default=155.0,
+                        help="Minimum acceptable gross WPM; --target-wpm remains an alias (default: 155).")
+    parser.add_argument("--max-target-wpm", type=float, default=165.0,
+                        help="Maximum acceptable gross WPM; 0 disables the upper limit (default: 165).")
+    parser.add_argument("--acting-weight", type=float, default=50.0,
+                        help="Acting share (percent) in the acting-cast composite; pace gets the remainder (default: 50).")
     parser.add_argument("--important-role-percent", type=float, default=1.0,
                         help="Line-share threshold for full audition screening (default: 1.0%%).")
     parser.add_argument("--major-refine-top", type=int, default=3,
@@ -1046,8 +1119,13 @@ def main() -> int:
         parser.error("--max-speakers cannot be negative.")
     if args.max_voices_per_character < 0:
         parser.error("--max-voices-per-character cannot be negative.")
-    if args.target_wpm <= 0:
-        parser.error("--target-wpm must be positive.")
+    if args.min_target_wpm <= 0:
+        parser.error("--min-target-wpm must be positive.")
+    if args.max_target_wpm < 0 or (args.max_target_wpm > 0 and args.max_target_wpm < args.min_target_wpm):
+        parser.error("--max-target-wpm must be 0 (no upper limit) or at least --min-target-wpm.")
+    if not 0.0 <= args.acting_weight <= 100.0:
+        parser.error("--acting-weight must be between 0 and 100.")
+    max_target_wpm = None if args.max_target_wpm == 0 else args.max_target_wpm
     if args.important_role_percent < 0:
         parser.error("--important-role-percent cannot be negative.")
     if args.major_refine_top < 0 or args.minor_refine_top < 0:
@@ -1180,12 +1258,15 @@ def main() -> int:
             "reference controls; provenance status is recorded per voice."
         ),
         "role_gender_counts": dict(role_gender_counts),
-        "cast_policy": "Two independent greedy whole-book casts: pace-only gross-WPM score and 50/50 pace-plus-punctuation acting score.",
-        "target_wpm": args.target_wpm,
+        "cast_policy": "Two independent greedy whole-book casts: pace-only gross-WPM score and a configurable pace-plus-punctuation acting score.",
+        "target_wpm_min": args.min_target_wpm,
+        "target_wpm_max": max_target_wpm,
+        "acting_weight_percent": args.acting_weight,
+        "pace_weight_percent": 100.0 - args.acting_weight,
         "wpm_measurement": "Gross WPM = source words / full WAV duration; pauses are included.",
-        "pace_score_formula": "max(0, 100 * (1 - abs(gross_wpm - target_wpm) / target_wpm)).",
+        "pace_score_formula": "100 inside the inclusive WPM band; outside it, 100 times one minus relative distance from the nearest band edge. A null maximum means no upper limit.",
         "acting_score_formula": "Expected punctuation boundaries are scored by alignment coverage multiplied by the mean of 70% pause-detection strength (linear up to max(80 ms, half the expected pause)) and 30% pause-duration fit; neutral 50 when no internal punctuation exists; unavailable when alignment was not run.",
-        "acting_cast_formula": "0.5 * pace_score + 0.5 * acting_score.",
+        "acting_cast_formula": f"{100.0 - args.acting_weight:g}% * pace_score + {args.acting_weight:g}% * acting_score.",
         "important_role_percent": args.important_role_percent,
         "minor_sample_lines": args.minor_sample_lines,
         "major_refine_top": args.major_refine_top,
@@ -1201,11 +1282,11 @@ def main() -> int:
             "stage_1": "All still-unassigned, gender-matched eligible Pocket references receive a 1.00 baseline for the current role.",
             "important_roles": "At or above the importance threshold: up to five excerpts; the three highest baseline scores get a five-speed comparison.",
             "minor_roles": "Below the threshold: one excerpt by default (optionally two); only the top baseline scorer gets a two-speed comparison.",
-            "cast": "Two independent whole-book casts are assigned in descending role line-count order: pace uses gross-WPM fit; acting uses 50% pace plus 50% punctuation-to-pause alignment.",
+            "cast": f"Two independent whole-book casts are assigned in descending role line-count order: pace uses gross-WPM band fit; acting uses {100.0 - args.acting_weight:g}% pace plus {args.acting_weight:g}% punctuation-to-pause alignment.",
             "reuse": "Voices assigned to important roles are protected from reuse. Only voices assigned to minor roles may be reused, only across non-overlapping chapters, and greatest chapter distance takes precedence. An impossible reuse leaves the role unassigned and emits a warning.",
-            "pace_score": "Gross-WPM fit to target_wpm with all pauses included in clip duration.",
+            "pace_score": "100 inside the configured acceptable gross-WPM band; outside the band, score decreases with relative distance from the nearest boundary.",
             "acting_score": "Expected punctuation boundaries are checked with word timestamps. Boundary score is 70% pause detection plus 30% pause-duration fit, multiplied by alignment coverage.",
-            "acting_cast_score": "50% pace score plus 50% acting score.",
+            "acting_cast_score": f"{100.0 - args.acting_weight:g}% pace score plus {args.acting_weight:g}% acting score.",
             "pause_location_analysis": "faster-whisper word timestamps compare actual gaps after words with source punctuation boundaries.",
         },
     }
@@ -1336,10 +1417,13 @@ def main() -> int:
                                     "aligned_punctuation_boundaries": 0,
                                     "boundaries": [],
                                 }
-            existing.update(score_audition_result(existing, args.target_wpm))
+            existing.update(score_audition_result(existing, args.min_target_wpm, max_target_wpm, args.acting_weight))
             for cached_record in existing["records"]:
                 cached_record.update({
-                    "target_wpm": args.target_wpm,
+                    "target_wpm_min": args.min_target_wpm,
+                    "target_wpm_max": max_target_wpm if max_target_wpm is not None else "",
+                    "acting_weight_percent": args.acting_weight,
+                    "pace_weight_percent": 100.0 - args.acting_weight,
                     "audition_score": existing.get("audition_score", ""),
                     "pace_score": existing.get("pace_score", ""),
                     "acting_score": existing.get("acting_score", ""),
@@ -1472,9 +1556,12 @@ def main() -> int:
             result["expected_pause_seconds"] = round(sum(
                 float(item["expected_internal_pause_seconds"]) for item in line_metrics
             ), 3)
-        result.update(score_audition_result(result, args.target_wpm))
+        result.update(score_audition_result(result, args.min_target_wpm, max_target_wpm, args.acting_weight))
         for record in records:
-            record["target_wpm"] = args.target_wpm
+            record["target_wpm_min"] = args.min_target_wpm
+            record["target_wpm_max"] = max_target_wpm if max_target_wpm is not None else ""
+            record["acting_weight_percent"] = args.acting_weight
+            record["pace_weight_percent"] = 100.0 - args.acting_weight
             record["audition_score"] = result.get("audition_score", "")
             record["pace_score"] = result.get("pace_score", "")
             record["acting_score"] = result.get("acting_score", "")
@@ -1543,6 +1630,10 @@ def main() -> int:
                         "assignment_permitted": candidate.get("assignment_permitted", True),
                         "usage_status": candidate.get("usage_status", ""),
                         "user_rating": candidate.get("user_rating", ""),
+                        "target_wpm_min": args.min_target_wpm,
+                        "target_wpm_max": max_target_wpm if max_target_wpm is not None else "",
+                        "acting_weight_percent": args.acting_weight,
+                        "pace_weight_percent": 100.0 - args.acting_weight,
                         "baseline_status": baseline_by_actor[actor]["status"],
                         "baseline_gross_wpm": baseline_by_actor[actor].get("gross_wpm", ""),
                         "baseline_score": score_for_cast(baseline_by_actor[actor], priority).get("audition_score", ""),
@@ -1556,6 +1647,7 @@ def main() -> int:
                         "best_speed": 1.00,
                         "speed_refined": False,
                         "speed_trials": "1.00",
+                        **{gross_wpm_speed_column(speed): "" for speed in REFERENCE_SPEED_GRID},
                     }
                     test_order_rows.append(entry)
                     order_entry_by_actor[actor] = entry
@@ -1765,7 +1857,10 @@ def main() -> int:
                         else reuse_score_source
                     ),
                     "gross_wpm": selected_result.get("gross_wpm", ""),
-                    "target_wpm": args.target_wpm,
+                    "target_wpm_min": args.min_target_wpm,
+                    "target_wpm_max": max_target_wpm if max_target_wpm is not None else "",
+                    "acting_weight_percent": args.acting_weight,
+                    "pace_weight_percent": 100.0 - args.acting_weight,
                     "selected_reference_speed": selected_result.get("reference_speed", 1.00),
                     "reuse_source_speakers": "; ".join(reuse_source_speakers),
                     "minimum_reuse_chapter_gap": reuse_gap,
@@ -1832,7 +1927,9 @@ def main() -> int:
             f"  Cast ({priority}): {summary['unique_assignments']} unique, "
             f"{summary['reused_assignments']} reused, {summary['unassigned']} unassigned"
         )
-    print(f"Target gross WPM: {args.target_wpm:g}")
+    upper = f"-{max_target_wpm:g}" if max_target_wpm is not None else "+"
+    print(f"Acceptable gross WPM: {args.min_target_wpm:g}{upper}")
+    print(f"Acting cast weights: acting {args.acting_weight:g}%, pace {100.0 - args.acting_weight:g}%")
     print("  Role order: " + " -> ".join(
         f"{speaker} ({speaker_profiles[speaker]['line_count']})"
         for speaker in roles[:5]
