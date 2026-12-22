@@ -117,49 +117,158 @@ def _ffmpeg_path() -> str:
     return value
 
 
-def prepare_reference_assets(project_root: Path, actors: list[str], output_root: Path,
-                             engine: str) -> dict[str, dict[str, Any]]:
-    """Decode references once to 24 kHz mono WAVs for Pocket/OpenVoice."""
+def prepare_reference_assets(
+    project_root: Path,
+    actors: list[str],
+    output_root: Path,
+    engine: str,
+    cache: dict[str, Any] | None = None,
+    cache_stats: dict[str, int] | None = None,
+) -> dict[str, dict[str, Any]]:
+    """Normalize voice references, reusing verified outputs when source files are unchanged.
+
+    The optional cache is caller-owned. The audition tool supplies its existing
+    clip-cache manifest here, so this does not create another cache file.
+    """
     if engine not in {"pocket", "openvoice"}:
         return {}
     ffmpeg = _ffmpeg_path()
     output_root.mkdir(parents=True, exist_ok=True)
     assets: dict[str, dict[str, Any]] = {}
+    if cache_stats is not None:
+        cache_stats.update({
+            "normalized_refs_reused": 0,
+            "normalized_refs_created": 0,
+            "prompts_reused": 0,
+            "prompts_created": 0,
+        })
+
+    def valid_normalized_wav(path: Path) -> bool:
+        try:
+            with wave.open(str(path), "rb") as wav:
+                return (
+                    wav.getnchannels() == 1
+                    and wav.getsampwidth() == 2
+                    and wav.getframerate() == 24000
+                    and wav.getnframes() > 0
+                )
+        except (OSError, wave.Error):
+            return False
+
     for actor in actors:
         source_files = actor_reference_files(project_root, actor)
         actor_dir = output_root / actor
         actor_dir.mkdir(parents=True, exist_ok=True)
+        previous = cache.get(actor, {}) if isinstance(cache, dict) else {}
+        if not isinstance(previous, dict):
+            previous = {}
+
+        source_hashes = [
+            {"path": str(source.resolve()), "sha256": sha256_file(source)}
+            for source in source_files
+        ]
+        same_sources = previous.get("reference_hashes") == source_hashes
+        prior_normalized = previous.get("normalized_hashes")
         normalized: list[Path] = []
-        hashes: list[dict[str, str]] = []
+        normalized_hashes: list[dict[str, str]] = []
+        all_reused = True
+
         for index, source in enumerate(source_files, start=1):
             target = actor_dir / f"ref_{index:02d}.wav"
-            subprocess.run(
-                [ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
-                 "-i", str(source), "-ac", "1", "-ar", "24000", "-c:a", "pcm_s16le", str(target)],
-                check=True,
+            prior_entry = (
+                prior_normalized[index - 1]
+                if isinstance(prior_normalized, list) and len(prior_normalized) >= index
+                and isinstance(prior_normalized[index - 1], dict)
+                else {}
             )
+            can_reuse_from_manifest = (
+                same_sources
+                and prior_entry.get("path") == target.name
+                and target.is_file()
+                and valid_normalized_wav(target)
+                and sha256_file(target) == prior_entry.get("sha256")
+            )
+            # One-time migration for pre-cache directories: generated outputs
+            # are newer than their source audio files.
+            can_reuse_legacy = (
+                not previous.get("reference_hashes")
+                and target.is_file()
+                and valid_normalized_wav(target)
+                and target.stat().st_mtime_ns >= source.stat().st_mtime_ns
+            )
+            if can_reuse_from_manifest or can_reuse_legacy:
+                normalized_hash = sha256_file(target)
+                if cache_stats is not None:
+                    cache_stats["normalized_refs_reused"] += 1
+            else:
+                all_reused = False
+                subprocess.run(
+                    [ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
+                     "-i", str(source), "-ac", "1", "-ar", "24000", "-c:a", "pcm_s16le", str(target)],
+                    check=True,
+                )
+                if not valid_normalized_wav(target):
+                    raise RuntimeError(f"FFmpeg produced an invalid normalized reference: {target}")
+                normalized_hash = sha256_file(target)
+                if cache_stats is not None:
+                    cache_stats["normalized_refs_created"] += 1
+
             normalized.append(target)
-            hashes.append({"path": source.name, "sha256": sha256_file(source)})
+            normalized_hashes.append({"path": target.name, "sha256": normalized_hash})
 
         actor_asset: dict[str, Any] = {
             "reference_files": [str(path.resolve()) for path in normalized],
-            "reference_hashes": hashes,
+            "reference_hashes": source_hashes,
+        }
+        next_cache_entry: dict[str, Any] = {
+            "reference_hashes": source_hashes,
+            "normalized_hashes": normalized_hashes,
         }
         if engine == "pocket":
             composite = actor_dir / "pocket_prompt.wav"
-            with wave.open(str(composite), "wb") as output:
-                output.setnchannels(1)
-                output.setsampwidth(2)
-                output.setframerate(24000)
-                for index, path in enumerate(normalized):
-                    if index:
-                        output.writeframes(b"\x00\x00" * int(24000 * 0.35))
-                    with wave.open(str(path), "rb") as source:
-                        if (source.getnchannels(), source.getsampwidth(), source.getframerate()) != (1, 2, 24000):
-                            raise RuntimeError(f"Normalized voice reference has unexpected format: {path}")
-                        output.writeframes(source.readframes(source.getnframes()))
+            prior_prompt_sha = previous.get("pocket_prompt_sha256")
+            can_reuse_prompt = (
+                all_reused
+                and composite.is_file()
+                and valid_normalized_wav(composite)
+                and (
+                    (same_sources and prior_prompt_sha
+                     and sha256_file(composite) == prior_prompt_sha)
+                    or (
+                        not previous.get("reference_hashes")
+                        and composite.stat().st_mtime_ns >= max(
+                            (path.stat().st_mtime_ns for path in normalized),
+                            default=0,
+                        )
+                    )
+                )
+            )
+            if can_reuse_prompt:
+                prompt_sha = sha256_file(composite)
+                if cache_stats is not None:
+                    cache_stats["prompts_reused"] += 1
+            else:
+                with wave.open(str(composite), "wb") as output:
+                    output.setnchannels(1)
+                    output.setsampwidth(2)
+                    output.setframerate(24000)
+                    for index, path in enumerate(normalized):
+                        if index:
+                            output.writeframes(b"\\x00\\x00" * int(24000 * 0.35))
+                        with wave.open(str(path), "rb") as source:
+                            if (source.getnchannels(), source.getsampwidth(), source.getframerate()) != (1, 2, 24000):
+                                raise RuntimeError(f"Normalized voice reference has unexpected format: {path}")
+                            output.writeframes(source.readframes(source.getnframes()))
+                prompt_sha = sha256_file(composite)
+                if cache_stats is not None:
+                    cache_stats["prompts_created"] += 1
             actor_asset["pocket_prompt"] = str(composite.resolve())
+            next_cache_entry["pocket_prompt_sha256"] = prompt_sha
+
         assets[actor] = actor_asset
+        if isinstance(cache, dict):
+            cache[actor] = next_cache_entry
+
     return assets
 
 
