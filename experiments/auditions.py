@@ -1226,6 +1226,7 @@ def write_outputs(
         "audition_score", "pace_score", "acting_score", "acting_coverage",
         "acting_composite_score", "acting_status",
         "acting_unmeasured_boundaries", "scoring_mode",
+        "clip_cache_key", "clip_cache_status",
         "pause_alignment_status", "pause_alignment_json", "error",
     ])
     write_csv(output_dir / "cast_suggestions.csv", casts, [
@@ -1304,6 +1305,8 @@ def main() -> int:
         parser.error("--max-target-wpm must be 0 (no upper limit) or at least --min-target-wpm.")
     if not 0.0 <= args.acting_weight <= 100.0:
         parser.error("--acting-weight must be between 0 and 100.")
+    if args.force_rerender and not args.render:
+        parser.error("--force-rerender requires --render.")
     max_target_wpm = None if args.max_target_wpm == 0 else args.max_target_wpm
     if args.important_role_percent < 0:
         parser.error("--important-role-percent cannot be negative.")
@@ -2192,6 +2195,8 @@ def main() -> int:
     results["pause_alignment_status"] = pause_alignment_status
     results["warnings"] = reuse_warnings
     results["render_cache_entries"] = len(render_cache)
+    results["clip_cache_stats"] = dict(clip_cache_stats)
+    results["clip_cache_manifest"] = ".audition_clip_cache.json" if args.render else None
     results["candidate_test_order_count"] = len(test_order_rows)
     results["cast_suggestion_count"] = len(cast_rows)
     results["representative_lines"] = selected_lines
@@ -2230,7 +2235,9 @@ def main() -> int:
     if not args.render:
         print("Rendering: disabled (cast suggestions and audition order only)")
     else:
-        print(f"Rendering: enabled; {len(audition_rows)} WAVs generated or attempted")
+        print(f"Audition clips rendered: {clip_cache_stats['rendered']}")
+        print(f"Audition clips reused from manifest: {clip_cache_stats['manifest_hits']}")
+        print(f"Audition clips migrated from previous auditions.csv: {clip_cache_stats['legacy_hits']}")
         print(f"Word-timestamp pause alignment: {pause_alignment_status}")
     for warning in reuse_warnings:
         print(warning, file=sys.stderr)
