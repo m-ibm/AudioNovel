@@ -1971,7 +1971,7 @@ def main() -> int:
                     elif (
                         legacy_cache_compatible
                         and previous_base_prompt_hashes.get(actor)
-                        == sha256_file(Path(base_assets[actor]["pocket_prompt"]))
+                        == base_prompt_sha256(actor)
                     ):
                         legacy_key = (
                             speaker, actor, round(float(speed_value), 2), line["text"].strip()
