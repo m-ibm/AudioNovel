@@ -1622,7 +1622,8 @@ def main() -> int:
         if not actor_ids:
             raise RuntimeError("No auditionable Pocket references are available.")
 
-        # Capture existing prompts before prepare_reference_assets rewrites them.
+        # Read the prior outputs and cache before preparing references, so
+        # cached WAV metrics and reference prompts can be reused in place.
         clip_cache = AuditionClipCache(output_dir)
         previous_audition_rows = (
             read_csv(output_dir / "auditions.csv")
