@@ -11,6 +11,7 @@ from types import ModuleType, SimpleNamespace
 from unittest.mock import patch
 
 from experiments.auditions import (
+    add_candidate_speed_wpm,
     analyze_speakers,
     audition_profiles,
     chapter_distance,
@@ -172,20 +173,31 @@ class CharacterVoiceFitTests(unittest.TestCase):
             ["train-original", "vctk-8", "vctk-9"],
         )
 
-    def test_score_uses_full_duration_and_target_wpm(self) -> None:
-        exact_duration = 4 * 60.0 / 155.0
-        exact = score_audition_result({
-            "line_metrics": [{"text": "One two three four.", "duration_seconds": exact_duration}]
-        })
-        self.assertAlmostEqual(exact["gross_wpm"], 155.0, places=3)
-        self.assertAlmostEqual(exact["audition_score"], 100.0, places=2)
+    def test_score_uses_full_duration_and_acceptable_wpm_band(self) -> None:
+        def score_at(wpm, max_wpm=165.0):
+            duration = 4 * 60.0 / wpm
+            return score_audition_result({
+                "line_metrics": [{"text": "One two three four.", "duration_seconds": duration}]
+            }, max_target_wpm=max_wpm)
 
-        slower_duration = 4 * 60.0 / 140.0
-        slower = score_audition_result({
-            "line_metrics": [{"text": "One two three four.", "duration_seconds": slower_duration}]
-        })
+        for in_band_wpm in (155.0, 160.0, 165.0):
+            result = score_at(in_band_wpm)
+            self.assertAlmostEqual(result["gross_wpm"], in_band_wpm, places=2)
+            self.assertEqual(result["pace_score"], 100.0)
+            self.assertEqual(result["pace_band_status"], "within_range")
+
+        slower = score_at(140.0)
         self.assertAlmostEqual(slower["gross_wpm"], 140.0, places=2)
         self.assertAlmostEqual(slower["pace_score"], 100.0 * (1.0 - 15.0 / 155.0), places=2)
+        self.assertEqual(slower["pace_band_status"], "below_range")
+
+        faster = score_at(170.0)
+        self.assertAlmostEqual(faster["pace_score"], 100.0 * (1.0 - 5.0 / 165.0), places=2)
+        self.assertEqual(faster["pace_band_status"], "above_range")
+
+        no_upper_limit = score_at(190.0, max_wpm=None)
+        self.assertEqual(no_upper_limit["pace_score"], 100.0)
+        self.assertIsNone(no_upper_limit["target_wpm_max"])
 
     def test_acting_cast_uses_equal_pace_and_punctuation_weights(self) -> None:
         result = score_audition_result({
@@ -207,6 +219,25 @@ class CharacterVoiceFitTests(unittest.TestCase):
         self.assertEqual(result["acting_composite_score"], 75.0)
         self.assertEqual(score_for_cast(result, "pace")["audition_score"], 100.0)
         self.assertEqual(score_for_cast(result, "acting")["audition_score"], 75.0)
+
+        acting_weighted = score_audition_result({
+            "line_metrics": [{
+                "text": "Wait, stop; now.",
+                "duration_seconds": 3 * 60.0 / 155.0,
+                "pause_alignment": {
+                    "expected_punctuation_boundaries": 2,
+                    "aligned_punctuation_boundaries": 2,
+                    "boundaries": [
+                        {"expected_pause_ms": 180, "actual_pause_ms": 180, "pause_detected": True},
+                        {"expected_pause_ms": 240, "actual_pause_ms": 0, "pause_detected": False},
+                    ],
+                },
+            }]
+        }, acting_weight_percent=70.0)
+        self.assertEqual(acting_weighted["acting_weight_percent"], 70.0)
+        self.assertEqual(acting_weighted["pace_weight_percent"], 30.0)
+        self.assertEqual(acting_weighted["acting_composite_score"], 65.0)
+        self.assertEqual(score_for_cast(acting_weighted, "acting")["audition_score"], 65.0)
 
     def test_acting_detection_strength_is_continuous_below_pause_threshold(self) -> None:
         result = score_audition_result({
@@ -501,6 +532,31 @@ class CharacterVoiceFitTests(unittest.TestCase):
             self.assertGreaterEqual(measured["estimated_internal_pause_seconds"], 0.20)
             self.assertLessEqual(measured["estimated_internal_pause_seconds"], 0.30)
             self.assertGreater(measured["gross_wpm"], 0)
+
+    def test_candidate_speed_wpm_aggregates_existing_audition_rows(self) -> None:
+        entries = [
+            {"cast_priority": "pace", "speaker": "Narrator", "voice_actor": "vctk-p292"},
+            {"cast_priority": "acting", "speaker": "Narrator", "voice_actor": "vctk-p292"},
+        ]
+        auditions = [
+            {
+                "cast_priorities": "pace;acting", "speaker": "Narrator",
+                "voice_actor": "vctk-p292", "reference_speed": 1.0,
+                "text": "One two three four.", "duration_seconds": 2.0,
+                "status": "generated",
+            },
+            {
+                "cast_priorities": "pace;acting", "speaker": "Narrator",
+                "voice_actor": "vctk-p292", "reference_speed": 0.95,
+                "text": "One two.", "duration_seconds": 1.0,
+                "status": "generated",
+            },
+        ]
+        add_candidate_speed_wpm(entries, auditions)
+        for entry in entries:
+            self.assertEqual(entry["gross_wpm_1_00"], 120.0)
+            self.assertEqual(entry["gross_wpm_0_95"], 120.0)
+            self.assertEqual(entry["gross_wpm_0_90"], "")
 
     def test_outputs_keep_both_score_based_cast_suggestions(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
