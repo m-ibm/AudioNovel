@@ -1596,6 +1596,8 @@ def main() -> int:
     base_assets: dict[str, dict[str, Any]] = {}
     worker_assets: dict[str, dict[str, Any]] = {}
     prompt_paths: dict[tuple[str, float], Path] = {}
+    prompt_sha256_cache: dict[tuple[str, float], str] = {}
+    base_prompt_sha256_cache: dict[str, str] = {}
     worker = None
     pause_aligner = None
     pause_alignment_status = "not_rendered"
@@ -1642,7 +1644,26 @@ def main() -> int:
             if isinstance(previous_results.get("pocket_worker"), dict) else None
         )
         previous_script_version = previous_results.get("script_version")
-        for actor in actor_ids:
+        # Only hash a prior base prompt when an existing speed reference lacks
+        # cache metadata and needs the guarded legacy migration check.
+        legacy_speed_prompt_actors = {
+            actor for actor in actor_ids
+            if any(
+                not math.isclose(speed_value, 1.00, abs_tol=0.001)
+                and (
+                    output_dir / ".speed_refs" / actor
+                    / f"reference_{int(round(speed_value * 100)):03d}.wav"
+                ).is_file()
+                and clip_cache.speed_prompt_source(f"{actor}|{speed_value:.2f}") is None
+                for speed_value in REFERENCE_SPEED_GRID
+            )
+        }
+        if legacy_speed_prompt_actors:
+            print(
+                f"Checking legacy speed-reference metadata for {len(legacy_speed_prompt_actors)} voices...",
+                flush=True,
+            )
+        for actor in legacy_speed_prompt_actors:
             prior_prompt = output_dir / ".voice_assets" / actor / "pocket_prompt.wav"
             if prior_prompt.is_file():
                 previous_base_prompt_hashes[actor] = sha256_file(prior_prompt)
