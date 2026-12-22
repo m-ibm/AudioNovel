@@ -1945,6 +1945,7 @@ def main() -> int:
                 alignment: dict[str, Any] | None = None
                 alignment_status = "not_checked"
                 alignment_available = False
+                alignment_error = ""
                 if prior_analysis is not None:
                     alignment = prior_analysis.get("pause_alignment")
                     alignment_status = str(prior_analysis.get("pause_alignment_status") or "")
@@ -1964,13 +1965,17 @@ def main() -> int:
                         alignment_available = True
                     except Exception as exc:
                         alignment_status = f"error:{type(exc).__name__}"
-                        alignment = {"error": str(exc)}
+                        alignment_error = str(exc)
+                        alignment = None
                 elif not pause_check and alignment_status in {"", "not_checked"}:
                     alignment_status = "not_requested_for_initial_screen"
 
                 record["pause_alignment_status"] = alignment_status
                 record["pause_alignment_json"] = (
-                    json.dumps(alignment, ensure_ascii=False) if alignment is not None else ""
+                    json.dumps({"error": alignment_error}, ensure_ascii=False)
+                    if alignment_error else (
+                        json.dumps(alignment, ensure_ascii=False) if alignment is not None else ""
+                    )
                 )
                 if pause_check and alignment is None and expected_pause > 0:
                     expected_count = sum(
