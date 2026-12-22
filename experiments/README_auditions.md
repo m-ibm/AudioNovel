@@ -62,7 +62,7 @@ The acting cast defaults to **50% acting / 50% pace**. Change this with `--actin
 
 For each candidate, the best score among its baseline and tested speed variants is retained. Ties prefer the speed closest to the original reference (`1.00`), then a stable actor-ID order. Each cast independently assigns the highest-scoring available candidate to the current role, then removes that actor from that cast's unused pool. The two casts may assign the same voice to different roles.
 
-The `candidate_test_order.csv` report includes aggregate gross WPM columns `gross_wpm_1_00`, `gross_wpm_0_95`, etc. Each is computed from the existing per-excerpt text and duration measurements at that reference speed (total words divided by total seconds), not by averaging per-line WPM and not by generating additional WAVs. The `auditions.csv` file also retains per-excerpt WPM and reference-speed values.
+Both `candidate_test_order.csv` and `cast_suggestions.csv` include aggregate gross WPM columns `gross_wpm_1_00`, `gross_wpm_0_95`, etc. Each is computed from the existing per-excerpt text and duration measurements at that reference speed (total words divided by total seconds), not by averaging per-line WPM and not by generating additional WAVs. The `auditions.csv` file also retains per-excerpt WPM and reference-speed values. For a reused voice, the per-speed fields remain blank when that voice was not auditioned for the reused role.
 
 These are automatic pace-and-pause-fit measures, not subjective measures of timbre or expressiveness. Punctuation alignment uses local Faster-Whisper word timestamps and can be imperfect; unmatched boundaries are penalized through coverage. Gross WPM includes all pauses in the total clip duration.
 ## Reusing voices for minor roles
