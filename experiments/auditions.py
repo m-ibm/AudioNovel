@@ -97,6 +97,13 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def existing_audition_wav(path: Path, *, force_rerender: bool = False) -> Path | None:
+    """Reuse the exact requested WAV path; existence takes precedence over cache metadata."""
+    if not force_rerender and path.is_file():
+        return path
+    return None
+
+
 def audition_clip_cache_key(
     *, speaker: str, voice_actor: str, reference_speed: float, text: str,
     prompt_sha256: str, speed_prompt_generator_sha256: str,
@@ -1584,7 +1591,7 @@ def main() -> int:
     previous_analysis_index: dict[tuple[str, str, float, str, str], dict[str, Any]] = {}
     legacy_cache_compatible = False
     clip_cache_stats = {
-        "manifest_hits": 0, "legacy_hits": 0, "rendered": 0,
+        "existing_path_hits": 0, "manifest_hits": 0, "legacy_hits": 0, "rendered": 0,
         "analysis_csv_hits": 0, "alignment_csv_hits": 0, "alignments_computed": 0,
     }
     clip_cache_warnings: list[str] = []
@@ -1923,27 +1930,38 @@ def main() -> int:
         lines = selected_lines[speaker]
         line_metrics: list[dict[str, Any]] = []
         records: list[dict[str, Any]] = []
-        prompt_path = ensure_speed_prompt(actor, float(speed_value))
-        prompt_sha256 = effective_prompt_sha256(actor, speed_value, prompt_path)
+        # Do not prepare/hash a speed prompt unless at least one requested clip
+        # is absent and therefore genuinely needs either manifest lookup or synthesis.
+        prompt_path: Path | None = None
+        prompt_sha256: str | None = None
         synthetic_actor = f"{actor}__tempo_{int(round(speed_value * 100)):03d}"
         for line in lines:
             output_path = (
                 output_dir / "auditions" / safe_name(speaker) / actor /
                 f"tempo_{speed_value:.2f}" / f"{line['line_id']}.wav"
             )
-            line_fingerprint = audition_clip_cache_key(
-                speaker=speaker,
-                voice_actor=actor,
-                reference_speed=speed_value,
-                text=line["text"],
-                prompt_sha256=prompt_sha256,
-                speed_prompt_generator_sha256=(
-                    speed_prompt_generator_sha256 if speed_value < 0.999 else "not_applicable"
-                ),
-                worker_versions=worker_versions,
-                worker_script_sha256=worker_script_sha256,
-                engine_wrapper_sha256=engine_wrapper_sha256,
+            cached_path = existing_audition_wav(
+                output_path, force_rerender=args.force_rerender
             )
+            cache_status = "reused_existing_path" if cached_path is not None else "rendered"
+            line_fingerprint = ""
+            if cached_path is None:
+                if prompt_path is None:
+                    prompt_path = ensure_speed_prompt(actor, float(speed_value))
+                    prompt_sha256 = effective_prompt_sha256(actor, speed_value, prompt_path)
+                line_fingerprint = audition_clip_cache_key(
+                    speaker=speaker,
+                    voice_actor=actor,
+                    reference_speed=speed_value,
+                    text=line["text"],
+                    prompt_sha256=prompt_sha256 or "",
+                    speed_prompt_generator_sha256=(
+                        speed_prompt_generator_sha256 if speed_value < 0.999 else "not_applicable"
+                    ),
+                    worker_versions=worker_versions,
+                    worker_script_sha256=worker_script_sha256,
+                    engine_wrapper_sha256=engine_wrapper_sha256,
+                )
             record: dict[str, Any] = {
                 "speaker": speaker,
                 "cast_priorities": cast_priority,
@@ -1962,9 +1980,7 @@ def main() -> int:
                 "pause_alignment_json": "",
             }
             try:
-                cached_path: Path | None = None
-                cache_status = "rendered"
-                if clip_cache is not None and not args.force_rerender:
+                if cached_path is None and clip_cache is not None and not args.force_rerender:
                     cached_path = clip_cache.lookup(line_fingerprint)
                     if cached_path is not None:
                         cache_status = "reused_manifest"
@@ -1997,7 +2013,9 @@ def main() -> int:
                             clip_cache_stats["analysis_csv_hits"] += 1
                         else:
                             measured = wav_metrics(output_path, line["text"])
-                        if cache_status == "reused_manifest":
+                        if cache_status == "reused_existing_path":
+                            clip_cache_stats["existing_path_hits"] += 1
+                        elif cache_status == "reused_manifest":
                             clip_cache_stats["manifest_hits"] += 1
                         elif cache_status == "reused_previous_auditions_csv":
                             clip_cache_stats["legacy_hits"] += 1
@@ -2514,6 +2532,7 @@ def main() -> int:
         print("Rendering: disabled (cast suggestions and audition order only)")
     else:
         print(f"Audition clips rendered: {clip_cache_stats['rendered']}")
+        print(f"Audition clips reused from existing output paths: {clip_cache_stats['existing_path_hits']}")
         print(f"Audition clips reused from manifest: {clip_cache_stats['manifest_hits']}")
         print(f"Audition clips migrated from previous auditions.csv: {clip_cache_stats['legacy_hits']}")
         print(f"Prior WAV measurements reused from auditions.csv: {clip_cache_stats['analysis_csv_hits']}")
