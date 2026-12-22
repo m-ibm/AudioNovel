@@ -125,10 +125,10 @@ def prepare_reference_assets(
     cache: dict[str, Any] | None = None,
     cache_stats: dict[str, int] | None = None,
 ) -> dict[str, dict[str, Any]]:
-    """Normalize voice references, reusing verified outputs when source files are unchanged.
+    """Normalize voice references, reusing verified outputs for unchanged sources.
 
-    The optional cache is caller-owned. The audition tool supplies its existing
-    clip-cache manifest here, so this does not create another cache file.
+    The optional cache is caller-owned. The audition tool places this metadata
+    inside its existing clip-cache manifest, so no additional cache file is used.
     """
     if engine not in {"pocket", "openvoice"}:
         return {}
@@ -163,41 +163,72 @@ def prepare_reference_assets(
         if not isinstance(previous, dict):
             previous = {}
 
-        source_hashes = [
-            {"path": str(source.resolve()), "sha256": sha256_file(source)}
-            for source in source_files
-        ]
-        same_sources = previous.get("reference_hashes") == source_hashes
+        prior_sources = previous.get("reference_hashes")
+        source_hashes: list[dict[str, Any]] = []
+        for index, source in enumerate(source_files):
+            stat = source.stat()
+            prior = (
+                prior_sources[index]
+                if isinstance(prior_sources, list) and len(prior_sources) > index
+                and isinstance(prior_sources[index], dict)
+                else {}
+            )
+            unchanged = (
+                prior.get("path") == str(source.resolve())
+                and prior.get("size_bytes") == stat.st_size
+                and prior.get("mtime_ns") == stat.st_mtime_ns
+                and prior.get("sha256")
+            )
+            source_hashes.append({
+                "path": str(source.resolve()),
+                "sha256": str(prior["sha256"]) if unchanged else sha256_file(source),
+                "size_bytes": stat.st_size,
+                "mtime_ns": stat.st_mtime_ns,
+            })
+        same_sources = prior_sources == source_hashes
+
         prior_normalized = previous.get("normalized_hashes")
         normalized: list[Path] = []
-        normalized_hashes: list[dict[str, str]] = []
+        normalized_hashes: list[dict[str, Any]] = []
         all_reused = True
-
         for index, source in enumerate(source_files, start=1):
             target = actor_dir / f"ref_{index:02d}.wav"
-            prior_entry = (
+            prior = (
                 prior_normalized[index - 1]
                 if isinstance(prior_normalized, list) and len(prior_normalized) >= index
                 and isinstance(prior_normalized[index - 1], dict)
                 else {}
             )
+            target_stat = target.stat() if target.is_file() else None
+            stat_matches = (
+                target_stat is not None
+                and prior.get("size_bytes") == target_stat.st_size
+                and prior.get("mtime_ns") == target_stat.st_mtime_ns
+            )
+            hash_matches = (
+                target_stat is not None
+                and (stat_matches or sha256_file(target) == prior.get("sha256"))
+            )
             can_reuse_from_manifest = (
                 same_sources
-                and prior_entry.get("path") == target.name
-                and target.is_file()
+                and prior.get("path") == target.name
+                and hash_matches
                 and valid_normalized_wav(target)
-                and sha256_file(target) == prior_entry.get("sha256")
             )
-            # One-time migration for pre-cache directories: generated outputs
-            # are newer than their source audio files.
+            # One-time migration for outputs created before the asset metadata:
+            # their normalized WAVs must be newer than the source audio.
             can_reuse_legacy = (
-                not previous.get("reference_hashes")
-                and target.is_file()
+                not prior_sources
+                and target_stat is not None
                 and valid_normalized_wav(target)
-                and target.stat().st_mtime_ns >= source.stat().st_mtime_ns
+                and target_stat.st_mtime_ns >= source.stat().st_mtime_ns
             )
+
             if can_reuse_from_manifest or can_reuse_legacy:
-                normalized_hash = sha256_file(target)
+                normalized_hash = (
+                    str(prior["sha256"]) if can_reuse_from_manifest and stat_matches
+                    else sha256_file(target)
+                )
                 if cache_stats is not None:
                     cache_stats["normalized_refs_reused"] += 1
             else:
@@ -210,11 +241,18 @@ def prepare_reference_assets(
                 if not valid_normalized_wav(target):
                     raise RuntimeError(f"FFmpeg produced an invalid normalized reference: {target}")
                 normalized_hash = sha256_file(target)
+                target_stat = target.stat()
                 if cache_stats is not None:
                     cache_stats["normalized_refs_created"] += 1
 
+            target_stat = target.stat()
             normalized.append(target)
-            normalized_hashes.append({"path": target.name, "sha256": normalized_hash})
+            normalized_hashes.append({
+                "path": target.name,
+                "sha256": normalized_hash,
+                "size_bytes": target_stat.st_size,
+                "mtime_ns": target_stat.st_mtime_ns,
+            })
 
         actor_asset: dict[str, Any] = {
             "reference_files": [str(path.resolve()) for path in normalized],
@@ -227,16 +265,23 @@ def prepare_reference_assets(
         if engine == "pocket":
             composite = actor_dir / "pocket_prompt.wav"
             prior_prompt_sha = previous.get("pocket_prompt_sha256")
+            composite_stat = composite.stat() if composite.is_file() else None
+            prompt_stat_matches = (
+                composite_stat is not None
+                and previous.get("pocket_prompt_size_bytes") == composite_stat.st_size
+                and previous.get("pocket_prompt_mtime_ns") == composite_stat.st_mtime_ns
+            )
             can_reuse_prompt = (
                 all_reused
-                and composite.is_file()
+                and composite_stat is not None
                 and valid_normalized_wav(composite)
                 and (
-                    (same_sources and prior_prompt_sha
-                     and sha256_file(composite) == prior_prompt_sha)
+                    (same_sources and prior_prompt_sha and (
+                        prompt_stat_matches or sha256_file(composite) == prior_prompt_sha
+                    ))
                     or (
-                        not previous.get("reference_hashes")
-                        and composite.stat().st_mtime_ns >= max(
+                        not prior_sources
+                        and composite_stat.st_mtime_ns >= max(
                             (path.stat().st_mtime_ns for path in normalized),
                             default=0,
                         )
@@ -244,7 +289,10 @@ def prepare_reference_assets(
                 )
             )
             if can_reuse_prompt:
-                prompt_sha = sha256_file(composite)
+                prompt_sha = (
+                    str(prior_prompt_sha) if same_sources and prompt_stat_matches
+                    else sha256_file(composite)
+                )
                 if cache_stats is not None:
                     cache_stats["prompts_reused"] += 1
             else:
@@ -262,8 +310,11 @@ def prepare_reference_assets(
                 prompt_sha = sha256_file(composite)
                 if cache_stats is not None:
                     cache_stats["prompts_created"] += 1
+            composite_stat = composite.stat()
             actor_asset["pocket_prompt"] = str(composite.resolve())
             next_cache_entry["pocket_prompt_sha256"] = prompt_sha
+            next_cache_entry["pocket_prompt_size_bytes"] = composite_stat.st_size
+            next_cache_entry["pocket_prompt_mtime_ns"] = composite_stat.st_mtime_ns
 
         assets[actor] = actor_asset
         if isinstance(cache, dict):
