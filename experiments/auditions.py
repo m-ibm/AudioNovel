@@ -1766,9 +1766,13 @@ def main() -> int:
                         if record.get("pause_alignment_status") == "not_requested_for_initial_screen":
                             record["pause_alignment_status"] = "no_internal_punctuation"
                         continue
-                    if record.get("pause_alignment_status") in {
-                        "not_checked", "unavailable", "not_requested_for_initial_screen"
-                    }:
+                    previous_alignment_status = str(record.get("pause_alignment_status") or "")
+                    if (
+                        previous_alignment_status in {
+                            "not_checked", "unavailable", "not_requested_for_initial_screen"
+                        }
+                        or previous_alignment_status.startswith("error:")
+                    ):
                         try:
                             aligned = pause_alignment_metrics(
                                 get_pause_aligner(),
