@@ -42,7 +42,7 @@ from scripts.voice_library.assignment import (
     speaker_genders,
 )
 
-SCRIPT_VERSION = 9
+SCRIPT_VERSION = 10
 SAMPLE_IDS = [f"B{i:02d}" for i in range(1, 9)]
 CATEGORY_NAMES = {
     "B01": "neutral_narration_paragraph",
@@ -1702,7 +1702,7 @@ def main() -> int:
         }
         pause_alignment_status = "cached_or_not_needed"
         legacy_cache_compatible = (
-            previous_script_version == 7
+            previous_script_version in {7, 8, 9}
             and bool(previous_worker_versions)
             and previous_worker_versions == worker_versions
         )
@@ -1725,7 +1725,8 @@ def main() -> int:
             "fingerprint_inputs": [
                 "speaker", "voice_actor", "text", "reference_speed",
                 "effective_reference_prompt_sha256", "speed-prompt generator source hash",
-                "Pocket/torch versions", "Pocket worker and engine wrapper source hashes",
+                "Pocket/torch versions", "Pocket worker source hash",
+                "stable Pocket adapter-contract fingerprint",
             ],
             "scoring_parameters_invalidate_audio": False,
         }
