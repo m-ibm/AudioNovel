@@ -39,6 +39,8 @@ from experiments.auditions import (
     write_json,
     write_outputs,
 )
+import voxnovel_tts_engine
+
 from scripts.voice_library.assignment import (
     canonicalize_speaker_rows,
     resolve_speaker_aliases,
@@ -556,6 +558,21 @@ class CharacterVoiceFitTests(unittest.TestCase):
             self.assertIsNone(cache.lookup(key))
             self.assertNotIn(key, cache.data["clips"])
 
+    def test_clip_cache_stat_fast_path_avoids_rehashing_unchanged_wav(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp)
+            wav = output / "auditions" / "A" / "voice" / "tempo_1.00" / "L001.wav"
+            wav.parent.mkdir(parents=True)
+            wav.write_bytes(b"cached waveform")
+            cache = AuditionClipCache(output)
+            cache.store("same-inputs", wav)
+
+            with patch(
+                "experiments.auditions.sha256_file",
+                side_effect=AssertionError("unchanged cache hit should use stat metadata"),
+            ):
+                self.assertEqual(cache.lookup("same-inputs"), wav)
+
     def test_clip_fingerprint_changes_when_audio_inputs_change(self) -> None:
         common = {
             "speaker": "Narrator", "voice_actor": "train_mouse.M",
@@ -644,6 +661,60 @@ class CharacterVoiceFitTests(unittest.TestCase):
 
             pace_only = index_previous_audition_analysis([pace_only_row], output)
             self.assertFalse(pace_only[key]["alignment_available"])
+
+    def test_reference_assets_are_reused_without_reencoding(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "reference.wav"
+            source.write_bytes(b"source audio bytes")
+            output_root = root / "voice_assets"
+            cache: dict[str, object] = {}
+
+            def fake_ffmpeg(command, check):
+                target = Path(command[-1])
+                target.parent.mkdir(parents=True, exist_ok=True)
+                samples = array("h", [1200] * 2400)
+                with wave.open(str(target), "wb") as handle:
+                    handle.setnchannels(1)
+                    handle.setsampwidth(2)
+                    handle.setframerate(24000)
+                    handle.writeframes(samples.tobytes())
+                return SimpleNamespace(returncode=0)
+
+            with (
+                patch.object(voxnovel_tts_engine, "actor_reference_files", return_value=[source]),
+                patch.object(voxnovel_tts_engine, "_ffmpeg_path", return_value="ffmpeg"),
+                patch.object(voxnovel_tts_engine.subprocess, "run", side_effect=fake_ffmpeg) as run,
+            ):
+                first_stats: dict[str, int] = {}
+                first = voxnovel_tts_engine.prepare_reference_assets(
+                    root, ["voice_a"], output_root, "pocket",
+                    cache=cache, cache_stats=first_stats,
+                )
+                self.assertEqual(run.call_count, 1)
+                self.assertEqual(first_stats["normalized_refs_created"], 1)
+                self.assertEqual(first_stats["prompts_created"], 1)
+
+            with (
+                patch.object(voxnovel_tts_engine, "actor_reference_files", return_value=[source]),
+                patch.object(voxnovel_tts_engine, "_ffmpeg_path", return_value="ffmpeg"),
+                patch.object(
+                    voxnovel_tts_engine.subprocess, "run",
+                    side_effect=AssertionError("unchanged reference must not be re-encoded"),
+                ),
+            ):
+                second_stats: dict[str, int] = {}
+                second = voxnovel_tts_engine.prepare_reference_assets(
+                    root, ["voice_a"], output_root, "pocket",
+                    cache=cache, cache_stats=second_stats,
+                )
+
+            self.assertEqual(
+                first["voice_a"]["pocket_prompt"],
+                second["voice_a"]["pocket_prompt"],
+            )
+            self.assertEqual(second_stats["normalized_refs_reused"], 1)
+            self.assertEqual(second_stats["prompts_reused"], 1)
 
     def test_candidate_speed_wpm_aggregates_existing_audition_rows(self) -> None:
         entries = [
@@ -767,7 +838,7 @@ class CharacterVoiceFitTests(unittest.TestCase):
             }]
             stale = output / "candidate_rankings.csv"
             stale.write_text("stale", encoding="utf-8")
-            results = {"script_version": 9}
+            results = {"script_version": 10}
             write_outputs(output, speaker_rows, profiles, test_order, auditions, casts, results)
 
             self.assertTrue((output / "candidate_test_order.csv").exists())
