@@ -1707,9 +1707,15 @@ def main() -> int:
             and previous_worker_versions == worker_versions
         )
         worker_script_path = project_root / "voxnovel_tts_worker.py"
-        engine_wrapper_path = project_root / "voxnovel_tts_engine.py"
         worker_script_sha256 = sha256_file(worker_script_path)
-        engine_wrapper_sha256 = sha256_file(engine_wrapper_path)
+        # Compatibility fingerprint for the Pocket worker adapter contract used
+        # to create the existing v8/v9 cache entries. Changes to reference-file
+        # preparation or package preflight must not invalidate every WAV. Bump
+        # this deliberately only if JsonlTTSWorker's Pocket synthesis contract
+        # or request parameters change.
+        engine_wrapper_sha256 = (
+            "56acb0282c87754f20fa84a0bfd3fd6570edfaa25ae75d904dc15aa898985dec"
+        )
         speed_prompt_generator_sha256 = hashlib.sha256(
             inspect.getsource(prepare_speed_prompt).encode("utf-8")
         ).hexdigest()
