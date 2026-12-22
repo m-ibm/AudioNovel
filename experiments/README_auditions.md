@@ -42,7 +42,7 @@ The script tests **all currently unassigned voices** for the current role by def
 
 ## Automatic score and cast selection
 
-The default target is **155 gross WPM**. It can be overridden with `--target-wpm`.
+The default acceptable pace band is **155-165 gross WPM**. Both boundaries are inclusive. Use `--min-target-wpm` and `--max-target-wpm` to change it; `--target-wpm` remains an alias for the minimum for compatibility. Set `--max-target-wpm 0` to accept any speed at or above the minimum.
 
 Gross WPM is:
 
@@ -50,27 +50,21 @@ Gross WPM is:
 gross_wpm = total words in audition excerpts * 60 / total WAV duration in seconds
 ```
 
-The denominator is the **full WAV duration**. Natural and punctuation pauses are included; the script does not subtract silence to calculate the target pace.
+The denominator is the **full WAV duration**. Natural and punctuation pauses are included; the script does not subtract silence to calculate the target pace. A voice scores 100 anywhere inside the acceptable band. Below the minimum or above the maximum, its score decreases linearly according to the relative distance from the nearest band edge. For example, 150 WPM is penalized relative to the 155 minimum; 170 WPM is penalized relative to the 165 maximum. The upper limit can be raised or disabled when faster delivery is acceptable.
 
-The first cast uses the pace score:
-
-```
-pace_score = max(0, 100 * (1 - abs(gross_wpm - target_wpm) / target_wpm))
-```
-
-A result at exactly 155 WPM scores 100. A result 10% away from the target scores 90. A result at least 100% away scores 0. The calculation is aggregated across all selected excerpts for that voice, rather than averaging per-line WPM values.
-
-The second cast uses an acting score derived from punctuation-to-pause alignment. For each expected internal punctuation boundary, the boundary score is 70% pause-detection strength plus 30% pause-duration fit. Detection strength rises linearly with the measured gap up to max(80 ms, 50% of the expected pause). Duration fit is 100 at the configured expected pause and decreases linearly with absolute error, reaching zero when the error is at least the larger of 200 ms or the expected duration. Missing ASR-aligned boundaries reduce the score through an alignment-coverage multiplier. If the sample contains no internal punctuation, the acting score is neutral 50; if punctuation exists but none of its boundaries can be aligned, the acting score is zero. When alignment has not been run on a punctuation-bearing sample (as in a pace-only screening record), the acting score is left unavailable rather than treated as neutral.
+The first cast uses the pace score. The second cast uses an acting score derived from punctuation-to-pause alignment. For each expected internal punctuation boundary, the boundary score is 70% pause-detection strength plus 30% pause-duration fit. Detection strength rises linearly with the measured gap up to max(80 ms, 50% of the expected pause). Duration fit is 100 at the configured expected pause and decreases linearly with absolute error, reaching zero when the error is at least the larger of 200 ms or the expected duration. Missing ASR-aligned boundaries reduce the score through an alignment-coverage multiplier. If the sample contains no internal punctuation, the acting score is neutral 50; if punctuation exists but none of its boundaries can be aligned, the acting score is zero. When alignment has not been run on a punctuation-bearing sample (as in a pace-only screening record), the acting score is left unavailable rather than treated as neutral.
 
 ```
-acting_score = mean(boundary_score) * aligned_expected_boundaries / all_expected_boundaries
-acting_cast_score = 0.5 * pace_score + 0.5 * acting_score
+acting_cast_score = (100 - acting_weight)% * pace_score + acting_weight% * acting_score
 ```
 
-The pace cast ranks only by pace score. The acting cast ranks by the 50/50 composite. For each candidate, the best score among its baseline and tested speed variants is retained. Ties prefer the speed closest to the original reference (`1.00`), then a stable actor-ID order. Each cast independently assigns the highest-scoring available candidate to the current role, then removes that actor from that cast's unused pool. The two casts may assign the same voice to different roles.
+The acting cast defaults to **50% acting / 50% pace**. Change this with `--acting-weight`, a percentage from 0 to 100; for example, `--acting-weight 70` makes the acting score 70% and pace 30%. The pace cast remains pace-only, so the two alternative casts continue to provide a useful comparison.
+
+For each candidate, the best score among its baseline and tested speed variants is retained. Ties prefer the speed closest to the original reference (`1.00`), then a stable actor-ID order. Each cast independently assigns the highest-scoring available candidate to the current role, then removes that actor from that cast's unused pool. The two casts may assign the same voice to different roles.
+
+The `candidate_test_order.csv` report includes aggregate gross WPM columns `gross_wpm_1_00`, `gross_wpm_0_95`, etc. Each is computed from the existing per-excerpt text and duration measurements at that reference speed (total words divided by total seconds), not by averaging per-line WPM and not by generating additional WAVs. The `auditions.csv` file also retains per-excerpt WPM and reference-speed values.
 
 These are automatic pace-and-pause-fit measures, not subjective measures of timbre or expressiveness. Punctuation alignment uses local Faster-Whisper word timestamps and can be imperfect; unmatched boundaries are penalized through coverage. Gross WPM includes all pauses in the total clip duration.
-
 ## Reusing voices for minor roles
 
 Voice reuse is considered only after the unused exact-gender candidate pool is exhausted. Voices assigned to important roles (at least the configured 1% threshold) are **protected and never reused**. Reuse candidates must therefore have been assigned to minor roles. If no safe minor-role voice is available, the role stays unassigned and a warning is printed and stored in `results.json`; the script does not reuse a main character's voice just to fill the role.
@@ -91,7 +85,7 @@ This is a diagnostic rather than forced alignment: speech-recognition substituti
 ## Outputs
 
 - `speaker_delivery_profiles.csv`: per-character counts, sentence lengths, punctuation density, delivery-type breakdown, and role importance.
-- `candidate_test_order.csv`: every candidate screened for each role, its baseline score, refinement status, and best measured score/speed.
+- `candidate_test_order.csv`: every candidate screened for each role, its baseline and best scores, refinement status, and aggregate gross WPM at each tested reference speed.
 - `auditions.csv`: per-excerpt/per-speed generation time, duration, gross and articulation WPM, score, and pause diagnostics.
 - `cast_suggestions.csv`: two alternative casts (`pace` and `acting`), including component scores, selected score, gross WPM, speed, and chapter-gap data for reuse.
 - `results.json`: run settings, speaker profiles, representative excerpts, all auditions, and cast summary.
@@ -134,7 +128,9 @@ Run the full audition:
 "$PY" experiments/auditions.py \
   --book-csv Working_files/Book/book.csv \
   --alias "Inspector Borlú=Narrator" \
-  --target-wpm 155 \
+  --min-target-wpm 155 \
+  --max-target-wpm 165 \
+  --acting-weight 50 \
   --important-role-percent 1.0 \
   --output-dir Working_files/auditions \
   --render
@@ -142,7 +138,9 @@ Run the full audition:
 
 ## Options
 
-- `--target-wpm N`: target gross WPM, with pauses included (default 155).
+- `--min-target-wpm N` (alias: `--target-wpm N`): minimum acceptable gross WPM, with pauses included (default 155).
+- `--max-target-wpm N`: maximum acceptable gross WPM (default 165); set to 0 for no upper limit.
+- `--acting-weight N`: acting percentage in the acting-cast composite; pace receives the remainder (default 50, so 50/50).
 - `--important-role-percent N`: full-screening threshold as a share of dialogue rows (default 1.0).
 - `--major-refine-top N`: baseline-scoring major-role candidates to speed-refine (default 3).
 - `--minor-refine-top N`: baseline-scoring minor-role candidates to speed-refine (default 1).
