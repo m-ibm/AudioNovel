@@ -1022,6 +1022,7 @@ def write_outputs(
     results: dict[str, Any],
 ) -> None:
     add_candidate_speed_wpm(candidate_test_order, auditions)
+    add_candidate_speed_wpm(casts, auditions)
     output_dir.mkdir(parents=True, exist_ok=True)
     write_csv(
         output_dir / "speaker_delivery_profiles.csv",
@@ -1063,8 +1064,9 @@ def write_outputs(
         "audition_score", "pace_score", "acting_score", "acting_composite_score",
         "acting_coverage", "acting_status", "scoring_mode", "score_source_speaker", "gross_wpm",
         "target_wpm_min", "target_wpm_max", "acting_weight_percent", "pace_weight_percent",
-        "selected_reference_speed", "reuse_source_speakers",
-        "minimum_reuse_chapter_gap", "available_voice_count",
+        "selected_reference_speed",
+        *[gross_wpm_speed_column(speed) for speed in REFERENCE_SPEED_GRID],
+        "reuse_source_speakers", "minimum_reuse_chapter_gap", "available_voice_count",
     ])
     # The old candidate ranking file is removed; results now contain the
     # separate pace-only and pace-plus-acting casts.
