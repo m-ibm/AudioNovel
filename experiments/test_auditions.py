@@ -626,7 +626,7 @@ class CharacterVoiceFitTests(unittest.TestCase):
             }]
             stale = output / "candidate_rankings.csv"
             stale.write_text("stale", encoding="utf-8")
-            results = {"script_version": 6}
+            results = {"script_version": 7}
             write_outputs(output, speaker_rows, profiles, test_order, auditions, casts, results)
 
             self.assertTrue((output / "candidate_test_order.csv").exists())
@@ -639,6 +639,8 @@ class CharacterVoiceFitTests(unittest.TestCase):
             with (output / "cast_suggestions.csv").open(encoding="utf-8-sig", newline="") as handle:
                 rows = list(csv.DictReader(handle))
             self.assertEqual({row["cast_priority"] for row in rows}, {"pace", "acting"})
+            self.assertIn("gross_wpm_1_00", rows[0])
+            self.assertIn("gross_wpm_0_95", rows[0])
 
 if __name__ == "__main__":
     unittest.main()
