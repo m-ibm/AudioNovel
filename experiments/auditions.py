@@ -42,7 +42,7 @@ from scripts.voice_library.assignment import (
     speaker_genders,
 )
 
-SCRIPT_VERSION = 8
+SCRIPT_VERSION = 9
 SAMPLE_IDS = [f"B{i:02d}" for i in range(1, 9)]
 CATEGORY_NAMES = {
     "B01": "neutral_narration_paragraph",
@@ -218,6 +218,73 @@ def index_legacy_audition_clips(
             if key[0] and key[1] and key[3] and path.is_file():
                 indexed.setdefault(key, path)
         except (OSError, TypeError, ValueError):
+            continue
+    return indexed
+
+
+def index_previous_audition_analysis(
+    rows: list[dict[str, str]], output_dir: Path,
+) -> dict[tuple[str, str, float, str, str], dict[str, Any]]:
+    """Index prior WAV measurements and pause alignment by their exact WAV path."""
+    indexed: dict[tuple[str, str, float, str, str], dict[str, Any]] = {}
+    root = output_dir.resolve()
+    metric_fields = (
+        "duration_seconds", "estimated_internal_pause_seconds",
+        "expected_internal_pause_seconds", "gross_wpm", "articulation_wpm",
+    )
+    for row in rows:
+        if row.get("status") != "generated":
+            continue
+        try:
+            speaker = str(row.get("speaker", ""))
+            actor = str(row.get("voice_actor", ""))
+            speed = round(float(row.get("reference_speed") or 0), 2)
+            text = str(row.get("text", "")).strip()
+            raw_path = Path(str(row.get("output_file", "")))
+            path = (root / raw_path).resolve() if not raw_path.is_absolute() else raw_path.resolve()
+            path.relative_to(root)
+            if not speaker or not actor or not text or not path.is_file():
+                continue
+
+            metrics = {
+                name: float(row[name])
+                for name in metric_fields
+                if str(row.get(name, "")).strip() != ""
+            }
+            if metrics.get("duration_seconds", 0.0) <= 0:
+                continue
+            metrics.setdefault("expected_internal_pause_seconds", expected_pause_seconds(text))
+
+            alignment = None
+            raw_alignment = str(row.get("pause_alignment_json", "") or "").strip()
+            if raw_alignment:
+                parsed = json.loads(raw_alignment)
+                alignment = parsed if isinstance(parsed, dict) else None
+            alignment_status = str(row.get("pause_alignment_status", "") or "")
+            alignment_available = (
+                alignment_status == "no_internal_punctuation"
+                or (
+                    isinstance(alignment, dict)
+                    and not alignment.get("error")
+                    and alignment.get("status") in {
+                        "ok", "no_aligned_punctuation_boundaries",
+                    }
+                )
+            )
+            key = (speaker, actor, speed, text, path.as_posix())
+            candidate = {
+                "metrics": metrics,
+                "pause_alignment": alignment,
+                "pause_alignment_status": alignment_status,
+                "alignment_available": alignment_available,
+            }
+            prior = indexed.get(key)
+            # Prefer a row containing a completed alignment over a pace-only row.
+            if prior is None or (
+                not prior["alignment_available"] and alignment_available
+            ):
+                indexed[key] = candidate
+        except (OSError, TypeError, ValueError, json.JSONDecodeError):
             continue
     return indexed
 
@@ -1493,11 +1560,17 @@ def main() -> int:
     clip_cache: AuditionClipCache | None = None
     legacy_clip_index: dict[tuple[str, str, float, str], Path] = {}
     previous_base_prompt_hashes: dict[str, str] = {}
+    previous_analysis_index: dict[tuple[str, str, float, str, str], dict[str, Any]] = {}
     legacy_cache_compatible = False
-    clip_cache_stats = {"manifest_hits": 0, "legacy_hits": 0, "rendered": 0}
+    clip_cache_stats = {
+        "manifest_hits": 0, "legacy_hits": 0, "rendered": 0,
+        "analysis_csv_hits": 0, "alignments_computed": 0,
+    }
     clip_cache_warnings: list[str] = []
     worker_script_sha256 = ""
     engine_wrapper_sha256 = ""
+    worker_versions: dict[str, Any] = {}
+    pause_aligner_error: Exception | None = None
     base_assets: dict[str, dict[str, Any]] = {}
     worker_assets: dict[str, dict[str, Any]] = {}
     prompt_paths: dict[tuple[str, float], Path] = {}
@@ -1510,7 +1583,9 @@ def main() -> int:
         if shutil.which(args.ffmpeg) is None:
             raise FileNotFoundError(f"ffmpeg not found: {args.ffmpeg}")
         sys.path.insert(0, str(project_root))
-        from voxnovel_tts_engine import JsonlTTSWorker, prepare_reference_assets
+        from voxnovel_tts_engine import (
+            JsonlTTSWorker, inspect_worker_environment, prepare_reference_assets,
+        )
 
         audition_genders = {profile.get("gender", "unknown") for profile in speaker_profiles.values()}
         actor_ids = sorted(
@@ -1537,6 +1612,9 @@ def main() -> int:
             except (OSError, json.JSONDecodeError):
                 previous_results = {}
         legacy_clip_index = index_legacy_audition_clips(previous_audition_rows, output_dir)
+        previous_analysis_index = index_previous_audition_analysis(
+            previous_audition_rows, output_dir
+        )
         previous_worker_versions = (
             (previous_results.get("pocket_worker") or {}).get("versions")
             if isinstance(previous_results.get("pocket_worker"), dict) else None
@@ -1566,27 +1644,24 @@ def main() -> int:
                     "pocket_prompt": str(prompt_path.resolve()),
                 }
 
-        try:
-            pause_aligner = load_pause_aligner(args.pause_asr_model)
-        except Exception as exc:
-            raise RuntimeError(
-                "The acting-score cast requires punctuation-to-pause alignment, but the local "
-                f"faster-whisper model {args.pause_asr_model!r} could not be loaded: "
-                f"{type(exc).__name__}: {exc}. Install faster-whisper and make the model "
-                "available locally before starting the auditions."
-            ) from exc
-        pause_alignment_status = f"enabled:{args.pause_asr_model}"
-
-        worker = JsonlTTSWorker(
-            project_root, "pocket", "cpu", worker_assets,
-            python=args.tts_python,
+        # Read the relevant runtime versions without loading the Pocket model.
+        # The actual TTS worker is started only if a WAV cache miss occurs.
+        inspected_versions = inspect_worker_environment(
+            project_root, "pocket", python=args.tts_python
         )
-        results["pocket_worker"] = worker.info
-        results["pause_alignment_status"] = pause_alignment_status
+        worker_versions = {
+            key: inspected_versions[key] for key in ("pocket-tts", "torch")
+        }
+        results["pocket_worker"] = {
+            "versions": worker_versions,
+            "python": inspected_versions.get("python", ""),
+            "initialization": "deferred_until_cache_miss",
+        }
+        pause_alignment_status = "cached_or_not_needed"
         legacy_cache_compatible = (
             previous_script_version == 7
             and bool(previous_worker_versions)
-            and previous_worker_versions == worker.info.get("versions")
+            and previous_worker_versions == worker_versions
         )
         worker_script_path = project_root / "voxnovel_tts_worker.py"
         engine_wrapper_path = project_root / "voxnovel_tts_engine.py"
@@ -1633,6 +1708,42 @@ def main() -> int:
             clip_cache.set_speed_prompt_source(source_key, source_fingerprint)
         return prompt_path
 
+    def get_worker() -> Any:
+        nonlocal worker
+        if worker is None:
+            worker = JsonlTTSWorker(
+                project_root, "pocket", "cpu", worker_assets,
+                python=args.tts_python,
+            )
+            actual_versions = worker.info.get("versions", {})
+            if actual_versions != worker_versions:
+                worker.close(force=True)
+                worker = None
+                raise RuntimeError(
+                    "Pocket worker runtime versions differ from the preflight fingerprint: "
+                    f"preflight={worker_versions}, worker={actual_versions}"
+                )
+            results["pocket_worker"] = worker.info
+        return worker
+
+    def get_pause_aligner() -> Any:
+        nonlocal pause_aligner, pause_alignment_status, pause_aligner_error
+        if pause_aligner is not None:
+            return pause_aligner
+        if pause_aligner_error is not None:
+            raise RuntimeError(str(pause_aligner_error))
+        try:
+            pause_aligner = load_pause_aligner(args.pause_asr_model)
+            pause_alignment_status = f"enabled:{args.pause_asr_model}"
+            return pause_aligner
+        except Exception as exc:
+            pause_aligner_error = exc
+            raise RuntimeError(
+                "A new punctuation-to-pause alignment is required, but local Faster-Whisper "
+                f"model {args.pause_asr_model!r} could not be loaded: "
+                f"{type(exc).__name__}: {exc}."
+            ) from exc
+
     def run_candidate_audition(
         speaker: str,
         candidate: dict[str, Any],
@@ -1663,8 +1774,11 @@ def main() -> int:
                     }:
                         try:
                             aligned = pause_alignment_metrics(
-                                pause_aligner, output_dir / record["output_file"], record["text"]
+                                get_pause_aligner(),
+                                output_dir / record["output_file"],
+                                record["text"],
                             )
+                            clip_cache_stats["alignments_computed"] += 1
                             record["pause_alignment_status"] = aligned["status"]
                             record["pause_alignment_json"] = json.dumps(aligned, ensure_ascii=False)
                             metric = next(
@@ -1772,12 +1886,22 @@ def main() -> int:
                             cached_path = legacy_path
                             cache_status = "reused_previous_auditions_csv"
 
+                prior_analysis: dict[str, Any] | None = None
                 if cached_path is not None:
                     output_path = cached_path
                     record["output_file"] = str(output_path.relative_to(output_dir))
                     response = {"generation_seconds": 0.0}
+                    analysis_key = (
+                        speaker, actor, round(float(speed_value), 2),
+                        line["text"].strip(), output_path.resolve().as_posix(),
+                    )
+                    prior_analysis = previous_analysis_index.get(analysis_key)
                     try:
-                        measured = wav_metrics(output_path, line["text"])
+                        if prior_analysis is not None:
+                            measured = dict(prior_analysis["metrics"])
+                            clip_cache_stats["analysis_csv_hits"] += 1
+                        else:
+                            measured = wav_metrics(output_path, line["text"])
                         if cache_status == "reused_manifest":
                             clip_cache_stats["manifest_hits"] += 1
                         elif cache_status == "reused_previous_auditions_csv":
@@ -1785,10 +1909,12 @@ def main() -> int:
                     except Exception:
                         clip_cache.discard(line_fingerprint)
                         cached_path = None
+                        prior_analysis = None
                         cache_status = "rendered"
 
-                if cached_path is None:
-                    response = worker.synthesize(
+                rendered_now = cached_path is None
+                if rendered_now:
+                    response = get_worker().synthesize(
                         line["text"], synthetic_actor, "en", output_path
                     )
                     measured = wav_metrics(output_path, line["text"])
@@ -1805,8 +1931,11 @@ def main() -> int:
                     "articulation_wpm": measured["articulation_wpm"],
                     "error": "",
                 })
-                # Save each successful clip immediately so interrupted runs resume safely.
-                if clip_cache is not None:
+                # Persist only new WAVs, or a one-time legacy CSV migration.
+                # A validated manifest hit must not rewrite the whole manifest.
+                if clip_cache is not None and (
+                    rendered_now or cache_status == "reused_previous_auditions_csv"
+                ):
                     try:
                         clip_cache.store(line_fingerprint, output_path)
                     except Exception as cache_exc:
@@ -1815,22 +1944,40 @@ def main() -> int:
                             f"Could not persist audition clip cache entry for {speaker}/{actor}: "
                             f"{type(cache_exc).__name__}: {cache_exc}"
                         )
+
                 alignment: dict[str, Any] | None = None
-                if pause_check and pause_aligner is not None and expected_pause_seconds(line["text"]) > 0:
+                alignment_status = "not_checked"
+                alignment_available = False
+                if prior_analysis is not None:
+                    alignment = prior_analysis.get("pause_alignment")
+                    alignment_status = str(prior_analysis.get("pause_alignment_status") or "")
+                    alignment_available = bool(prior_analysis.get("alignment_available"))
+                expected_pause = expected_pause_seconds(line["text"])
+                if expected_pause <= 0:
+                    alignment = None
+                    alignment_status = "no_internal_punctuation" if pause_check else (
+                        alignment_status or "not_requested_for_initial_screen"
+                    )
+                    alignment_available = True
+                elif pause_check and not alignment_available:
                     try:
-                        alignment = pause_alignment_metrics(pause_aligner, output_path, line["text"])
-                        record["pause_alignment_status"] = alignment["status"]
-                        record["pause_alignment_json"] = json.dumps(alignment, ensure_ascii=False)
+                        alignment = pause_alignment_metrics(
+                            get_pause_aligner(), output_path, line["text"]
+                        )
+                        clip_cache_stats["alignments_computed"] += 1
+                        alignment_status = alignment["status"]
+                        alignment_available = True
                     except Exception as exc:
-                        record["pause_alignment_status"] = f"error:{type(exc).__name__}"
-                        record["pause_alignment_json"] = json.dumps({"error": str(exc)})
-                elif pause_check and pause_aligner is not None:
-                    record["pause_alignment_status"] = "no_internal_punctuation"
-                elif pause_check:
-                    record["pause_alignment_status"] = pause_alignment_status
-                else:
-                    record["pause_alignment_status"] = "not_requested_for_initial_screen"
-                if pause_check and alignment is None and expected_pause_seconds(line["text"]) > 0:
+                        alignment_status = f"error:{type(exc).__name__}"
+                        alignment = {"error": str(exc)}
+                elif not pause_check and not alignment_status:
+                    alignment_status = "not_requested_for_initial_screen"
+
+                record["pause_alignment_status"] = alignment_status
+                record["pause_alignment_json"] = (
+                    json.dumps(alignment, ensure_ascii=False) if alignment is not None else ""
+                )
+                if pause_check and alignment is None and expected_pause > 0:
                     expected_count = sum(
                         1 for boundary in text_word_boundaries(line["text"])
                         if boundary["punctuation_expected"]
@@ -2247,6 +2394,8 @@ def main() -> int:
         for priority in priorities
     }
 
+    if clip_cache is not None:
+        clip_cache.save()
     write_outputs(
         output_dir, speaker_rows, speaker_profiles, test_order_rows,
         audition_rows, cast_rows, results,
@@ -2266,6 +2415,8 @@ def main() -> int:
         print(f"Audition clips rendered: {clip_cache_stats['rendered']}")
         print(f"Audition clips reused from manifest: {clip_cache_stats['manifest_hits']}")
         print(f"Audition clips migrated from previous auditions.csv: {clip_cache_stats['legacy_hits']}")
+        print(f"Prior measurements/alignment reused from auditions.csv: {clip_cache_stats['analysis_csv_hits']}")
+        print(f"New word-timestamp alignments computed: {clip_cache_stats['alignments_computed']}")
         print(f"Word-timestamp pause alignment: {pause_alignment_status}")
     for warning in reuse_warnings:
         print(warning, file=sys.stderr)
