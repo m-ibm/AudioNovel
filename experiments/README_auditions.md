@@ -62,6 +62,8 @@ The acting cast defaults to **50% acting / 50% pace**. Change this with `--actin
 
 For each candidate, the best score among its baseline and tested speed variants is retained. Ties prefer the speed closest to the original reference (`1.00`), then a stable actor-ID order. Each cast independently assigns the highest-scoring available candidate to the current role, then removes that actor from that cast's unused pool. The two casts may assign the same voice to different roles.
 
+Every generated audition WAV is cached across separate runs in the hidden `.audition_clip_cache.json` manifest. A clip is reused only when its excerpt text, speaker, voice, reference speed, effective reference WAV, Pocket/Torch versions, and TTS worker source fingerprints still match, and the existing WAV passes an integrity check. Changes to WPM limits or acting weights do not invalidate audio because they only change scoring. Existing pre-cache outputs can be migrated when their prior Pocket runtime versions and base voice-reference prompt match. Use `--force-rerender` with `--render` to deliberately regenerate clips.
+
 Both `candidate_test_order.csv` and `cast_suggestions.csv` include aggregate gross WPM columns `gross_wpm_1_00`, `gross_wpm_0_95`, etc. Each is computed from the existing per-excerpt text and duration measurements at that reference speed (total words divided by total seconds), not by averaging per-line WPM and not by generating additional WAVs. The `auditions.csv` file also retains per-excerpt WPM and reference-speed values. For an existing output directory, run `--refresh-speed-wpm` to fill these columns from the saved `auditions.csv` without rendering WAVs again. For a reused voice, the per-speed fields remain blank when that voice was not auditioned for the reused role.
 
 These are automatic pace-and-pause-fit measures, not subjective measures of timbre or expressiveness. Punctuation alignment uses local Faster-Whisper word timestamps and can be imperfect; unmatched boundaries are penalized through coverage. Gross WPM includes all pauses in the total clip duration.
@@ -92,7 +94,7 @@ This is a diagnostic rather than forced alignment: speech-recognition substituti
 - `auditions/<speaker>/<voice_actor>/tempo_<factor>/<line>.wav`: generated WAVs.
 - `.voice_assets/` and `.speed_refs/`: prepared references and speed-adjusted prompt copies.
 
-There is no `candidate_rankings.csv`; candidate ranking is represented by the audition scores and the cast output.
+The hidden `.audition_clip_cache.json` is updated after each successful synthesis, so interrupted runs can resume without recreating completed WAVs. There is no `candidate_rankings.csv`; candidate ranking is represented by the audition scores and the cast output.
 
 ## Commands
 
@@ -149,6 +151,7 @@ Run the full audition:
 - `--min-target-wpm N` (alias: `--target-wpm N`): minimum acceptable gross WPM, with pauses included (default 155).
 - `--max-target-wpm N`: maximum acceptable gross WPM (default 165); set to 0 for no upper limit.
 - `--acting-weight N`: acting percentage in the acting-cast composite; pace receives the remainder (default 50, so 50/50).
+- `--force-rerender`: with `--render`, ignore cached clips and regenerate requested WAVs.
 - `--important-role-percent N`: full-screening threshold as a share of dialogue rows (default 1.0).
 - `--major-refine-top N`: baseline-scoring major-role candidates to speed-refine (default 3).
 - `--minor-refine-top N`: baseline-scoring minor-role candidates to speed-refine (default 1).
