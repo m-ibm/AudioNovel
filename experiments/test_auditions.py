@@ -11,12 +11,15 @@ from types import ModuleType, SimpleNamespace
 from unittest.mock import patch
 
 from experiments.auditions import (
+    AuditionClipCache,
     add_candidate_speed_wpm,
+    audition_clip_cache_key,
     analyze_speakers,
     audition_profiles,
     chapter_distance,
     classify_delivery,
     expected_pause_seconds,
+    index_legacy_audition_clips,
     load_pause_aligner,
     order_candidates,
     pause_alignment_metrics,
@@ -536,6 +539,57 @@ class CharacterVoiceFitTests(unittest.TestCase):
             self.assertGreaterEqual(measured["estimated_internal_pause_seconds"], 0.20)
             self.assertLessEqual(measured["estimated_internal_pause_seconds"], 0.30)
             self.assertGreater(measured["gross_wpm"], 0)
+
+    def test_clip_cache_reuses_only_matching_intact_wav(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp)
+            wav = output / "auditions" / "A" / "voice" / "tempo_1.00" / "L001.wav"
+            wav.parent.mkdir(parents=True)
+            wav.write_bytes(b"original waveform bytes")
+            cache = AuditionClipCache(output)
+            key = "same-input-fingerprint"
+            cache.store(key, wav)
+            self.assertEqual(cache.lookup(key), wav)
+
+            wav.write_bytes(b"changed or corrupted waveform")
+            self.assertIsNone(cache.lookup(key))
+            self.assertNotIn(key, cache.data["clips"])
+
+    def test_clip_fingerprint_changes_when_audio_inputs_change(self) -> None:
+        common = {
+            "speaker": "Narrator", "voice_actor": "train_mouse.M",
+            "reference_speed": 0.95, "text": "Wait here.",
+            "prompt_sha256": "prompt-a", "worker_versions": {"pocket-tts": "1.0"},
+            "worker_script_sha256": "worker-a", "engine_wrapper_sha256": "engine-a",
+        }
+        baseline = audition_clip_cache_key(**common)
+        self.assertEqual(audition_clip_cache_key(**common), baseline)
+        self.assertNotEqual(audition_clip_cache_key(**{**common, "text": "Wait there."}), baseline)
+        self.assertNotEqual(audition_clip_cache_key(**{**common, "reference_speed": 1.0}), baseline)
+        self.assertNotEqual(audition_clip_cache_key(**{**common, "prompt_sha256": "prompt-b"}), baseline)
+        self.assertNotEqual(
+            audition_clip_cache_key(**{**common, "worker_versions": {"pocket-tts": "2.0"}}),
+            baseline,
+        )
+
+    def test_legacy_auditions_csv_index_requires_existing_successful_clip(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp)
+            wav = output / "auditions" / "A" / "voice" / "tempo_1.00" / "L001.wav"
+            wav.parent.mkdir(parents=True)
+            wav.write_bytes(b"legacy clip")
+            rows = [{
+                "status": "generated", "speaker": "Narrator",
+                "voice_actor": "train_mouse.M", "reference_speed": "1.0",
+                "text": "Wait here.", "output_file": str(wav.relative_to(output)),
+            }, {
+                "status": "failed", "speaker": "Narrator",
+                "voice_actor": "other", "reference_speed": "1.0",
+                "text": "Wait here.", "output_file": str(wav.relative_to(output)),
+            }]
+            indexed = index_legacy_audition_clips(rows, output)
+            self.assertEqual(indexed[("Narrator", "train_mouse.M", 1.0, "Wait here.")], wav)
+            self.assertEqual(len(indexed), 1)
 
     def test_candidate_speed_wpm_aggregates_existing_audition_rows(self) -> None:
         entries = [
