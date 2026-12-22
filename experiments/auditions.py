@@ -151,6 +151,8 @@ class AuditionClipCache:
             self.data["clips"] = {}
         if not isinstance(self.data.get("speed_prompt_sources"), dict):
             self.data["speed_prompt_sources"] = {}
+        if not isinstance(self.data.get("reference_assets"), dict):
+            self.data["reference_assets"] = {}
 
     def save(self) -> None:
         write_json(self.path, self.data)
@@ -163,10 +165,27 @@ class AuditionClipCache:
             relative = Path(str(entry["output_file"]))
             path = (self.output_dir / relative).resolve()
             path.relative_to(self.output_dir)
-            if not path.is_file() or sha256_file(path) != entry.get("wav_sha256"):
+            if not path.is_file():
                 self.data["clips"].pop(fingerprint, None)
                 self.save()
                 return None
+            stat = path.stat()
+            recorded_size = entry.get("size_bytes")
+            recorded_mtime = entry.get("mtime_ns")
+            if recorded_size == stat.st_size and (
+                recorded_mtime == stat.st_mtime_ns or recorded_mtime is None
+            ):
+                # Older manifests recorded a SHA-256 and size at creation time
+                # but not mtime. Trust that existing digest once, then remember
+                # the current mtime so future hits are a stat-only operation.
+                entry["mtime_ns"] = stat.st_mtime_ns
+                return path
+            if sha256_file(path) != entry.get("wav_sha256"):
+                self.data["clips"].pop(fingerprint, None)
+                self.save()
+                return None
+            entry["size_bytes"] = stat.st_size
+            entry["mtime_ns"] = stat.st_mtime_ns
             return path
         except (KeyError, OSError, ValueError):
             self.data["clips"].pop(fingerprint, None)
@@ -176,10 +195,12 @@ class AuditionClipCache:
     def store(self, fingerprint: str, wav_path: Path) -> None:
         resolved = wav_path.resolve()
         relative = resolved.relative_to(self.output_dir)
+        stat = resolved.stat()
         self.data["clips"][fingerprint] = {
             "output_file": relative.as_posix(),
             "wav_sha256": sha256_file(resolved),
-            "size_bytes": resolved.stat().st_size,
+            "size_bytes": stat.st_size,
+            "mtime_ns": stat.st_mtime_ns,
         }
         self.save()
 
@@ -1567,6 +1588,7 @@ def main() -> int:
         "analysis_csv_hits": 0, "alignment_csv_hits": 0, "alignments_computed": 0,
     }
     clip_cache_warnings: list[str] = []
+    reference_asset_cache_stats: dict[str, int] = {}
     worker_script_sha256 = ""
     engine_wrapper_sha256 = ""
     worker_versions: dict[str, Any] = {}
@@ -1625,8 +1647,25 @@ def main() -> int:
             if prior_prompt.is_file():
                 previous_base_prompt_hashes[actor] = sha256_file(prior_prompt)
 
+        print(
+            f"Validating cached reference assets for {len(actor_ids)} Pocket voices...",
+            flush=True,
+        )
         base_assets = prepare_reference_assets(
-            project_root, actor_ids, output_dir / ".voice_assets", "pocket"
+            project_root,
+            actor_ids,
+            output_dir / ".voice_assets",
+            "pocket",
+            cache=clip_cache.data["reference_assets"],
+            cache_stats=reference_asset_cache_stats,
+        )
+        print(
+            "Voice references: "
+            f"{reference_asset_cache_stats.get('normalized_refs_reused', 0)} reused, "
+            f"{reference_asset_cache_stats.get('normalized_refs_created', 0)} normalized; "
+            f"{reference_asset_cache_stats.get('prompts_reused', 0)} prompts reused, "
+            f"{reference_asset_cache_stats.get('prompts_created', 0)} rebuilt.",
+            flush=True,
         )
         for actor in actor_ids:
             for speed_value in REFERENCE_SPEED_GRID:
@@ -1646,8 +1685,12 @@ def main() -> int:
 
         # Read the relevant runtime versions without loading the Pocket model.
         # The actual TTS worker is started only if a WAV cache miss occurs.
+        print("Checking Pocket/Torch package versions without importing the ML stack...", flush=True)
         inspected_versions = inspect_worker_environment(
-            project_root, "pocket", explicit_python=args.tts_python
+            project_root,
+            "pocket",
+            explicit_python=args.tts_python,
+            verify_imports=False,
         )
         worker_versions = {
             key: inspected_versions[key] for key in ("pocket-tts", "torch")
@@ -2377,6 +2420,7 @@ def main() -> int:
     results["warnings"] = reuse_warnings + clip_cache_warnings
     results["render_cache_entries"] = len(render_cache)
     results["clip_cache_stats"] = dict(clip_cache_stats)
+    results["reference_asset_cache_stats"] = dict(reference_asset_cache_stats)
     results["clip_cache_manifest"] = ".audition_clip_cache.json" if args.render else None
     results["candidate_test_order_count"] = len(test_order_rows)
     results["cast_suggestion_count"] = len(cast_rows)
@@ -2425,6 +2469,11 @@ def main() -> int:
         print(f"Prior punctuation alignments reused from auditions.csv: {clip_cache_stats['alignment_csv_hits']}")
         print(f"New word-timestamp alignments computed: {clip_cache_stats['alignments_computed']}")
         print(f"Word-timestamp pause alignment: {pause_alignment_status}")
+        print(
+            "Reference asset cache: "
+            f"{reference_asset_cache_stats.get('normalized_refs_reused', 0)} references reused, "
+            f"{reference_asset_cache_stats.get('normalized_refs_created', 0)} normalized."
+        )
     for warning in reuse_warnings:
         print(warning, file=sys.stderr)
     for priority in priorities:
