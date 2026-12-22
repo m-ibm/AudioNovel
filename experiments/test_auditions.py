@@ -14,6 +14,7 @@ from experiments.auditions import (
     AuditionClipCache,
     add_candidate_speed_wpm,
     audition_clip_cache_key,
+    existing_audition_wav,
     analyze_speakers,
     audition_profiles,
     chapter_distance,
@@ -557,6 +558,21 @@ class CharacterVoiceFitTests(unittest.TestCase):
             wav.write_bytes(b"changed or corrupted waveform")
             self.assertIsNone(cache.lookup(key))
             self.assertNotIn(key, cache.data["clips"])
+
+    def test_existing_requested_wav_is_reused_without_a_manifest_entry(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp)
+            wav = output / "auditions" / "Narrator" / "train_mouse.M" / "tempo_1.00" / "L001.wav"
+            wav.parent.mkdir(parents=True)
+            wav.write_bytes(b"already-rendered WAV")
+
+            # This is deliberately independent of AuditionClipCache and its
+            # fingerprint: an existing exact output path must win over metadata.
+            self.assertEqual(existing_audition_wav(wav), wav)
+            self.assertIsNone(existing_audition_wav(wav.with_name("L002.wav")))
+
+            # --force-rerender is the only explicit override.
+            self.assertIsNone(existing_audition_wav(wav, force_rerender=True))
 
     def test_clip_cache_stat_fast_path_avoids_rehashing_unchanged_wav(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
