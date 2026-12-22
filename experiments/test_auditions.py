@@ -21,6 +21,7 @@ from experiments.auditions import (
     order_candidates,
     pause_alignment_metrics,
     reference_speed_options,
+    refresh_speed_wpm_reports,
     representative_lines,
     reusable_actor_is_safe,
     score_audition_result,
@@ -557,6 +558,35 @@ class CharacterVoiceFitTests(unittest.TestCase):
             self.assertEqual(entry["gross_wpm_1_00"], 120.0)
             self.assertEqual(entry["gross_wpm_0_95"], 120.0)
             self.assertEqual(entry["gross_wpm_0_90"], "")
+
+    def test_refresh_speed_wpm_reports_uses_existing_auditions_without_rendering(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp)
+            auditions = [{
+                "cast_priorities": "pace;acting", "speaker": "Narrator",
+                "voice_actor": "vctk-p292", "reference_speed": "1.0",
+                "text": "One two three four.", "duration_seconds": "2.0",
+                "status": "generated",
+            }]
+            candidates = [{
+                "cast_priority": "pace", "speaker": "Narrator", "voice_actor": "vctk-p292",
+            }]
+            casts = [{
+                "cast_priority": "acting", "speaker": "Narrator", "voice_actor": "vctk-p292",
+            }]
+            write_csv(output / "auditions.csv", auditions, list(auditions[0].keys()))
+            write_csv(output / "candidate_test_order.csv", candidates, list(candidates[0].keys()))
+            write_csv(output / "cast_suggestions.csv", casts, list(casts[0].keys()))
+            write_json(output / "results.json", {"candidate_test_order": [], "cast_suggestions": []})
+
+            self.assertEqual(refresh_speed_wpm_reports(output), (1, 1))
+            candidate_rows = read_csv(output / "candidate_test_order.csv")
+            cast_rows = read_csv(output / "cast_suggestions.csv")
+            self.assertEqual(candidate_rows[0]["gross_wpm_1_00"], "120.0")
+            self.assertEqual(cast_rows[0]["gross_wpm_1_00"], "120.0")
+            self.assertEqual(cast_rows[0]["gross_wpm_0_95"], "")
+            results = json.loads((output / "results.json").read_text(encoding="utf-8"))
+            self.assertFalse(results["speed_wpm_refresh"]["rendering_performed"])
 
     def test_outputs_keep_both_score_based_cast_suggestions(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
