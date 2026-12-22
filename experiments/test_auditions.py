@@ -559,7 +559,8 @@ class CharacterVoiceFitTests(unittest.TestCase):
         common = {
             "speaker": "Narrator", "voice_actor": "train_mouse.M",
             "reference_speed": 0.95, "text": "Wait here.",
-            "prompt_sha256": "prompt-a", "worker_versions": {"pocket-tts": "1.0"},
+            "prompt_sha256": "prompt-a", "speed_prompt_generator_sha256": "prep-a",
+            "worker_versions": {"pocket-tts": "1.0"},
             "worker_script_sha256": "worker-a", "engine_wrapper_sha256": "engine-a",
         }
         baseline = audition_clip_cache_key(**common)
@@ -713,7 +714,7 @@ class CharacterVoiceFitTests(unittest.TestCase):
             }]
             stale = output / "candidate_rankings.csv"
             stale.write_text("stale", encoding="utf-8")
-            results = {"script_version": 7}
+            results = {"script_version": 8}
             write_outputs(output, speaker_rows, profiles, test_order, auditions, casts, results)
 
             self.assertTrue((output / "candidate_test_order.csv").exists())
