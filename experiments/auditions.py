@@ -1603,6 +1603,7 @@ def main() -> int:
     pause_alignment_status = "not_rendered"
 
     if args.render:
+        print("Starting cache-aware audition setup...", flush=True)
         import shutil
         if shutil.which(args.ffmpeg) is None:
             raise FileNotFoundError(f"ffmpeg not found: {args.ffmpeg}")
@@ -1639,6 +1640,12 @@ def main() -> int:
         legacy_clip_index = index_legacy_audition_clips(previous_audition_rows, output_dir)
         previous_analysis_index = index_previous_audition_analysis(
             previous_audition_rows, output_dir
+        )
+        print(
+            f"Loaded {len(previous_audition_rows)} prior audition rows, "
+            f"{len(clip_cache.data['clips'])} WAV cache entries, "
+            f"and {len(previous_analysis_index)} prior measurement/alignment entries.",
+            flush=True,
         )
         previous_worker_versions = (
             (previous_results.get("pocket_worker") or {}).get("versions")
