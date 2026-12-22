@@ -2020,7 +2020,12 @@ def main() -> int:
                         elif cache_status == "reused_previous_auditions_csv":
                             clip_cache_stats["legacy_hits"] += 1
                     except Exception:
-                        clip_cache.discard(line_fingerprint)
+                        # An existing requested file is never overwritten implicitly.
+                        # Surface a corrupt/unreadable WAV as a failed audition instead.
+                        if cache_status == "reused_existing_path":
+                            raise
+                        if clip_cache is not None:
+                            clip_cache.discard(line_fingerprint)
                         cached_path = None
                         prior_analysis = None
                         cache_status = "rendered"
