@@ -1591,6 +1591,30 @@ def main() -> int:
             "scoring_parameters_invalidate_audio": False,
         }
 
+    def ensure_speed_prompt(actor: str, speed_value: float) -> Path:
+        base_prompt = Path(base_assets[actor]["pocket_prompt"])
+        if math.isclose(speed_value, 1.00, abs_tol=0.001):
+            return base_prompt
+        prompt_path = prompt_paths[(actor, float(speed_value))]
+        base_prompt_sha256 = sha256_file(base_prompt)
+        source_key = f"{actor}|{speed_value:.2f}"
+        recorded_source = clip_cache.speed_prompt_source(source_key) if clip_cache else None
+        if prompt_path.is_file() and recorded_source == base_prompt_sha256:
+            return prompt_path
+        # Migrate old speed references only when the prior base prompt is byte-identical.
+        if (
+            prompt_path.is_file()
+            and recorded_source is None
+            and previous_base_prompt_hashes.get(actor) == base_prompt_sha256
+        ):
+            if clip_cache:
+                clip_cache.set_speed_prompt_source(source_key, base_prompt_sha256)
+            return prompt_path
+        prepare_speed_prompt(args.ffmpeg, base_prompt, prompt_path, speed_value)
+        if clip_cache:
+            clip_cache.set_speed_prompt_source(source_key, base_prompt_sha256)
+        return prompt_path
+
     def run_candidate_audition(
         speaker: str,
         candidate: dict[str, Any],
@@ -1672,19 +1696,23 @@ def main() -> int:
         lines = selected_lines[speaker]
         line_metrics: list[dict[str, Any]] = []
         records: list[dict[str, Any]] = []
-        prompt_path = prompt_paths[(actor, float(speed_value))]
-        if speed_value < 0.999 and not prompt_path.is_file():
-            prepare_speed_prompt(
-                args.ffmpeg,
-                Path(base_assets[actor]["pocket_prompt"]),
-                prompt_path,
-                speed_value,
-            )
+        prompt_path = ensure_speed_prompt(actor, float(speed_value))
+        prompt_sha256 = sha256_file(prompt_path)
         synthetic_actor = f"{actor}__tempo_{int(round(speed_value * 100)):03d}"
         for line in lines:
             output_path = (
                 output_dir / "auditions" / safe_name(speaker) / actor /
                 f"tempo_{speed_value:.2f}" / f"{line['line_id']}.wav"
+            )
+            line_fingerprint = audition_clip_cache_key(
+                speaker=speaker,
+                voice_actor=actor,
+                reference_speed=speed_value,
+                text=line["text"],
+                prompt_sha256=prompt_sha256,
+                worker_versions=worker.info.get("versions", {}),
+                worker_script_sha256=worker_script_sha256,
+                engine_wrapper_sha256=engine_wrapper_sha256,
             )
             record: dict[str, Any] = {
                 "speaker": speaker,
@@ -1698,14 +1726,65 @@ def main() -> int:
                 "line_types": ",".join(line["line_types"]),
                 "text": line["text"],
                 "output_file": str(output_path.relative_to(output_dir)),
+                "clip_cache_key": line_fingerprint,
+                "clip_cache_status": "rendered",
                 "pause_alignment_status": "not_checked",
                 "pause_alignment_json": "",
             }
             try:
-                response = worker.synthesize(
-                    line["text"], synthetic_actor, "en", output_path
-                )
-                measured = wav_metrics(output_path, line["text"])
+                cached_path: Path | None = None
+                cache_status = "rendered"
+                if clip_cache is not None and not args.force_rerender:
+                    cached_path = clip_cache.lookup(line_fingerprint)
+                    if cached_path is not None:
+                        cache_status = "reused_manifest"
+                        clip_cache_stats["manifest_hits"] += 1
+                    elif (
+                        legacy_cache_compatible
+                        and previous_base_prompt_hashes.get(actor)
+                        == sha256_file(Path(base_assets[actor]["pocket_prompt"]))
+                    ):
+                        legacy_key = (
+                            speaker, actor, round(float(speed_value), 2), line["text"].strip()
+                        )
+                        legacy_path = legacy_clip_index.get(legacy_key)
+                        if legacy_path is not None and legacy_path.is_file():
+                            cached_path = legacy_path
+                            cache_status = "reused_previous_auditions_csv"
+                            clip_cache_stats["legacy_hits"] += 1
+
+                if cached_path is not None:
+                    output_path = cached_path
+                    record["output_file"] = str(output_path.relative_to(output_dir))
+                    response = {"generation_seconds": 0.0}
+                    try:
+                        measured = wav_metrics(output_path, line["text"])
+                    except Exception:
+                        clip_cache.discard(line_fingerprint)
+                        cached_path = None
+                        cache_status = "rendered"
+
+                if cached_path is None:
+                    response = worker.synthesize(
+                        line["text"], synthetic_actor, "en", output_path
+                    )
+                    measured = wav_metrics(output_path, line["text"])
+                    clip_cache_stats["rendered"] += 1
+
+                record["clip_cache_status"] = cache_status
+                record.update({
+                    "status": "generated",
+                    "generation_seconds": response.get("generation_seconds", 0.0),
+                    "duration_seconds": measured["duration_seconds"],
+                    "estimated_internal_pause_seconds": measured["estimated_internal_pause_seconds"],
+                    "expected_internal_pause_seconds": measured["expected_internal_pause_seconds"],
+                    "gross_wpm": measured["gross_wpm"],
+                    "articulation_wpm": measured["articulation_wpm"],
+                    "error": "",
+                })
+                # Save each successful clip immediately so interrupted runs resume safely.
+                if clip_cache is not None:
+                    clip_cache.store(line_fingerprint, output_path)
                 alignment: dict[str, Any] | None = None
                 if pause_check and pause_aligner is not None and expected_pause_seconds(line["text"]) > 0:
                     try:
