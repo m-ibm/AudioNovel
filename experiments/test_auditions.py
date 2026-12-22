@@ -20,6 +20,7 @@ from experiments.auditions import (
     classify_delivery,
     expected_pause_seconds,
     index_legacy_audition_clips,
+    index_previous_audition_analysis,
     load_pause_aligner,
     order_candidates,
     pause_alignment_metrics,
@@ -591,6 +592,55 @@ class CharacterVoiceFitTests(unittest.TestCase):
             indexed = index_legacy_audition_clips(rows, output)
             self.assertEqual(indexed[("Narrator", "train_mouse.M", 1.0, "Wait here.")], wav)
             self.assertEqual(len(indexed), 1)
+
+    def test_previous_audition_analysis_reuses_measurements_and_alignment(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp)
+            wav = output / "auditions" / "Narrator" / "train_mouse.M" / "tempo_1.00" / "A01.wav"
+            wav.parent.mkdir(parents=True)
+            wav.write_bytes(b"cached wav")
+
+            alignment = {
+                "status": "ok",
+                "expected_punctuation_boundaries": 1,
+                "aligned_punctuation_boundaries": 1,
+                "boundaries": [{
+                    "expected_pause_ms": 180,
+                    "actual_pause_ms": 210,
+                }],
+            }
+            base_row = {
+                "status": "generated",
+                "speaker": "Narrator",
+                "voice_actor": "train_mouse.M",
+                "reference_speed": "1.0",
+                "text": "Wait, stop here.",
+                "output_file": str(wav.relative_to(output)),
+                "duration_seconds": "2.4",
+                "estimated_internal_pause_seconds": "0.2",
+                "expected_internal_pause_seconds": "0.18",
+                "gross_wpm": "100.0",
+                "articulation_wpm": "109.1",
+                "pause_alignment_status": "ok",
+                "pause_alignment_json": json.dumps(alignment),
+            }
+            pace_only_row = {
+                **base_row,
+                "pause_alignment_status": "not_requested_for_initial_screen",
+                "pause_alignment_json": "",
+            }
+            indexed = index_previous_audition_analysis(
+                [pace_only_row, base_row], output
+            )
+            key = (
+                "Narrator", "train_mouse.M", 1.0, "Wait, stop here.",
+                wav.resolve().as_posix(),
+            )
+            item = indexed[key]
+            self.assertEqual(item["metrics"]["duration_seconds"], 2.4)
+            self.assertEqual(item["pause_alignment"], alignment)
+            self.assertEqual(item["pause_alignment_status"], "ok")
+            self.assertTrue(item["alignment_available"])
 
     def test_candidate_speed_wpm_aggregates_existing_audition_rows(self) -> None:
         entries = [
