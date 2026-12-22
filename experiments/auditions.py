@@ -1647,7 +1647,7 @@ def main() -> int:
         # Read the relevant runtime versions without loading the Pocket model.
         # The actual TTS worker is started only if a WAV cache miss occurs.
         inspected_versions = inspect_worker_environment(
-            project_root, "pocket", python=args.tts_python
+            project_root, "pocket", explicit_python=args.tts_python
         )
         worker_versions = {
             key: inspected_versions[key] for key in ("pocket-tts", "torch")
