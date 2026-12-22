@@ -716,6 +716,30 @@ class CharacterVoiceFitTests(unittest.TestCase):
             self.assertEqual(second_stats["normalized_refs_reused"], 1)
             self.assertEqual(second_stats["prompts_reused"], 1)
 
+    def test_package_version_preflight_skips_ml_imports_for_cache_hits(self) -> None:
+        versions = {"python": "/fake/python", "pocket-tts": "1.2.3", "torch": "2.4.0"}
+
+        def fake_run(command, **kwargs):
+            code = command[-1]
+            self.assertIn("importlib.metadata", code)
+            self.assertNotIn("from pocket_tts", code)
+            self.assertNotIn("import torch", code)
+            return SimpleNamespace(stdout=json.dumps(versions))
+
+        with (
+            patch.object(
+                voxnovel_tts_engine, "resolve_worker_python",
+                return_value=Path("/fake/python"),
+            ),
+            patch.object(voxnovel_tts_engine.subprocess, "run", side_effect=fake_run) as run,
+        ):
+            actual = voxnovel_tts_engine.inspect_worker_environment(
+                Path("/project"), "pocket", verify_imports=False
+            )
+
+        self.assertEqual(actual, versions)
+        self.assertEqual(run.call_count, 1)
+
     def test_candidate_speed_wpm_aggregates_existing_audition_rows(self) -> None:
         entries = [
             {"cast_priority": "pace", "speaker": "Narrator", "voice_actor": "vctk-p292"},
