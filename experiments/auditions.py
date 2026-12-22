@@ -1759,7 +1759,6 @@ def main() -> int:
                     cached_path = clip_cache.lookup(line_fingerprint)
                     if cached_path is not None:
                         cache_status = "reused_manifest"
-                        clip_cache_stats["manifest_hits"] += 1
                     elif (
                         legacy_cache_compatible
                         and previous_base_prompt_hashes.get(actor)
@@ -1772,7 +1771,6 @@ def main() -> int:
                         if legacy_path is not None and legacy_path.is_file():
                             cached_path = legacy_path
                             cache_status = "reused_previous_auditions_csv"
-                            clip_cache_stats["legacy_hits"] += 1
 
                 if cached_path is not None:
                     output_path = cached_path
@@ -1780,6 +1778,10 @@ def main() -> int:
                     response = {"generation_seconds": 0.0}
                     try:
                         measured = wav_metrics(output_path, line["text"])
+                        if cache_status == "reused_manifest":
+                            clip_cache_stats["manifest_hits"] += 1
+                        elif cache_status == "reused_previous_auditions_csv":
+                            clip_cache_stats["legacy_hits"] += 1
                     except Exception:
                         clip_cache.discard(line_fingerprint)
                         cached_path = None
