@@ -11,6 +11,7 @@ import array
 import csv
 import difflib
 import hashlib
+import inspect
 import json
 import math
 import os
@@ -98,8 +99,9 @@ def sha256_file(path: Path) -> str:
 
 def audition_clip_cache_key(
     *, speaker: str, voice_actor: str, reference_speed: float, text: str,
-    prompt_sha256: str, worker_versions: dict[str, Any],
-    worker_script_sha256: str, engine_wrapper_sha256: str,
+    prompt_sha256: str, speed_prompt_generator_sha256: str,
+    worker_versions: dict[str, Any], worker_script_sha256: str,
+    engine_wrapper_sha256: str,
 ) -> str:
     """Fingerprint only inputs that can change the synthesized WAV.
 
@@ -115,6 +117,7 @@ def audition_clip_cache_key(
         "text": str(text or "").strip(),
         "language": "en",
         "prompt_sha256": prompt_sha256,
+        "speed_prompt_generator_sha256": speed_prompt_generator_sha256,
         "worker_versions": worker_versions,
         "worker_script_sha256": worker_script_sha256,
         "engine_wrapper_sha256": engine_wrapper_sha256,
@@ -144,8 +147,10 @@ class AuditionClipCache:
             loaded = {}
         self.data: dict[str, Any] = loaded
         self.data.setdefault("version", 1)
-        self.data.setdefault("clips", {})
-        self.data.setdefault("speed_prompt_sources", {})
+        if not isinstance(self.data.get("clips"), dict):
+            self.data["clips"] = {}
+        if not isinstance(self.data.get("speed_prompt_sources"), dict):
+            self.data["speed_prompt_sources"] = {}
 
     def save(self) -> None:
         write_json(self.path, self.data)
@@ -1583,13 +1588,16 @@ def main() -> int:
         engine_wrapper_path = project_root / "voxnovel_tts_engine.py"
         worker_script_sha256 = sha256_file(worker_script_path)
         engine_wrapper_sha256 = sha256_file(engine_wrapper_path)
+        speed_prompt_generator_sha256 = hashlib.sha256(
+            inspect.getsource(prepare_speed_prompt).encode("utf-8")
+        ).hexdigest()
         results["clip_cache"] = {
             "manifest": ".audition_clip_cache.json",
             "legacy_auditions_csv_migration": legacy_cache_compatible,
             "fingerprint_inputs": [
                 "speaker", "voice_actor", "text", "reference_speed",
-                "effective_reference_prompt_sha256", "Pocket/torch versions",
-                "Pocket worker and engine wrapper source hashes",
+                "effective_reference_prompt_sha256", "speed-prompt generator source hash",
+                "Pocket/torch versions", "Pocket worker and engine wrapper source hashes",
             ],
             "scoring_parameters_invalidate_audio": False,
         }
@@ -1600,9 +1608,12 @@ def main() -> int:
             return base_prompt
         prompt_path = prompt_paths[(actor, float(speed_value))]
         base_prompt_sha256 = sha256_file(base_prompt)
+        source_fingerprint = hashlib.sha256(
+            f"{base_prompt_sha256}:{speed_prompt_generator_sha256}".encode("utf-8")
+        ).hexdigest()
         source_key = f"{actor}|{speed_value:.2f}"
         recorded_source = clip_cache.speed_prompt_source(source_key) if clip_cache else None
-        if prompt_path.is_file() and recorded_source == base_prompt_sha256:
+        if prompt_path.is_file() and recorded_source == source_fingerprint:
             return prompt_path
         # Migrate old speed references only when the prior base prompt is byte-identical.
         if (
@@ -1611,11 +1622,11 @@ def main() -> int:
             and previous_base_prompt_hashes.get(actor) == base_prompt_sha256
         ):
             if clip_cache:
-                clip_cache.set_speed_prompt_source(source_key, base_prompt_sha256)
+                clip_cache.set_speed_prompt_source(source_key, source_fingerprint)
             return prompt_path
         prepare_speed_prompt(args.ffmpeg, base_prompt, prompt_path, speed_value)
         if clip_cache:
-            clip_cache.set_speed_prompt_source(source_key, base_prompt_sha256)
+            clip_cache.set_speed_prompt_source(source_key, source_fingerprint)
         return prompt_path
 
     def run_candidate_audition(
@@ -1713,6 +1724,7 @@ def main() -> int:
                 reference_speed=speed_value,
                 text=line["text"],
                 prompt_sha256=prompt_sha256,
+                speed_prompt_generator_sha256=speed_prompt_generator_sha256,
                 worker_versions=worker.info.get("versions", {}),
                 worker_script_sha256=worker_script_sha256,
                 engine_wrapper_sha256=engine_wrapper_sha256,
@@ -1787,7 +1799,14 @@ def main() -> int:
                 })
                 # Save each successful clip immediately so interrupted runs resume safely.
                 if clip_cache is not None:
-                    clip_cache.store(line_fingerprint, output_path)
+                    try:
+                        clip_cache.store(line_fingerprint, output_path)
+                    except Exception as cache_exc:
+                        record["clip_cache_status"] = "rendered_cache_write_failed"
+                        results.setdefault("warnings", []).append(
+                            f"Could not persist audition clip cache entry for {speaker}/{actor}: "
+                            f"{type(cache_exc).__name__}: {cache_exc}"
+                        )
                 alignment: dict[str, Any] | None = None
                 if pause_check and pause_aligner is not None and expected_pause_seconds(line["text"]) > 0:
                     try:
@@ -1836,6 +1855,7 @@ def main() -> int:
             except Exception as exc:
                 record.update({
                     "status": "failed",
+                    "clip_cache_status": "failed",
                     "generation_seconds": "",
                     "duration_seconds": "",
                     "estimated_internal_pause_seconds": "",
