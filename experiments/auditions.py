@@ -1766,9 +1766,6 @@ def main() -> int:
                         if record.get("pause_alignment_status") == "not_requested_for_initial_screen":
                             record["pause_alignment_status"] = "no_internal_punctuation"
                         continue
-                    if pause_aligner is None:
-                        record["pause_alignment_status"] = pause_alignment_status
-                        continue
                     if record.get("pause_alignment_status") in {
                         "not_checked", "unavailable", "not_requested_for_initial_screen"
                     }:
@@ -1845,7 +1842,7 @@ def main() -> int:
                 speed_prompt_generator_sha256=(
                     speed_prompt_generator_sha256 if speed_value < 0.999 else "not_applicable"
                 ),
-                worker_versions=worker.info.get("versions", {}),
+                worker_versions=worker_versions,
                 worker_script_sha256=worker_script_sha256,
                 engine_wrapper_sha256=engine_wrapper_sha256,
             )
