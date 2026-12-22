@@ -1752,14 +1752,29 @@ def main() -> int:
             "scoring_parameters_invalidate_audio": False,
         }
 
+    def base_prompt_sha256(actor: str) -> str:
+        value = base_prompt_sha256_cache.get(actor)
+        if value is None:
+            value = sha256_file(Path(base_assets[actor]["pocket_prompt"]))
+            base_prompt_sha256_cache[actor] = value
+        return value
+
+    def effective_prompt_sha256(actor: str, speed_value: float, prompt_path: Path) -> str:
+        key = (actor, round(float(speed_value), 2))
+        value = prompt_sha256_cache.get(key)
+        if value is None:
+            value = sha256_file(prompt_path)
+            prompt_sha256_cache[key] = value
+        return value
+
     def ensure_speed_prompt(actor: str, speed_value: float) -> Path:
         base_prompt = Path(base_assets[actor]["pocket_prompt"])
         if math.isclose(speed_value, 1.00, abs_tol=0.001):
             return base_prompt
         prompt_path = prompt_paths[(actor, float(speed_value))]
-        base_prompt_sha256 = sha256_file(base_prompt)
+        base_prompt_sha256_value = base_prompt_sha256(actor)
         source_fingerprint = hashlib.sha256(
-            f"{base_prompt_sha256}:{speed_prompt_generator_sha256}".encode("utf-8")
+            f"{base_prompt_sha256_value}:{speed_prompt_generator_sha256}".encode("utf-8")
         ).hexdigest()
         source_key = f"{actor}|{speed_value:.2f}"
         recorded_source = clip_cache.speed_prompt_source(source_key) if clip_cache else None
@@ -1769,7 +1784,7 @@ def main() -> int:
         if (
             prompt_path.is_file()
             and recorded_source is None
-            and previous_base_prompt_hashes.get(actor) == base_prompt_sha256
+            and previous_base_prompt_hashes.get(actor) == base_prompt_sha256_value
         ):
             if clip_cache:
                 clip_cache.set_speed_prompt_source(source_key, source_fingerprint)
@@ -1901,7 +1916,7 @@ def main() -> int:
         line_metrics: list[dict[str, Any]] = []
         records: list[dict[str, Any]] = []
         prompt_path = ensure_speed_prompt(actor, float(speed_value))
-        prompt_sha256 = sha256_file(prompt_path)
+        prompt_sha256 = effective_prompt_sha256(actor, speed_value, prompt_path)
         synthetic_actor = f"{actor}__tempo_{int(round(speed_value * 100)):03d}"
         for line in lines:
             output_path = (
