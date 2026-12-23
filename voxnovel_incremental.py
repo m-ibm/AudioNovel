@@ -44,7 +44,7 @@ from voxnovel_audio_io import valid_wav, wav_duration, wav_info
 from voxnovel_fragment_utils import merge_punctuation_fragments, write_silent_wav
 from voxnovel_chunking import greedy_token_chunks, padded_text_if_fits, punctuation_pause_ms, trim_trailing_silence
 from voxnovel_pause_config import DEFAULT_PAUSES, load_pause_config
-from scripts.voice_library.runtime import (
+from voxnovel_fragment_audio import (\n    find_resumable_fragment_work_dir,\n    read_wav_channels_first,\n    write_fragment_work_metadata,\n    write_wav_channels_first,\n)\nfrom scripts.voice_library.runtime import (
     load_profiles as load_voice_profiles,
     rejected_profiles_for_engine,
     voice_assignment_issues,
@@ -103,6 +103,11 @@ CROP_TAIL_SECONDS = 0.22
 WORD_RE = re.compile(r"[A-Za-z0-9]+(?:['’][A-Za-z0-9]+)*(?:-[A-Za-z0-9]+(?:['’][A-Za-z0-9]+)*)*")
 CHAPTER_MARKERS = ("NEWCHAPTERABC",)
 MANIFEST_VERSION = 3
+
+# Audio-only assembly/resume changes must not invalidate prior generation
+# fingerprints. Keep the pre-change renderer digest in the fingerprint; any
+# future change to synthesis semantics must explicitly bump ENGINE_ADAPTER_VERSION.
+LEGACY_INCREMENTAL_RENDERER_SHA256 = "f0a579b72745281042225b9ea2627e92fd69cbf0028b7e80938e28bce9b53007"
 
 @dataclass
 class AlignmentResult:
@@ -165,7 +170,7 @@ class EnglishCTCAligner:
         return result
 
     def _load_audio_16k(self, wav_path: Path) -> tuple[torch.Tensor, float]:
-        waveform, sr = torchaudio.load(str(wav_path))
+        samples, sr = read_wav_channels_first(wav_path)\n        waveform = torch.from_numpy(samples)
         if waveform.ndim != 2 or waveform.shape[1] == 0:
             raise RuntimeError(f"Empty or invalid WAV: {wav_path}")
         waveform = waveform.mean(dim=0, keepdim=True)
@@ -428,7 +433,7 @@ def combine_wavs(paths: list[Path], output_path: Path) -> None:
     for path in paths:
         if not valid_wav(path):
             raise RuntimeError(f"Generated fragment is not a valid WAV: {path}")
-        waveform, rate = torchaudio.load(str(path))
+        samples, rate = read_wav_channels_first(path)\n        waveform = torch.from_numpy(samples)
         if sample_rate is None:
             sample_rate, channels = int(rate), int(waveform.shape[0])
         elif int(rate) != sample_rate or int(waveform.shape[0]) != channels:
@@ -439,7 +444,7 @@ def combine_wavs(paths: list[Path], output_path: Path) -> None:
     partial = output_path.with_name(output_path.name + ".partial.wav")
     partial.unlink(missing_ok=True)
     try:
-        torchaudio.save(str(partial), joined, int(sample_rate))
+        write_wav_channels_first(partial, joined, int(sample_rate))
         if not valid_wav(partial):
             raise RuntimeError(f"Combined clip failed WAV validation: {partial}")
         os.replace(partial, output_path)
@@ -462,7 +467,7 @@ def combine_chunk_wavs(paths: list[Path], chunk_texts: list[str], output_path: P
     for index, path in enumerate(paths):
         if not valid_wav(path):
             raise RuntimeError(f"Generated chunk is not a valid WAV: {path}")
-        waveform, rate = torchaudio.load(str(path))
+        samples, rate = read_wav_channels_first(path)\n        waveform = torch.from_numpy(samples)
         if sample_rate is None:
             sample_rate, channels = int(rate), int(waveform.shape[0])
         elif int(rate) != sample_rate or int(waveform.shape[0]) != channels:
@@ -485,7 +490,7 @@ def combine_chunk_wavs(paths: list[Path], chunk_texts: list[str], output_path: P
     partial = output_path.with_name(output_path.name + ".partial.wav")
     partial.unlink(missing_ok=True)
     try:
-        torchaudio.save(str(partial), joined, int(sample_rate))
+        write_wav_channels_first(partial, joined, int(sample_rate))
         if not valid_wav(partial):
             raise RuntimeError(f"Combined chunk clip failed WAV validation: {partial}")
         os.replace(partial, output_path)
@@ -538,9 +543,9 @@ def align_and_crop(
         synthesis_text, raw_path, actor, language, split_sentences=False
     )
     aligned = aligner.align_source_end(raw_path, source_text, synthesis_text)
-    waveform, sample_rate = torchaudio.load(str(raw_path))
+    samples, sample_rate = read_wav_channels_first(raw_path)\n    waveform = torch.from_numpy(samples)
     keep_frames = max(1, min(waveform.shape[1], round(aligned.crop_seconds * sample_rate)))
-    torchaudio.save(str(cropped_path), waveform[:, :keep_frames], sample_rate)
+    write_wav_channels_first(cropped_path, waveform[:, :keep_frames], sample_rate)
     if not valid_wav(cropped_path):
         raise RuntimeError(f"Cropped fragment failed WAV validation: {cropped_path}")
     write_csv_record(
@@ -823,7 +828,7 @@ def main() -> int:
             "soundfile": importlib.metadata.version("soundfile"),
         }
         engine_script_hash = hash_payload({
-            "incremental": engine_sha256_file(Path(__file__).resolve()),
+            "incremental": LEGACY_INCREMENTAL_RENDERER_SHA256,
             "audio_io": engine_sha256_file(project_root / "voxnovel_audio_io.py"),
             "xtts_backend": engine_sha256_file(project_root / "voxnovel_xtts_backend.py"),
         })
@@ -832,7 +837,7 @@ def main() -> int:
         engine_script_hash = hash_payload({
             "adapter": engine_sha256_file(project_root / "voxnovel_tts_engine.py"),
             "worker": engine_sha256_file(project_root / "voxnovel_tts_worker.py"),
-            "incremental": engine_sha256_file(Path(__file__).resolve()),
+            "incremental": LEGACY_INCREMENTAL_RENDERER_SHA256,
             "audio_io": engine_sha256_file(project_root / "voxnovel_audio_io.py"),
         })
     aligner: EnglishCTCAligner | None = None
@@ -1002,21 +1007,41 @@ def main() -> int:
         print(f"External worker ready: {external_worker.info}", flush=True)
 
     errors = 0
+    reused_fragments_total = 0
+    generated_fragments_total = 0
     started = time.time()
     for index, row, output_path, fingerprint, language, fragments, chunk_token_counts, padding_fits in tqdm(queue, desc="Rendering clips"):
         audio_id = str(row.audio_id).strip()
         actor = str(row.voice_actor).strip()
-        row_work = work_root / audio_id
-        if row_work.exists():
-            # A previous failed/incomplete attempt is retained; use a new attempt folder.
-            row_work = work_root / f"{audio_id}_{int(time.time())}"
-        row_work.mkdir(parents=True, exist_ok=True)
+        work_identity = {
+            "audio_id": audio_id,
+            "fingerprint": fingerprint,
+            "fragments": list(fragments),
+        }
+        previous_entry = manifest_rows.get(audio_id, {})
+        row_work = find_resumable_fragment_work_dir(
+            work_root, audio_id, previous_entry, work_identity
+        )
+        if row_work is None:
+            row_work = work_root / audio_id
+            if row_work.exists():
+                # Preserve a non-matching prior attempt; never delete it.
+                row_work = work_root / f"{audio_id}_{int(time.time() * 1000)}"
+            row_work.mkdir(parents=True, exist_ok=True)
+            write_fragment_work_metadata(row_work, work_identity)
+
         fragment_paths: list[Path] = []
         padded_count = 0
         unpadded_fallback_count = 0
         try:
             for number, fragment in enumerate(fragments, start=1):
                 fragment_path = row_work / f"part_{number:03d}.wav"
+                if fragment_path.is_file() and valid_wav(fragment_path):
+                    # Reuse completed fragments from an identity-matched prior attempt.
+                    fragment_paths.append(fragment_path)
+                    reused_fragments_total += 1
+                    continue
+
                 if is_xtts and not args.no_padding and count_words(fragment) < args.min_pad_words and padding_fits[number - 1]:
                     assert aligner is not None
                     raw_path = row_work / "untrimmed" / f"part_{number:03d}_padded.wav"
@@ -1042,6 +1067,7 @@ def main() -> int:
                     if not valid_wav(fragment_path):
                         raise RuntimeError(f"TTS returned an invalid fragment: {fragment_path}")
                 fragment_paths.append(fragment_path)
+                generated_fragments_total += 1
             if fragment_paths:
                 combine_chunk_wavs(fragment_paths, fragments, output_path, chunk_pauses_ms)
             else:
@@ -1094,6 +1120,7 @@ def main() -> int:
     generated_now = sum(1 for item in manifest_rows.values() if item.get("status") == "generated")
     failed_total = sum(1 for item in manifest_rows.values() if item.get("status") == "failed")
     print(f"\nRun complete in {elapsed:.1f}s. Newly failed rows: {errors}; failed rows in manifest: {failed_total}.")
+    print(f"Fragments reused: {reused_fragments_total}; fragments newly generated: {generated_fragments_total}.")
     print(f"Generated/manifest-complete clips: {generated_now}; skipped valid clips this run: {valid_skipped}.")
     print(f"Clips: {args.output_dir}")
     print(f"Manifest: {manifest_path}")
