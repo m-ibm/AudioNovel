@@ -1,8 +1,8 @@
 """TorchCodec-independent audio I/O and resumable fragment-work helpers.
 
-The incremental renderer uses SoundFile for generic fragment assembly. TorchAudio
-remains available for XTTS-specific forced alignment, but Pocket/Kokoro/OpenVoice
-assembly does not need TorchCodec.
+SoundFile handles generic WAV loading and saving for every incremental TTS
+engine. TorchAudio remains available for its model/pipeline and resampling APIs,
+but no audio file decoder/encoder is needed for incremental rendering.
 """
 from __future__ import annotations
 
@@ -26,13 +26,15 @@ def read_wav_channels_first(path: str | Path) -> tuple[np.ndarray, int]:
 
 
 def write_wav_channels_first(
-    path: str | Path, samples: np.ndarray, sample_rate: int
+    path: str | Path, samples: Any, sample_rate: int
 ) -> None:
-    """Write float32 [channels, frames] audio as a 32-bit-float WAV.
+    """Write [channels, frames] float audio as a 32-bit-float WAV.
 
-    SoundFile's FLOAT subtype preserves the previous torchaudio.save(float32)
-    output representation without routing through TorchCodec.
+    This preserves the float32 sample representation previously emitted by
+    torchaudio.save(float32), without invoking TorchCodec.
     """
+    if hasattr(samples, "detach"):
+        samples = samples.detach().cpu().numpy()
     audio = np.asarray(samples, dtype=np.float32)
     if audio.ndim != 2 or audio.shape[0] == 0 or audio.shape[1] == 0:
         raise ValueError(f"Expected non-empty [channels, frames] audio, got {audio.shape}")
@@ -69,29 +71,31 @@ def find_resumable_fragment_work_dir(
     previous_entry: dict[str, Any],
     identity: dict[str, Any],
 ) -> Path | None:
-    """Return a failed row's work dir only when its stored fingerprint matches.
+    """Find a partial work directory only when its synthesis identity matches.
 
-    Existing failures pre-dating work.json are eligible too: their manifest
-    fingerprint is the authoritative identity, so a matching fingerprint lets
-    us add the sidecar before reusing any fragment WAVs.
+    A failed manifest entry can authorize migration of an older work directory
+    that predates work.json, because its stored fingerprint identifies the row.
+    Newer interrupted attempts are resumed from work.json even if KeyboardInterrupt
+    prevented the manifest from being updated.
     """
-    if previous_entry.get("status") != "failed":
-        return None
-    if previous_entry.get("fingerprint") != identity.get("fingerprint"):
-        return None
-
-    raw_path = str(previous_entry.get("work_directory") or "").strip()
-    if not raw_path:
-        return None
-    candidate = Path(raw_path).expanduser().resolve()
     resolved_root = work_root.resolve()
+    previous_status = previous_entry.get("status")
+    candidate: Path
 
-    # Only accept a direct child belonging to this audio_id. Never follow an
-    # arbitrary manifest path outside OUTPUT/.work.
-    if candidate.parent != resolved_root:
-        return None
-    if candidate.name != audio_id and not candidate.name.startswith(audio_id + "_"):
-        return None
+    if previous_status == "failed":
+        if previous_entry.get("fingerprint") != identity.get("fingerprint"):
+            return None
+        raw_path = str(previous_entry.get("work_directory") or "").strip()
+        if not raw_path:
+            return None
+        candidate = Path(raw_path).expanduser().resolve()
+        if candidate.parent != resolved_root:
+            return None
+        if candidate.name != audio_id and not candidate.name.startswith(audio_id + "_"):
+            return None
+    else:
+        candidate = (resolved_root / audio_id).resolve()
+
     if not candidate.is_dir():
         return None
 
@@ -103,7 +107,13 @@ def find_resumable_fragment_work_dir(
             return None
         if stored_identity != identity:
             return None
-    else:
+    elif previous_status == "failed":
+        # A matching manifest fingerprint is the compatibility proof for
+        # fragments created before the sidecar was introduced.
         write_fragment_work_metadata(candidate, identity)
+    else:
+        # Without either the old manifest fingerprint or a sidecar, reuse would
+        # be speculative. Keep the directory untouched and start a new attempt.
+        return None
 
     return candidate
