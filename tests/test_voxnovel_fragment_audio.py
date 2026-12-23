@@ -11,6 +11,7 @@ import soundfile as sf
 from voxnovel_fragment_audio import (
     find_resumable_fragment_work_dir,
     read_wav_channels_first,
+    write_fragment_work_metadata,
     write_wav_channels_first,
 )
 
