@@ -46,12 +46,14 @@ class FragmentAudioIoTests(unittest.TestCase):
             self.assertAlmostEqual(float(decoded[0, 100]), 0.5, places=4)
             self.assertAlmostEqual(float(decoded[1, 200]), -0.25, places=4)
 
-    def test_empty_audio_is_rejected(self) -> None:
+    def test_empty_audio_is_rejected_before_writing(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             path = Path(temp_dir) / "empty.wav"
-            sf.write(path, np.zeros((0,), dtype=np.float32), 24000, subtype="FLOAT")
-            with self.assertRaisesRegex(ValueError, "Empty or invalid WAV"):
-                read_wav_channels_first(path)
+            with self.assertRaisesRegex(ValueError, "Expected non-empty"):
+                write_wav_channels_first(
+                    path, np.zeros((1, 0), dtype=np.float32), 24000
+                )
+            self.assertFalse(path.exists())
 
     def test_failed_work_dir_resumes_only_for_matching_fingerprint(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
