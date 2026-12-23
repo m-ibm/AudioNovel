@@ -1023,6 +1023,11 @@ def main() -> int:
     for index, row, output_path, fingerprint, language, fragments, chunk_token_counts, padding_fits in tqdm(queue, desc="Rendering clips"):
         audio_id = str(row.audio_id).strip()
         actor = str(row.voice_actor).strip()
+        # The render queue is processed after the row-preparation loop. Re-read
+        # chapter metadata from this queued row rather than retaining the last
+        # chapter/chapter_title values from the earlier loop.
+        chapter = int(row.chapter)
+        chapter_title = str(row.chapter_title).strip() or f"Chapter {chapter}"
         work_identity = {
             "audio_id": audio_id,
             "fingerprint": fingerprint,
