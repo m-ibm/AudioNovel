@@ -22,7 +22,9 @@ on:
       - "voxnovel_tts_worker.py"
 
       - "voxnovel_audio_io.py"
+      - "voxnovel_fragment_audio.py"
       - "tests/test_voxnovel_audio_io.py"
+      - "tests/test_voxnovel_fragment_audio.py"
       - "tests/test_voxnovel_tts_engine.py"
       - "install_native_xtts_env_macos.sh"
       - "install_native_tts_envs_macos.sh"
