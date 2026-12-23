@@ -53,6 +53,23 @@ def write_wav_channels_first(
     )
 
 
+def write_silent_wav(
+    output_path: str | Path,
+    *,
+    sample_rate: int = 24000,
+    duration_seconds: float = 0.10,
+) -> None:
+    """Write a short mono silence WAV using the same float32 encoding as row clips."""
+    if sample_rate <= 0:
+        raise ValueError("sample_rate must be positive")
+    if duration_seconds <= 0:
+        raise ValueError("duration_seconds must be positive")
+
+    frame_count = max(1, round(sample_rate * duration_seconds))
+    silence = np.zeros((1, frame_count), dtype=np.float32)
+    write_wav_channels_first(output_path, silence, sample_rate)
+
+
 def write_fragment_work_metadata(work_dir: Path, identity: dict[str, Any]) -> None:
     """Atomically persist the exact synthesis identity associated with fragments."""
     work_dir.mkdir(parents=True, exist_ok=True)

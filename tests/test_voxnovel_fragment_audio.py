@@ -12,6 +12,7 @@ from voxnovel_fragment_audio import (
     find_resumable_fragment_work_dir,
     read_wav_channels_first,
     write_fragment_work_metadata,
+    write_silent_wav,
     write_wav_channels_first,
 )
 
@@ -32,6 +33,24 @@ class FragmentAudioIoTests(unittest.TestCase):
             self.assertEqual(actual.shape, (1, 2400))
             np.testing.assert_array_equal(actual, audio)
             self.assertEqual(sf.info(output).subtype, "FLOAT")
+
+    def test_silent_placeholder_uses_same_float_wav_encoding_as_combined_clips(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            output = Path(temp_dir) / "audio_silent.wav"
+            write_silent_wav(output)
+
+            info = sf.info(output)
+            self.assertEqual(info.format, "WAV")
+            self.assertEqual(info.subtype, "FLOAT")
+            self.assertEqual(info.samplerate, 24000)
+            self.assertEqual(info.channels, 1)
+            self.assertEqual(info.frames, 2400)
+            samples, sample_rate = sf.read(
+                output, dtype="float32", always_2d=True
+            )
+            self.assertEqual(sample_rate, 24000)
+            self.assertEqual(samples.shape, (2400, 1))
+            self.assertTrue(np.all(samples == 0.0))
 
     def test_stereo_pcm_input_is_read_channel_first(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:

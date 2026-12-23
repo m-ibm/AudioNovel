@@ -1,12 +1,9 @@
 """Regression tests for punctuation-only incremental fragments."""
 from __future__ import annotations
 
-import tempfile
 import unittest
-import wave
-from pathlib import Path
 
-from voxnovel_fragment_utils import merge_punctuation_fragments, write_silent_wav
+from voxnovel_fragment_utils import merge_punctuation_fragments
 
 
 class MergePunctuationFragmentsTests(unittest.TestCase):
@@ -42,18 +39,6 @@ class MergePunctuationFragmentsTests(unittest.TestCase):
             merge_punctuation_fragments(["Besźel", "1926"]),
             ["Besźel", "1926"],
         )
-
-    def test_blank_and_punctuation_only_rows_can_have_valid_silent_wav(self) -> None:
-        with tempfile.TemporaryDirectory() as temp_dir:
-            output = Path(temp_dir) / "audio_262_2.wav"
-            write_silent_wav(output)
-            with wave.open(str(output), "rb") as wav_file:
-                self.assertEqual(wav_file.getnchannels(), 1)
-                self.assertEqual(wav_file.getsampwidth(), 2)
-                self.assertEqual(wav_file.getframerate(), 24000)
-                self.assertGreater(wav_file.getnframes(), 0)
-                frames = wav_file.readframes(wav_file.getnframes())
-                self.assertEqual(frames, b"\x00\x00" * wav_file.getnframes())
 
 
 if __name__ == "__main__":

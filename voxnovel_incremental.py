@@ -41,13 +41,14 @@ import torchaudio
 from tqdm import tqdm
 
 from voxnovel_audio_io import valid_wav, wav_duration, wav_info
-from voxnovel_fragment_utils import merge_punctuation_fragments, write_silent_wav
+from voxnovel_fragment_utils import merge_punctuation_fragments
 from voxnovel_chunking import greedy_token_chunks, padded_text_if_fits, punctuation_pause_ms, trim_trailing_silence
 from voxnovel_pause_config import DEFAULT_PAUSES, load_pause_config
 from voxnovel_fragment_audio import (
     find_resumable_fragment_work_dir,
     read_wav_channels_first,
     write_fragment_work_metadata,
+    write_silent_wav,
     write_wav_channels_first,
 )
 from scripts.voice_library.runtime import (
