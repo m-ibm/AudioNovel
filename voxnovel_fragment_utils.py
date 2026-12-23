@@ -1,7 +1,6 @@
 """Small dependency-free helpers for incremental audio fragment handling."""
 from __future__ import annotations
 
-import wave
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -37,25 +36,3 @@ def merge_punctuation_fragments(fragments: Iterable[str]) -> list[str]:
         # and is intentionally omitted.
 
     return merged
-
-
-def write_silent_wav(
-    output_path: Path | str,
-    *,
-    sample_rate: int = 24000,
-    duration_seconds: float = 0.10,
-) -> None:
-    """Write a short mono PCM silence WAV for a row with no spoken content."""
-    path = Path(output_path)
-    if sample_rate <= 0:
-        raise ValueError("sample_rate must be positive")
-    if duration_seconds <= 0:
-        raise ValueError("duration_seconds must be positive")
-
-    path.parent.mkdir(parents=True, exist_ok=True)
-    frame_count = max(1, round(sample_rate * duration_seconds))
-    with wave.open(str(path), "wb") as wav_file:
-        wav_file.setnchannels(1)
-        wav_file.setsampwidth(2)
-        wav_file.setframerate(sample_rate)
-        wav_file.writeframes(b"\x00\x00" * frame_count)

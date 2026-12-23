@@ -274,5 +274,82 @@ class ProgressFormattingTests(unittest.TestCase):
             self.assertFalse((output / "Audiobook.m4b").exists())
 
 
+    def test_ignore_hash_mismatch_skips_only_hash_check(self):
+        if not all(shutil.which(tool) for tool in ("ffmpeg", "ffprobe")):
+            self.skipTest("ffmpeg and ffprobe are required for the assembly integration test")
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            clips = root / "clips"
+            clips.mkdir()
+            row = {
+                "audio_id": "hash_clip",
+                "chapter": 1,
+                "chapter_title": "Hash Check",
+                "Text": "A test sentence.",
+                "voice_actor": "Narrator",
+                "Start Location": 1,
+            }
+            wav_path = clips / "hash_clip.wav"
+            subprocess.run(
+                ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi",
+                 "-i", "sine=frequency=500:duration=0.25:sample_rate=24000",
+                 "-c:a", "pcm_s16le", str(wav_path)],
+                check=True,
+            )
+            manifest_rows = {
+                "hash_clip": {
+                    "status": "generated",
+                    "chapter": 1,
+                    "chapter_title": "Hash Check",
+                    "wav_sha256": "0" * 64,
+                }
+            }
+            manifest_path = clips / "manifest.json"
+            manifest_path.write_text(json.dumps({"rows": manifest_rows}), encoding="utf-8")
+            book_csv = root / "book.csv"
+            with book_csv.open("w", newline="", encoding="utf-8") as handle:
+                writer = csv.DictWriter(handle, fieldnames=list(row))
+                writer.writeheader()
+                writer.writerow(row)
+
+            script_path = Path(__file__).resolve().parents[1] / "assemble_voxnovel_incremental.py"
+
+            def run_assembly(title, output_dir, *extra_args):
+                return subprocess.run(
+                    [sys.executable, str(script_path),
+                     "--book-csv", str(book_csv),
+                     "--clips-dir", str(clips),
+                     "--output-dir", str(output_dir),
+                     "--title", title,
+                     *extra_args],
+                    text=True, capture_output=True, check=False,
+                )
+
+            strict_output = root / "strict"
+            strict = run_assembly("Hash Strict", strict_output)
+            self.assertNotEqual(strict.returncode, 0)
+            self.assertIn("hash does not match manifest", strict.stderr)
+            self.assertFalse((strict_output / "Hash_Strict.m4b").exists())
+
+            override_output = root / "override"
+            override = run_assembly(
+                "Hash Override", override_output, "--ignore-hash-mismatch"
+            )
+            self.assertEqual(override.returncode, 0, msg=override.stdout + override.stderr)
+            self.assertIn("Ignoring clip WAV SHA-256 checks only", override.stderr)
+            self.assertTrue((override_output / "Hash_Override.m4b").is_file())
+
+            # The short alias must not disable other manifest validation.
+            manifest_rows["hash_clip"]["chapter"] = 2
+            manifest_path.write_text(json.dumps({"rows": manifest_rows}), encoding="utf-8")
+            metadata_output = root / "metadata_mismatch"
+            metadata_mismatch = run_assembly(
+                "Metadata Check", metadata_output, "--ignore-hash"
+            )
+            self.assertNotEqual(metadata_mismatch.returncode, 0)
+            self.assertIn("Chapter mismatch for hash_clip", metadata_mismatch.stderr)
+            self.assertFalse((metadata_output / "Metadata_Check.m4b").exists())
+
+
 if __name__ == "__main__":
     unittest.main()
