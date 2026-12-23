@@ -44,7 +44,13 @@ from voxnovel_audio_io import valid_wav, wav_duration, wav_info
 from voxnovel_fragment_utils import merge_punctuation_fragments, write_silent_wav
 from voxnovel_chunking import greedy_token_chunks, padded_text_if_fits, punctuation_pause_ms, trim_trailing_silence
 from voxnovel_pause_config import DEFAULT_PAUSES, load_pause_config
-from voxnovel_fragment_audio import (\n    find_resumable_fragment_work_dir,\n    read_wav_channels_first,\n    write_fragment_work_metadata,\n    write_wav_channels_first,\n)\nfrom scripts.voice_library.runtime import (
+from voxnovel_fragment_audio import (
+    find_resumable_fragment_work_dir,
+    read_wav_channels_first,
+    write_fragment_work_metadata,
+    write_wav_channels_first,
+)
+from scripts.voice_library.runtime import (
     load_profiles as load_voice_profiles,
     rejected_profiles_for_engine,
     voice_assignment_issues,
@@ -170,7 +176,8 @@ class EnglishCTCAligner:
         return result
 
     def _load_audio_16k(self, wav_path: Path) -> tuple[torch.Tensor, float]:
-        samples, sr = read_wav_channels_first(wav_path)\n        waveform = torch.from_numpy(samples)
+        samples, sr = read_wav_channels_first(wav_path)
+        waveform = torch.from_numpy(samples)
         if waveform.ndim != 2 or waveform.shape[1] == 0:
             raise RuntimeError(f"Empty or invalid WAV: {wav_path}")
         waveform = waveform.mean(dim=0, keepdim=True)
@@ -433,7 +440,8 @@ def combine_wavs(paths: list[Path], output_path: Path) -> None:
     for path in paths:
         if not valid_wav(path):
             raise RuntimeError(f"Generated fragment is not a valid WAV: {path}")
-        samples, rate = read_wav_channels_first(path)\n        waveform = torch.from_numpy(samples)
+        samples, rate = read_wav_channels_first(path)
+        waveform = torch.from_numpy(samples)
         if sample_rate is None:
             sample_rate, channels = int(rate), int(waveform.shape[0])
         elif int(rate) != sample_rate or int(waveform.shape[0]) != channels:
@@ -467,7 +475,8 @@ def combine_chunk_wavs(paths: list[Path], chunk_texts: list[str], output_path: P
     for index, path in enumerate(paths):
         if not valid_wav(path):
             raise RuntimeError(f"Generated chunk is not a valid WAV: {path}")
-        samples, rate = read_wav_channels_first(path)\n        waveform = torch.from_numpy(samples)
+        samples, rate = read_wav_channels_first(path)
+        waveform = torch.from_numpy(samples)
         if sample_rate is None:
             sample_rate, channels = int(rate), int(waveform.shape[0])
         elif int(rate) != sample_rate or int(waveform.shape[0]) != channels:
@@ -543,7 +552,8 @@ def align_and_crop(
         synthesis_text, raw_path, actor, language, split_sentences=False
     )
     aligned = aligner.align_source_end(raw_path, source_text, synthesis_text)
-    samples, sample_rate = read_wav_channels_first(raw_path)\n    waveform = torch.from_numpy(samples)
+    samples, sample_rate = read_wav_channels_first(raw_path)
+    waveform = torch.from_numpy(samples)
     keep_frames = max(1, min(waveform.shape[1], round(aligned.crop_seconds * sample_rate)))
     write_wav_channels_first(cropped_path, waveform[:, :keep_frames], sample_rate)
     if not valid_wav(cropped_path):
