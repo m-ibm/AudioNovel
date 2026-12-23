@@ -74,6 +74,41 @@ class FragmentAudioIoTests(unittest.TestCase):
             self.assertEqual(result, work_dir.resolve())
             self.assertTrue((work_dir / "work.json").is_file())
 
+    def test_keyboard_interrupt_work_dir_resumes_from_matching_sidecar(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir) / ".work"
+            work_dir = root / "audio_1_1"
+            identity = {
+                "audio_id": "audio_1_1",
+                "fingerprint": "same",
+                "fragments": ["First.", "Second."],
+            }
+            write_fragment_work_metadata(work_dir, identity)
+
+            result = find_resumable_fragment_work_dir(
+                root, "audio_1_1", {}, identity
+            )
+
+            self.assertEqual(result, work_dir.resolve())
+
+    def test_work_dir_with_mismatched_sidecar_is_not_reused(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir) / ".work"
+            work_dir = root / "audio_1_1"
+            write_fragment_work_metadata(
+                work_dir,
+                {"audio_id": "audio_1_1", "fingerprint": "old"},
+            )
+
+            result = find_resumable_fragment_work_dir(
+                root,
+                "audio_1_1",
+                {},
+                {"audio_id": "audio_1_1", "fingerprint": "new"},
+            )
+
+            self.assertIsNone(result)
+
     def test_failed_work_dir_with_different_fingerprint_is_not_reused(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir) / ".work"
