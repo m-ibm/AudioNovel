@@ -248,7 +248,7 @@ def build_candidate_tiers(
             "pocket_priority must be 'user_rating' or 'machine_quality'"
         )
     if pocket_priority == "machine_quality" and engine != "pocket":
-        raise AssignmentError("--pocket-priority machine_quality is only valid for Pocket")
+        raise AssignmentError("--priority machine_quality is only valid for Pocket")
     if pocket_priority == "machine_quality" and not machine_quality_ranks:
         raise AssignmentError(
             "Machine-quality priority requires a non-empty Pocket machine-quality rank CSV"
@@ -446,6 +446,86 @@ def _override_map(values: Iterable[str] | dict[str, str]) -> dict[str, str]:
             raise AssignmentError(f"Multiple --override values were provided for speaker {speaker!r}")
         result[speaker] = actor
     return result
+
+
+def resolve_fixed_assignments(
+    rows: list[dict[str, Any]],
+    profiles: dict[str, dict[str, Any]],
+    engine: str,
+    project_root: Path,
+    *,
+    force: bool = False,
+    overrides: Iterable[str] | dict[str, str] = (),
+    aliases: Iterable[str] | dict[str, str] = (),
+) -> tuple[dict[str, str], list[str]]:
+    """Resolve explicit overrides and preserved assignments that must be reserved.
+
+    Unlike plan_assignments(), this deliberately does not allocate voices to
+    unassigned speakers. It is used by audition-based casting so fixed voices
+    can be removed from the audition candidate pool before role-first casting.
+    Keys in the returned mapping are canonical speaker identities.
+    """
+    if engine not in ENGINES:
+        raise AssignmentError(
+            f"Unsupported cloned-reference engine {engine!r}; choose one of {', '.join(ENGINES)}"
+        )
+
+    original_speakers = _ordered_speakers(rows)
+    alias_map = resolve_speaker_aliases(rows, aliases)
+    canonical_rows = canonicalize_speaker_rows(rows, alias_map)
+    speakers = _ordered_speakers(canonical_rows)
+    requested_overrides = _override_map(overrides)
+    unknown_overrides = sorted(set(requested_overrides) - set(original_speakers))
+    if unknown_overrides:
+        raise AssignmentError(
+            "Overrides refer to speakers not present in book.csv: " + ", ".join(unknown_overrides)
+        )
+
+    override_map: dict[str, str] = {}
+    for original, actor in requested_overrides.items():
+        canonical = alias_map[original]
+        if canonical in override_map and override_map[canonical] != actor:
+            raise AssignmentError(
+                f"Aliases for {canonical!r} have conflicting --override voices: "
+                f"{override_map[canonical]!r} and {actor!r}"
+            )
+        override_map[canonical] = actor
+
+    assignment_engine_values = {
+        str(row.get("voice_assignment_engine", "") or "").strip()
+        for row in rows
+        if str(row.get("voice_assignment_engine", "") or "").strip()
+    }
+    if len(assignment_engine_values) > 1 and not force:
+        raise AssignmentError(
+            "book.csv contains mixed voice_assignment_engine values. Use --force to rebuild all assignments."
+        )
+    engine_changed = bool(assignment_engine_values and assignment_engine_values != {engine})
+    preserve_existing = not force and not engine_changed
+
+    fixed: dict[str, str] = {}
+    warnings: list[str] = []
+    for speaker in speakers:
+        if speaker in override_map:
+            actor = override_map[speaker]
+            if not _manual_actor_is_valid(actor, profiles, engine, project_root):
+                raise AssignmentError(
+                    f"Override {speaker!r}={actor!r} is not usable for {engine}; "
+                    "external profiles require generation pass and listening approval."
+                )
+            fixed[speaker] = actor
+            continue
+
+        if preserve_existing:
+            existing = _existing_actor(canonical_rows, speaker)
+            if existing:
+                if _manual_actor_is_valid(existing, profiles, engine, project_root):
+                    fixed[speaker] = existing
+                else:
+                    warnings.append(
+                        f"Replacing invalid/rejected existing assignment {speaker!r}={existing!r}."
+                    )
+    return fixed, warnings
 
 
 def plan_assignments(

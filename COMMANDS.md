@@ -237,13 +237,42 @@ $PY assign_voices.py --tts-engine pocket --override 'Narrator=train_atkins.F'
 
 Existing valid assignments are preserved when rerunning for the same engine. When replacing a previous/legacy cast mapping and applying the new importance ranking, use `--force` (including on the first `--dry-run` preview) to rebuild every speaker mapping according to the full-book importance ranking and priority order. The command also accepts `--book-csv PATH`, `--registry PATH`, multiple `--override SPEAKER=PROFILE_ID` options, multiple `--alias ALIAS=CANONICAL` options, and `--dry-run`. An alias merges two `Speaker` labels into one character before word counting, gender ranking and voice allocation. For example, when the narrator and Inspector Borlú are the same person, use `--alias 'Inspector Borlú=Narrator'`; the command sums both labels' dialogue, assigns one voice to the identity, and writes that same `voice_actor`, combined importance rank and combined word count to rows under either label. Both names must occur in the CSV. Alias declarations can be repeated for additional labels. The aligned report shows the canonical name and aliases, character number, full-book word count, gender, assigned voice and tier. Reuse warnings include the corresponding character number, word count and gender. **The top 50% of eligible voices in each gender pool are protected from reuse** (rounded up for odd-sized pools); only voices in the lower-priority half may be reused. Reuse is spread across that lower half to avoid repeatedly using just one voice. If a gender pool contains only one eligible voice, it is protected and automatic assignment stops with a clear error rather than reusing it. It writes `voice_actor`, `voice_assignment_engine`, `voice_assignment_tier`, `voice_assignment_importance_rank` and `voice_assignment_word_count` to `book.csv`.
 
+## Assign voices from Pocket auditions
+
+The assignment command can run the standalone audition workflow and use one of its three independently computed casts. It runs Pocket synthesis and updates book.csv only after the selected cast has completed and passed validation.
+
+    # Pace-only allocation
+    $PY assign_voices.py --tts-engine pocket \
+      --priority auditions_pace \
+      --book-csv Working_files/Book/book.csv \
+      --alias 'Inspector Borlú=Narrator' \
+      --dry-run
+
+    # Raw punctuation-acting score
+    $PY assign_voices.py --tts-engine pocket \
+      --priority auditions_acting \
+      --book-csv Working_files/Book/book.csv \
+      --alias 'Inspector Borlú=Narrator' \
+      --force
+
+    # Weighted pace + acting blend (default 50/50)
+    $PY assign_voices.py --tts-engine pocket \
+      --priority auditions_blend \
+      --acting-weight 70 \
+      --book-csv Working_files/Book/book.csv \
+      --alias 'Inspector Borlú=Narrator'
+
+The default persistent audition directory is Working_files/auditions; override it with --auditions-dir. The assignment command runs experiments/auditions.py with --render. It reserves valid existing assignments and every explicit --override before role-first casting. --force allows the audition cast to replace existing assignments but does not cancel explicit overrides. An override's voice is reserved and cannot be automatically assigned to another role.
+
+The standalone audition script also supports --priority pace, acting, blend, or all (default). Separate cast_suggestions_pace.csv, cast_suggestions_acting.csv and cast_suggestions_blend.csv files are retained in the audition directory. Running one strategy does not erase the other cast files or shared audition evidence; WAVs, measurements and existing punctuation alignments are reused when another priority is run later.
+
 Pocket candidate ordering defaults to the existing user-rating tiers. For Pocket only, you can instead use the cumulative machine-quality ranking stored in `voice_library/pocket_machine_quality.csv`:
 
 ```bash
-$PY assign_voices.py --tts-engine pocket --pocket-priority machine_quality --force
+$PY assign_voices.py --tts-engine pocket --priority machine_quality --force
 ```
 
-The alternative is selected with `--pocket-priority machine_quality`; it is valid only with `--tts-engine pocket`. Override the ranking file with `--pocket-machine-quality-csv PATH` when using a different CSV. The default is `--pocket-priority user_rating`.
+The alternative is selected with `--priority machine_quality`; it is valid only with `--tts-engine pocket`. Override the ranking file with `--machine-quality-csv PATH` when using a different CSV. The default is `--priority user_rating`.
 
 The cloned-reference assignment command supports Pocket, XTTS and OpenVoice. **Kokoro uses a separate preparation script**, because it assigns built-in preset voices rather than cloned-reference profiles. Run:
 

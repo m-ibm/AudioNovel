@@ -117,49 +117,209 @@ def _ffmpeg_path() -> str:
     return value
 
 
-def prepare_reference_assets(project_root: Path, actors: list[str], output_root: Path,
-                             engine: str) -> dict[str, dict[str, Any]]:
-    """Decode references once to 24 kHz mono WAVs for Pocket/OpenVoice."""
+def prepare_reference_assets(
+    project_root: Path,
+    actors: list[str],
+    output_root: Path,
+    engine: str,
+    cache: dict[str, Any] | None = None,
+    cache_stats: dict[str, int] | None = None,
+) -> dict[str, dict[str, Any]]:
+    """Normalize voice references, reusing verified outputs for unchanged sources.
+
+    The optional cache is caller-owned. The audition tool places this metadata
+    inside its existing clip-cache manifest, so no additional cache file is used.
+    """
     if engine not in {"pocket", "openvoice"}:
         return {}
     ffmpeg = _ffmpeg_path()
     output_root.mkdir(parents=True, exist_ok=True)
     assets: dict[str, dict[str, Any]] = {}
+    if cache_stats is not None:
+        cache_stats.update({
+            "normalized_refs_reused": 0,
+            "normalized_refs_created": 0,
+            "prompts_reused": 0,
+            "prompts_created": 0,
+        })
+
+    def valid_normalized_wav(path: Path) -> bool:
+        try:
+            with wave.open(str(path), "rb") as wav:
+                return (
+                    wav.getnchannels() == 1
+                    and wav.getsampwidth() == 2
+                    and wav.getframerate() == 24000
+                    and wav.getnframes() > 0
+                )
+        except (OSError, wave.Error):
+            return False
+
     for actor in actors:
         source_files = actor_reference_files(project_root, actor)
         actor_dir = output_root / actor
         actor_dir.mkdir(parents=True, exist_ok=True)
+        previous = cache.get(actor, {}) if isinstance(cache, dict) else {}
+        if not isinstance(previous, dict):
+            previous = {}
+
+        prior_sources = previous.get("reference_hashes")
+        source_hashes: list[dict[str, Any]] = []
+        for index, source in enumerate(source_files):
+            stat = source.stat()
+            prior = (
+                prior_sources[index]
+                if isinstance(prior_sources, list) and len(prior_sources) > index
+                and isinstance(prior_sources[index], dict)
+                else {}
+            )
+            unchanged = (
+                prior.get("path") == str(source.resolve())
+                and prior.get("size_bytes") == stat.st_size
+                and prior.get("mtime_ns") == stat.st_mtime_ns
+                and prior.get("sha256")
+            )
+            source_hashes.append({
+                "path": str(source.resolve()),
+                "sha256": str(prior["sha256"]) if unchanged else sha256_file(source),
+                "size_bytes": stat.st_size,
+                "mtime_ns": stat.st_mtime_ns,
+            })
+        same_sources = prior_sources == source_hashes
+
+        prior_normalized = previous.get("normalized_hashes")
         normalized: list[Path] = []
-        hashes: list[dict[str, str]] = []
+        normalized_hashes: list[dict[str, Any]] = []
+        all_reused = True
         for index, source in enumerate(source_files, start=1):
             target = actor_dir / f"ref_{index:02d}.wav"
-            subprocess.run(
-                [ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
-                 "-i", str(source), "-ac", "1", "-ar", "24000", "-c:a", "pcm_s16le", str(target)],
-                check=True,
+            prior = (
+                prior_normalized[index - 1]
+                if isinstance(prior_normalized, list) and len(prior_normalized) >= index
+                and isinstance(prior_normalized[index - 1], dict)
+                else {}
             )
+            target_stat = target.stat() if target.is_file() else None
+            stat_matches = (
+                target_stat is not None
+                and prior.get("size_bytes") == target_stat.st_size
+                and prior.get("mtime_ns") == target_stat.st_mtime_ns
+            )
+            hash_matches = (
+                target_stat is not None
+                and (stat_matches or sha256_file(target) == prior.get("sha256"))
+            )
+            can_reuse_from_manifest = (
+                same_sources
+                and prior.get("path") == target.name
+                and hash_matches
+                and valid_normalized_wav(target)
+            )
+            # One-time migration for outputs created before the asset metadata:
+            # their normalized WAVs must be newer than the source audio.
+            can_reuse_legacy = (
+                not prior_sources
+                and target_stat is not None
+                and valid_normalized_wav(target)
+                and target_stat.st_mtime_ns >= source.stat().st_mtime_ns
+            )
+
+            if can_reuse_from_manifest or can_reuse_legacy:
+                normalized_hash = (
+                    str(prior["sha256"]) if can_reuse_from_manifest and stat_matches
+                    else sha256_file(target)
+                )
+                if cache_stats is not None:
+                    cache_stats["normalized_refs_reused"] += 1
+            else:
+                all_reused = False
+                subprocess.run(
+                    [ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
+                     "-i", str(source), "-ac", "1", "-ar", "24000", "-c:a", "pcm_s16le", str(target)],
+                    check=True,
+                )
+                if not valid_normalized_wav(target):
+                    raise RuntimeError(f"FFmpeg produced an invalid normalized reference: {target}")
+                normalized_hash = sha256_file(target)
+                target_stat = target.stat()
+                if cache_stats is not None:
+                    cache_stats["normalized_refs_created"] += 1
+
+            target_stat = target.stat()
             normalized.append(target)
-            hashes.append({"path": source.name, "sha256": sha256_file(source)})
+            normalized_hashes.append({
+                "path": target.name,
+                "sha256": normalized_hash,
+                "size_bytes": target_stat.st_size,
+                "mtime_ns": target_stat.st_mtime_ns,
+            })
 
         actor_asset: dict[str, Any] = {
             "reference_files": [str(path.resolve()) for path in normalized],
-            "reference_hashes": hashes,
+            "reference_hashes": source_hashes,
+        }
+        next_cache_entry: dict[str, Any] = {
+            "reference_hashes": source_hashes,
+            "normalized_hashes": normalized_hashes,
         }
         if engine == "pocket":
             composite = actor_dir / "pocket_prompt.wav"
-            with wave.open(str(composite), "wb") as output:
-                output.setnchannels(1)
-                output.setsampwidth(2)
-                output.setframerate(24000)
-                for index, path in enumerate(normalized):
-                    if index:
-                        output.writeframes(b"\x00\x00" * int(24000 * 0.35))
-                    with wave.open(str(path), "rb") as source:
-                        if (source.getnchannels(), source.getsampwidth(), source.getframerate()) != (1, 2, 24000):
-                            raise RuntimeError(f"Normalized voice reference has unexpected format: {path}")
-                        output.writeframes(source.readframes(source.getnframes()))
+            prior_prompt_sha = previous.get("pocket_prompt_sha256")
+            composite_stat = composite.stat() if composite.is_file() else None
+            prompt_stat_matches = (
+                composite_stat is not None
+                and previous.get("pocket_prompt_size_bytes") == composite_stat.st_size
+                and previous.get("pocket_prompt_mtime_ns") == composite_stat.st_mtime_ns
+            )
+            can_reuse_prompt = (
+                all_reused
+                and composite_stat is not None
+                and valid_normalized_wav(composite)
+                and (
+                    (same_sources and prior_prompt_sha and (
+                        prompt_stat_matches or sha256_file(composite) == prior_prompt_sha
+                    ))
+                    or (
+                        not prior_sources
+                        and composite_stat.st_mtime_ns >= max(
+                            (path.stat().st_mtime_ns for path in normalized),
+                            default=0,
+                        )
+                    )
+                )
+            )
+            if can_reuse_prompt:
+                prompt_sha = (
+                    str(prior_prompt_sha) if same_sources and prompt_stat_matches
+                    else sha256_file(composite)
+                )
+                if cache_stats is not None:
+                    cache_stats["prompts_reused"] += 1
+            else:
+                with wave.open(str(composite), "wb") as output:
+                    output.setnchannels(1)
+                    output.setsampwidth(2)
+                    output.setframerate(24000)
+                    for index, path in enumerate(normalized):
+                        if index:
+                            output.writeframes(b"\\x00\\x00" * int(24000 * 0.35))
+                        with wave.open(str(path), "rb") as source:
+                            if (source.getnchannels(), source.getsampwidth(), source.getframerate()) != (1, 2, 24000):
+                                raise RuntimeError(f"Normalized voice reference has unexpected format: {path}")
+                            output.writeframes(source.readframes(source.getnframes()))
+                prompt_sha = sha256_file(composite)
+                if cache_stats is not None:
+                    cache_stats["prompts_created"] += 1
+            composite_stat = composite.stat()
             actor_asset["pocket_prompt"] = str(composite.resolve())
+            next_cache_entry["pocket_prompt_sha256"] = prompt_sha
+            next_cache_entry["pocket_prompt_size_bytes"] = composite_stat.st_size
+            next_cache_entry["pocket_prompt_mtime_ns"] = composite_stat.st_mtime_ns
+
         assets[actor] = actor_asset
+        if isinstance(cache, dict):
+            cache[actor] = next_cache_entry
+
     return assets
 
 
@@ -190,9 +350,13 @@ def resolve_worker_python(project_root: Path, engine: str,
     return path
 
 
-def inspect_worker_environment(project_root: Path, engine: str,
-                              explicit_python: str | Path | None = None) -> dict[str, str]:
-    """Read installed package and source revisions without loading model weights."""
+def inspect_worker_environment(
+    project_root: Path,
+    engine: str,
+    explicit_python: str | Path | None = None,
+    verify_imports: bool = True,
+) -> dict[str, str]:
+    """Read installed package versions; optionally run the full import check."""
     interpreter = resolve_worker_python(project_root, engine, explicit_python)
     packages = {
         "pocket": [
@@ -220,6 +384,14 @@ def inspect_worker_environment(project_root: Path, engine: str,
             "langid", "tqdm", "tensorboard", "loguru",
         ],
     }[engine]
+    if not verify_imports:
+        # A cache-only audition needs only the TTS fingerprint versions.
+        # Avoid importing Torch, Transformers, spaCy, or Pocket for cache hits.
+        packages = {
+            "pocket": ["pocket-tts", "torch"],
+            "kokoro": ["kokoro", "torch"],
+            "openvoice": ["myshell-openvoice", "melotts", "torch", "torchaudio"],
+        }[engine]
     code = (
         "import importlib.metadata as m, json, sys\n"
         + "names = " + repr(packages) + "\n"
@@ -244,6 +416,9 @@ def inspect_worker_environment(project_root: Path, engine: str,
             "Run install_native_tts_envs_macos.sh again."
         )
 
+    if not verify_imports:
+        return versions
+
     # Check the actual imports used at model initialization, not just package
     # metadata. Several ML packages defer importing torch/NumPy until runtime.
     import_checks = {
@@ -262,12 +437,23 @@ def inspect_worker_environment(project_root: Path, engine: str,
         ),
     }
     try:
-        subprocess.run(
-            [str(interpreter), "-c", import_checks[engine]],
+        import_check_code = import_checks[engine]
+        if engine == "pocket":
+            import_check_code += (
+                "; import json; print(json.dumps({'torch': torch.__version__}))"
+            )
+        import_check = subprocess.run(
+            [str(interpreter), "-c", import_check_code],
             check=True, capture_output=True, text=True,
         )
-    except subprocess.CalledProcessError as exc:
-        detail = (exc.stderr or exc.stdout or str(exc)).strip()
+        if engine == "pocket":
+            runtime_versions = json.loads(import_check.stdout.strip().splitlines()[-1])
+            versions["torch"] = runtime_versions["torch"]
+    except (subprocess.CalledProcessError, IndexError, json.JSONDecodeError) as exc:
+        detail = (
+            (exc.stderr or exc.stdout or str(exc)).strip()
+            if isinstance(exc, subprocess.CalledProcessError) else str(exc)
+        )
         raise RuntimeError(
             f"{engine} worker dependencies failed their import check using "
             f"{interpreter}:\n{detail}\n"
