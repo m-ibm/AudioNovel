@@ -42,7 +42,7 @@ from scripts.voice_library.assignment import (
     speaker_genders,
 )
 
-SCRIPT_VERSION = 10
+SCRIPT_VERSION = 11
 SAMPLE_IDS = [f"B{i:02d}" for i in range(1, 9)]
 CATEGORY_NAMES = {
     "B01": "neutral_narration_paragraph",
@@ -739,10 +739,13 @@ def score_for_cast(result: dict[str, Any], cast_priority: str) -> dict[str, Any]
         selected_score = result.get("pace_score")
         mode = "pace_gross_wpm"
     elif cast_priority == "acting":
+        selected_score = result.get("acting_score")
+        mode = "acting_punctuation_only"
+    elif cast_priority == "blend":
         selected_score = result.get("acting_composite_score")
         acting_weight = float(result.get("acting_weight_percent", 50.0))
         pace_weight = 100.0 - acting_weight
-        mode = f"acting_{acting_weight:g}_pace_{pace_weight:g}_punctuation"
+        mode = f"blend_{acting_weight:g}_acting_{pace_weight:g}_pace"
     else:
         raise ValueError(f"Unknown cast scoring mode: {cast_priority}")
     scored["audition_score"] = selected_score
@@ -1247,10 +1250,13 @@ def refresh_speed_wpm_reports(output_dir: Path) -> tuple[int, int]:
     """Rebuild per-reference-speed WPM columns from an existing auditions.csv."""
     auditions_path = output_dir / "auditions.csv"
     candidate_path = output_dir / "candidate_test_order.csv"
-    cast_path = output_dir / "cast_suggestions.csv"
+    cast_paths = [
+        output_dir / "cast_suggestions.csv",
+        *(output_dir / f"cast_suggestions_{priority}.csv" for priority in ("pace", "acting", "blend")),
+    ]
     auditions = read_csv(auditions_path)
     candidates = read_csv(candidate_path)
-    casts = read_csv(cast_path)
+    casts_by_path = {path: read_csv(path) for path in cast_paths if path.is_file()}
     required = {
         "cast_priorities", "speaker", "voice_actor", "reference_speed",
         "text", "duration_seconds", "status",
@@ -1260,7 +1266,8 @@ def refresh_speed_wpm_reports(output_dir: Path) -> tuple[int, int]:
         raise ValueError(f"{auditions_path} is missing required columns: {sorted(missing)}")
 
     add_candidate_speed_wpm(candidates, auditions)
-    add_candidate_speed_wpm(casts, auditions)
+    for rows in casts_by_path.values():
+        add_candidate_speed_wpm(rows, auditions)
     speed_columns = [gross_wpm_speed_column(speed) for speed in REFERENCE_SPEED_GRID]
 
     def rewrite(path: Path, rows: list[dict[str, Any]]) -> None:
@@ -1269,20 +1276,82 @@ def refresh_speed_wpm_reports(output_dir: Path) -> tuple[int, int]:
         write_csv(path, rows, fields)
 
     rewrite(candidate_path, candidates)
-    rewrite(cast_path, casts)
+    for path, rows in casts_by_path.items():
+        rewrite(path, rows)
 
     results_path = output_dir / "results.json"
     if results_path.is_file():
         results = json.loads(results_path.read_text(encoding="utf-8"))
         results["candidate_test_order"] = candidates
-        results["cast_suggestions"] = casts
+        results["cast_suggestions"] = [
+            row for priority in ("pace", "acting", "blend")
+            for row in casts_by_path.get(output_dir / f"cast_suggestions_{priority}.csv", [])
+        ]
         results["speed_wpm_refresh"] = {
             "source": "existing auditions.csv",
             "rendering_performed": False,
             "reference_speeds": list(REFERENCE_SPEED_GRID),
         }
         write_json(results_path, results)
-    return len(candidates), len(casts)
+    return len(candidates), sum(len(rows) for rows in casts_by_path.values())
+
+
+def _merge_output_rows(
+    previous: list[dict[str, Any]],
+    current: list[dict[str, Any]],
+    key_fields: tuple[str, ...],
+    *,
+    preserve_alignment: bool = False,
+) -> list[dict[str, Any]]:
+    """Merge an incremental run into prior CSV evidence without duplicating rows."""
+    merged: list[dict[str, Any]] = []
+    by_key: dict[tuple[str, ...], dict[str, Any]] = {}
+    positions: dict[tuple[str, ...], int] = {}
+
+    def key_for(row: dict[str, Any]) -> tuple[str, ...]:
+        return tuple(str(row.get(field, "") or "") for field in key_fields)
+
+    for row in previous:
+        key = key_for(row)
+        if key in by_key:
+            by_key[key].update(row)
+        else:
+            item = dict(row)
+            by_key[key] = item
+            positions[key] = len(merged)
+            merged.append(item)
+
+    for row in current:
+        key = key_for(row)
+        old = by_key.get(key)
+        if old is None:
+            item = dict(row)
+            by_key[key] = item
+            positions[key] = len(merged)
+            merged.append(item)
+            continue
+        item = dict(old)
+        item.update(row)
+        if preserve_alignment and str(old.get("text", "")) == str(row.get("text", "")):
+            old_alignment = str(old.get("pause_alignment_json", "") or "")
+            new_alignment = str(row.get("pause_alignment_json", "") or "")
+            old_status = str(old.get("pause_alignment_status", "") or "")
+            new_status = str(row.get("pause_alignment_status", "") or "")
+            if old_alignment and not new_alignment:
+                item["pause_alignment_json"] = old_alignment
+            if old_status and new_status in {"", "not_checked", "not_requested_for_initial_screen"}:
+                item["pause_alignment_status"] = old_status
+            priorities = {
+                part.strip()
+                for value in (old.get("cast_priorities", ""), row.get("cast_priorities", ""))
+                for part in str(value).split(";") if part.strip()
+            }
+            item["cast_priorities"] = ";".join(
+                priority for priority in ("pace", "acting", "blend") if priority in priorities
+            )
+        by_key[key] = item
+        merged[positions[key]] = item
+    return merged
 
 
 def write_outputs(
@@ -1294,16 +1363,45 @@ def write_outputs(
     casts: list[dict[str, Any]],
     results: dict[str, Any],
 ) -> None:
-    add_candidate_speed_wpm(candidate_test_order, auditions)
-    add_candidate_speed_wpm(casts, auditions)
     output_dir.mkdir(parents=True, exist_ok=True)
-    write_csv(
-        output_dir / "speaker_delivery_profiles.csv",
-        speaker_rows,
-        list(speaker_rows[0].keys()) if speaker_rows else
-        ["speaker", "line_count", "word_count", "gender"],
+    candidate_path = output_dir / "candidate_test_order.csv"
+    auditions_path = output_dir / "auditions.csv"
+    combined_cast_path = output_dir / "cast_suggestions.csv"
+    previous_candidates = read_csv(candidate_path) if candidate_path.is_file() else []
+    previous_auditions = read_csv(auditions_path) if auditions_path.is_file() else []
+    # In PR #57's old schema, "acting" meant the weighted blend. Preserve
+    # that history under its correct new name before introducing raw acting.
+    legacy_blend_migration = not (output_dir / "cast_suggestions_blend.csv").is_file()
+    if legacy_blend_migration:
+        for row in previous_candidates:
+            if row.get("cast_priority") == "acting":
+                row["cast_priority"] = "blend"
+        for row in previous_auditions:
+            priorities = {
+                part.strip()
+                for part in str(row.get("cast_priorities", "")).split(";")
+                if part.strip()
+            }
+            if "acting" in priorities:
+                priorities.discard("acting")
+                priorities.add("blend")
+                row["cast_priorities"] = ";".join(
+                    priority for priority in ("pace", "acting", "blend") if priority in priorities
+                )
+    candidate_test_order = _merge_output_rows(
+        previous_candidates, candidate_test_order, ("cast_priority", "speaker", "voice_actor")
     )
-    write_csv(output_dir / "candidate_test_order.csv", candidate_test_order, [
+    auditions = _merge_output_rows(
+        previous_auditions, auditions, ("speaker", "voice_actor", "reference_speed", "line_id"),
+        preserve_alignment=True,
+    )
+    add_candidate_speed_wpm(candidate_test_order, auditions)
+
+    write_csv(
+        output_dir / "speaker_delivery_profiles.csv", speaker_rows,
+        list(speaker_rows[0].keys()) if speaker_rows else ["speaker", "line_count", "word_count", "gender"],
+    )
+    write_csv(candidate_path, candidate_test_order, [
         "cast_priority", "speaker", "role_order", "role_importance_percent",
         "important_role", "sample_line_count", "line_count", "word_count",
         "gender", "test_order", "voice_actor", "candidate_order", "profile_type",
@@ -1313,10 +1411,9 @@ def write_outputs(
         "baseline_pace_score", "baseline_acting_score", "baseline_acting_status",
         *[gross_wpm_speed_column(speed) for speed in REFERENCE_SPEED_GRID],
         "best_gross_wpm", "best_score", "best_pace_score", "best_acting_score",
-        "best_acting_status",
-        "best_speed", "speed_refined", "speed_trials",
+        "best_acting_status", "best_speed", "speed_refined", "speed_trials",
     ])
-    write_csv(output_dir / "auditions.csv", auditions, [
+    write_csv(auditions_path, auditions, [
         "speaker", "cast_priorities", "candidate_test_order", "voice_actor",
         "phase", "reference_speed", "try_number", "line_id", "line_types",
         "text", "output_file", "status", "generation_seconds",
@@ -1324,12 +1421,11 @@ def write_outputs(
         "expected_internal_pause_seconds", "gross_wpm", "articulation_wpm",
         "target_wpm_min", "target_wpm_max", "acting_weight_percent", "pace_weight_percent",
         "audition_score", "pace_score", "acting_score", "acting_coverage",
-        "acting_composite_score", "acting_status",
-        "acting_unmeasured_boundaries", "scoring_mode",
-        "clip_cache_key", "clip_cache_status",
-        "pause_alignment_status", "pause_alignment_json", "error",
+        "acting_composite_score", "acting_status", "acting_unmeasured_boundaries", "scoring_mode",
+        "clip_cache_key", "clip_cache_status", "pause_alignment_status", "pause_alignment_json", "error",
     ])
-    write_csv(output_dir / "cast_suggestions.csv", casts, [
+
+    cast_fields = [
         "cast_priority", "role_order", "speaker", "aliases", "line_count",
         "word_count", "role_importance_percent", "important_role", "gender",
         "voice_actor", "profile_type", "source_pool", "source_license",
@@ -1341,15 +1437,86 @@ def write_outputs(
         "selected_reference_speed",
         *[gross_wpm_speed_column(speed) for speed in REFERENCE_SPEED_GRID],
         "reuse_source_speakers", "minimum_reuse_chapter_gap", "available_voice_count",
-    ])
-    # The old candidate ranking file is removed; results now contain the
-    # separate pace-only and pace-plus-acting casts.
+    ]
+    # In the old report, "acting" represented the weighted blend; migrate it as blend.
+    legacy_rows = read_csv(combined_cast_path) if combined_cast_path.is_file() else []
+    for old_priority, new_priority in (("pace", "pace"), ("acting", "blend")):
+        mode_path = output_dir / f"cast_suggestions_{new_priority}.csv"
+        if not mode_path.is_file():
+            migrated = [dict(row, cast_priority=new_priority) for row in legacy_rows
+                        if row.get("cast_priority") == old_priority]
+            if migrated:
+                write_csv(mode_path, migrated, cast_fields)
+
+    current_priorities = {str(row.get("cast_priority", "")) for row in casts}
+    cast_by_priority: dict[str, list[dict[str, Any]]] = {}
+    for priority in ("pace", "acting", "blend"):
+        mode_path = output_dir / f"cast_suggestions_{priority}.csv"
+        current_rows = [dict(row) for row in casts if row.get("cast_priority") == priority]
+        if current_rows:
+            pending_only = all(
+                row.get("assignment_kind") == "pending_rendered_auditions"
+                for row in current_rows
+            )
+            if not (pending_only and mode_path.is_file()):
+                add_candidate_speed_wpm(current_rows, auditions)
+                write_csv(mode_path, current_rows, cast_fields)
+        if mode_path.is_file():
+            saved_rows = read_csv(mode_path)
+            add_candidate_speed_wpm(saved_rows, auditions)
+            for row in saved_rows:
+                row["cast_priority"] = priority
+            write_csv(mode_path, saved_rows, cast_fields)
+            cast_by_priority[priority] = saved_rows
+
+    all_casts = [
+        row for priority in ("pace", "acting", "blend")
+        for row in cast_by_priority.get(priority, [])
+    ]
+    write_csv(combined_cast_path, all_casts, cast_fields)
     (output_dir / "candidate_rankings.csv").unlink(missing_ok=True)
-    results["speaker_profiles"] = profiles
-    results["candidate_test_order"] = candidate_test_order
-    results["auditions"] = auditions
-    results["cast_suggestions"] = casts
-    write_json(output_dir / "results.json", results)
+
+    results_path = output_dir / "results.json"
+    prior_results: dict[str, Any] = {}
+    if results_path.is_file():
+        try:
+            loaded = json.loads(results_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                prior_results = loaded
+        except (OSError, json.JSONDecodeError):
+            pass
+    prior_results.update(results)
+    prior_results["speaker_profiles"] = profiles
+    prior_results["candidate_test_order"] = candidate_test_order
+    prior_results["auditions"] = auditions
+    prior_results["cast_suggestions_by_priority"] = cast_by_priority
+    prior_results["cast_suggestions"] = all_casts
+    prior_results["priorities_available"] = sorted(cast_by_priority)
+    prior_results["last_run_priorities"] = sorted(current_priorities)
+    prior_results["cast_suggestion_count"] = len(all_casts)
+    prior_results["candidate_test_order_count"] = len(candidate_test_order)
+    prior_results["cast_summary"] = {
+        priority: {
+            "unique_assignments": sum(
+                row.get("assignment_kind") == "unique_audition_score"
+                for row in cast_by_priority.get(priority, [])
+            ),
+            "fixed_assignments": sum(
+                row.get("assignment_kind") == "fixed_assignment"
+                for row in cast_by_priority.get(priority, [])
+            ),
+            "reused_assignments": sum(
+                row.get("assignment_kind") == "reused_farthest_chapter_gap"
+                for row in cast_by_priority.get(priority, [])
+            ),
+            "unassigned": sum(
+                str(row.get("assignment_kind", "")).startswith("unassigned_")
+                for row in cast_by_priority.get(priority, [])
+            ),
+        }
+        for priority in ("pace", "acting", "blend") if priority in cast_by_priority
+    }
+    write_json(results_path, prior_results)
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -1357,6 +1524,11 @@ def main() -> int:
     parser.add_argument("--voice-registry", type=Path, default=Path("voice_library/voice_registry.json"))
     parser.add_argument("--pause-config", type=Path, default=Path("pause_defaults.json"))
     parser.add_argument("--output-dir", type=Path, default=Path("Working_files/auditions"))
+    parser.add_argument("--priority", choices=("pace", "acting", "blend", "all"), default="all",
+                        help="Cast strategy to calculate; all runs all three (default).")
+    parser.add_argument("--assignment-mode", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--fixed-assignment", action="append", default=[], metavar="SPEAKER=PROFILE_ID",
+                        help=argparse.SUPPRESS)
     parser.add_argument("--alias", action="append", default=[], metavar="ALIAS=CANONICAL",
                         help="Merge Speaker labels as one identity; may be repeated (same syntax as assign_voices.py).")
     parser.add_argument("--max-speakers", type=int, default=0,
@@ -1368,7 +1540,7 @@ def main() -> int:
     parser.add_argument("--max-target-wpm", type=float, default=165.0,
                         help="Maximum acceptable gross WPM; 0 disables the upper limit (default: 165).")
     parser.add_argument("--acting-weight", type=float, default=50.0,
-                        help="Acting share (percent) in the acting-cast composite; pace gets the remainder (default: 50).")
+                        help="Acting share (percent) in the blend score; pace gets the remainder (default: 50).")
     parser.add_argument("--important-role-percent", type=float, default=1.0,
                         help="Line-share threshold for full audition screening (default: 1.0%%).")
     parser.add_argument("--major-refine-top", type=int, default=3,
@@ -1434,7 +1606,7 @@ def main() -> int:
         print(f"Refreshed per-speed WPM for {candidate_count} candidate rows and {cast_count} cast rows.")
         print(f"Source: {output_dir / 'auditions.csv'} (no WAVs rendered or modified)")
         return 0
-    priorities = ["pace", "acting"]
+    priorities = ["pace", "acting", "blend"] if args.priority == "all" else [args.priority]
     global PUNCTUATION_MS
     PUNCTUATION_MS = load_pause_durations(pause_config_path)
 
@@ -1502,6 +1674,24 @@ def main() -> int:
     )
 
     candidates = audition_profiles(registry_path, project_root)
+    fixed_assignments: dict[str, str] = {}
+    for raw in args.fixed_assignment:
+        speaker, separator, actor = str(raw).partition("=")
+        if not separator or not speaker.strip() or not actor.strip():
+            raise ValueError(f"Invalid fixed assignment {raw!r}; expected SPEAKER=PROFILE_ID")
+        original_speaker, actor = speaker.strip(), actor.strip()
+        if original_speaker not in alias_map:
+            raise ValueError(f"Fixed assignment refers to unknown speaker {original_speaker!r}")
+        canonical = alias_map[original_speaker]
+        if canonical not in speaker_profiles:
+            raise ValueError(f"Fixed assignment refers to unselected speaker {original_speaker!r}")
+        previous_actor = fixed_assignments.get(canonical)
+        if previous_actor and previous_actor != actor:
+            raise ValueError(
+                f"Aliases for {canonical!r} have conflicting fixed assignments: "
+                f"{previous_actor!r} and {actor!r}"
+            )
+        fixed_assignments[canonical] = actor
     candidate_gender_counts = Counter(item["gender"] for item in candidates.values())
     role_gender_counts = Counter(profile.get("gender", "unknown") for profile in speaker_profiles.values())
 
@@ -1547,7 +1737,10 @@ def main() -> int:
             "reference controls; provenance status is recorded per voice."
         ),
         "role_gender_counts": dict(role_gender_counts),
-        "cast_policy": "Two independent greedy whole-book casts: pace-only gross-WPM score and a configurable pace-plus-punctuation acting score.",
+        "cast_policy": "Three independent greedy whole-book casts: pace-only gross-WPM score, raw punctuation-acting score, and configurable weighted blend.",
+        "priorities_requested": priorities,
+        "fixed_assignments": fixed_assignments,
+        "assignment_mode": bool(args.assignment_mode),
         "target_wpm_min": args.min_target_wpm,
         "target_wpm_max": max_target_wpm,
         "acting_weight_percent": args.acting_weight,
@@ -1555,7 +1748,8 @@ def main() -> int:
         "wpm_measurement": "Gross WPM = source words / full WAV duration; pauses are included.",
         "pace_score_formula": "100 inside the inclusive WPM band; outside it, 100 times one minus relative distance from the nearest band edge. A null maximum means no upper limit.",
         "acting_score_formula": "Expected punctuation boundaries are scored by alignment coverage multiplied by the mean of 70% pause-detection strength (linear up to max(80 ms, half the expected pause)) and 30% pause-duration fit; neutral 50 when no internal punctuation exists; unavailable when alignment was not run.",
-        "acting_cast_formula": f"{100.0 - args.acting_weight:g}% * pace_score + {args.acting_weight:g}% * acting_score.",
+        "acting_cast_formula": "acting_score only (punctuation-to-pause alignment).",
+        "blend_cast_formula": f"{100.0 - args.acting_weight:g}% * pace_score + {args.acting_weight:g}% * acting_score.",
         "important_role_percent": args.important_role_percent,
         "minor_sample_lines": args.minor_sample_lines,
         "major_refine_top": args.major_refine_top,
@@ -1571,11 +1765,13 @@ def main() -> int:
             "stage_1": "All still-unassigned, gender-matched eligible Pocket references receive a 1.00 baseline for the current role.",
             "important_roles": "At or above the importance threshold: up to five excerpts; the three highest baseline scores get a five-speed comparison.",
             "minor_roles": "Below the threshold: one excerpt by default (optionally two); only the top baseline scorer gets a two-speed comparison.",
-            "cast": f"Two independent whole-book casts are assigned in descending role line-count order: pace uses gross-WPM band fit; acting uses {100.0 - args.acting_weight:g}% pace plus {args.acting_weight:g}% punctuation-to-pause alignment.",
+            "cast": f"Independent whole-book casts are assigned in descending role line-count order: pace uses gross-WPM band fit; acting uses punctuation-to-pause alignment only; blend uses {100.0 - args.acting_weight:g}% pace plus {args.acting_weight:g}% acting.",
+            "selected_priorities": priorities,
             "reuse": "Voices assigned to important roles are protected from reuse. Only voices assigned to minor roles may be reused, only across non-overlapping chapters, and greatest chapter distance takes precedence. An impossible reuse leaves the role unassigned and emits a warning.",
             "pace_score": "100 inside the configured acceptable gross-WPM band; outside the band, score decreases with relative distance from the nearest boundary.",
             "acting_score": "Expected punctuation boundaries are checked with word timestamps. Boundary score is 70% pause detection plus 30% pause-duration fit, multiplied by alignment coverage.",
-            "acting_cast_score": f"{100.0 - args.acting_weight:g}% pace score plus {args.acting_weight:g}% acting score.",
+            "acting_cast_score": "Raw punctuation-to-pause alignment score.",
+            "blend_cast_score": f"{100.0 - args.acting_weight:g}% pace score plus {args.acting_weight:g}% acting score.",
             "pause_location_analysis": "faster-whisper word timestamps compare actual gaps after words with source punctuation boundaries.",
         },
     }
@@ -2190,14 +2386,58 @@ def main() -> int:
     reuse_warnings: list[str] = []
     try:
         for priority in priorities:
-            used_actors: set[str] = set()
-            protected_actors: set[str] = set()
+            used_actors: set[str] = set(fixed_assignments.values())
+            protected_actors: set[str] = set(fixed_assignments.values())
             assigned_roles_by_actor: dict[str, list[str]] = defaultdict(list)
+            for fixed_speaker, fixed_actor in fixed_assignments.items():
+                assigned_roles_by_actor[fixed_actor].append(fixed_speaker)
             assigned_audition_by_actor: dict[str, dict[str, Any]] = {}
             assigned_score_source_by_actor: dict[str, str] = {}
 
             for role_index, speaker in enumerate(roles, start=1):
                 profile = speaker_profiles[speaker]
+                if speaker in fixed_assignments:
+                    actor = fixed_assignments[speaker]
+                    candidate = candidates.get(actor, {})
+                    cast_rows.append({
+                        "cast_priority": priority,
+                        "role_order": role_index,
+                        "speaker": speaker,
+                        "aliases": "; ".join(profile.get("aliases", [])),
+                        "line_count": profile["line_count"],
+                        "word_count": profile["word_count"],
+                        "role_importance_percent": round(float(profile.get("role_importance_percent") or 0), 4),
+                        "important_role": bool(profile.get("important_role")),
+                        "gender": profile.get("gender", "unknown"),
+                        "voice_actor": actor,
+                        "profile_type": candidate.get("profile_type", ""),
+                        "source_pool": candidate.get("source_pool", ""),
+                        "source_license": candidate.get("source_license", ""),
+                        "source_attribution": candidate.get("source_attribution", ""),
+                        "source_citation": candidate.get("source_citation", ""),
+                        "assignment_permitted": candidate.get("assignment_permitted", ""),
+                        "usage_status": candidate.get("usage_status", ""),
+                        "assignment_kind": "fixed_assignment",
+                        "auditioned_for_this_role": False,
+                        "audition_score": "",
+                        "pace_score": "",
+                        "acting_score": "",
+                        "acting_composite_score": "",
+                        "acting_coverage": "",
+                        "acting_status": "fixed_without_audition",
+                        "scoring_mode": "fixed_assignment",
+                        "score_source_speaker": speaker,
+                        "gross_wpm": "",
+                        "target_wpm_min": args.min_target_wpm,
+                        "target_wpm_max": max_target_wpm if max_target_wpm is not None else "",
+                        "acting_weight_percent": args.acting_weight,
+                        "pace_weight_percent": 100.0 - args.acting_weight,
+                        "selected_reference_speed": "",
+                        "reuse_source_speakers": "",
+                        "minimum_reuse_chapter_gap": "",
+                        "available_voice_count": len(candidates),
+                    })
+                    continue
                 gender = profile.get("gender", "unknown")
                 important = bool(profile.get("important_role"))
                 importance = float(profile.get("role_importance_percent") or 0)
@@ -2223,7 +2463,7 @@ def main() -> int:
                     if args.render:
                         baseline = run_candidate_audition(
                             speaker, candidate, 1.00, "baseline", index, priority,
-                            pause_check=(priority == "acting"),
+                            pause_check=(priority in {"acting", "blend"}),
                         )
                     baseline_by_actor[actor] = baseline or {"status": "planned"}
                     entry = {
@@ -2309,12 +2549,12 @@ def main() -> int:
                     # Add punctuation-location diagnostics to the shortlist baseline only.
                     run_candidate_audition(
                         speaker, candidate, 1.00, "baseline", test_order, priority,
-                        pause_check=(priority == "acting"),
+                        pause_check=(priority in {"acting", "blend"}),
                     )
                     for speed_value in speed_options[1:]:
                         variant = run_candidate_audition(
                             speaker, candidate, speed_value, "speed_refinement",
-                            test_order, priority, pause_check=(priority == "acting"),
+                            test_order, priority, pause_check=(priority in {"acting", "blend"}),
                         )
                         if variant.get("status") == "complete":
                             candidate_results[actor].append(score_for_cast(variant, priority))
@@ -2552,14 +2792,16 @@ def main() -> int:
     for warning in reuse_warnings:
         print(warning, file=sys.stderr)
     for priority in priorities:
-        summary = results["cast_summary"][priority]
+        summary = results["cast_summary"].get(priority, {})
         print(
-            f"  Cast ({priority}): {summary['unique_assignments']} unique, "
-            f"{summary['reused_assignments']} reused, {summary['unassigned']} unassigned"
+            f"  Cast ({priority}): {summary.get('unique_assignments', 0)} unique, "
+            f"{summary.get('fixed_assignments', 0)} fixed, "
+            f"{summary.get('reused_assignments', 0)} reused, "
+            f"{summary.get('unassigned', 0)} unassigned"
         )
     upper = f"-{max_target_wpm:g}" if max_target_wpm is not None else "+"
     print(f"Acceptable gross WPM: {args.min_target_wpm:g}{upper}")
-    print(f"Acting cast weights: acting {args.acting_weight:g}%, pace {100.0 - args.acting_weight:g}%")
+    print(f"Blend cast weights: acting {args.acting_weight:g}%, pace {100.0 - args.acting_weight:g}%")
     print("  Role order: " + " -> ".join(
         f"{speaker} ({speaker_profiles[speaker]['line_count']})"
         for speaker in roles[:5]

@@ -1,6 +1,6 @@
 # Pocket voice auditions
 
-`auditions.py` auditions Pocket voices against representative lines from a prepared book and builds two automatically scored whole-book casts. It is an experiment only: it does not modify `book.csv`, production voice assignments, production audio, or the production manifest.
+`auditions.py` auditions Pocket voices against representative lines from a prepared book and builds three automatically scored whole-book casts (pace, acting, and blend). It remains standalone: it does not modify `book.csv`, production voice assignments, production audio, or the production manifest.
 
 ## Inputs and identity handling
 
@@ -42,7 +42,7 @@ The script tests **all currently unassigned voices** for the current role by def
 
 ## Automatic score and cast selection
 
-The default acceptable pace band is **155-165 gross WPM**. Both boundaries are inclusive. Use `--min-target-wpm` and `--max-target-wpm` to change it; `--target-wpm` remains an alias for the minimum for compatibility. Set `--max-target-wpm 0` to accept any speed at or above the minimum.
+The default acceptable pace band is **155-165 gross WPM**. Both boundaries are inclusive. Use --min-target-wpm and --max-target-wpm to change it; --target-wpm remains an alias for the minimum for compatibility. Set --max-target-wpm 0 to accept any speed at or above the minimum.
 
 Gross WPM is:
 
@@ -50,23 +50,26 @@ Gross WPM is:
 gross_wpm = total words in audition excerpts * 60 / total WAV duration in seconds
 ```
 
-The denominator is the **full WAV duration**. Natural and punctuation pauses are included; the script does not subtract silence to calculate the target pace. A voice scores 100 anywhere inside the acceptable band. Below the minimum or above the maximum, its score decreases linearly according to the relative distance from the nearest band edge. For example, 150 WPM is penalized relative to the 155 minimum; 170 WPM is penalized relative to the 165 maximum. The upper limit can be raised or disabled when faster delivery is acceptable.
+The denominator is the **full WAV duration**. Natural and punctuation pauses are included; the script does not subtract silence to calculate the target pace. A voice scores 100 anywhere inside the acceptable band. Below the minimum or above the maximum, its score decreases linearly according to the relative distance from the nearest band edge.
 
-The first cast uses the pace score. The second cast uses an acting score derived from punctuation-to-pause alignment. For each expected internal punctuation boundary, the boundary score is 70% pause-detection strength plus 30% pause-duration fit. Detection strength rises linearly with the measured gap up to max(80 ms, 50% of the expected pause). Duration fit is 100 at the configured expected pause and decreases linearly with absolute error, reaching zero when the error is at least the larger of 200 ms or the expected duration. Missing ASR-aligned boundaries reduce the score through an alignment-coverage multiplier. If the sample contains no internal punctuation, the acting score is neutral 50; if punctuation exists but none of its boundaries can be aligned, the acting score is zero. When alignment has not been run on a punctuation-bearing sample (as in a pace-only screening record), the acting score is left unavailable rather than treated as neutral.
+The three casts use separate ranking scores:
+
+- **Pace:** uses pace_score only.
+- **Acting:** uses raw acting_score from punctuation-to-pause alignment only.
+- **Blend:** combines pace and acting using the configured weights:
 
 ```
-acting_cast_score = (100 - acting_weight)% * pace_score + acting_weight% * acting_score
+blend_score = (100 - acting_weight)% * pace_score + acting_weight% * acting_score
 ```
 
-The acting cast defaults to **50% acting / 50% pace**. Change this with `--acting-weight`, a percentage from 0 to 100; for example, `--acting-weight 70` makes the acting score 70% and pace 30%. The pace cast remains pace-only, so the two alternative casts continue to provide a useful comparison.
+For each expected internal punctuation boundary, acting score combines 70% pause-detection strength and 30% pause-duration fit. Detection strength rises linearly with the measured gap up to max(80 ms, 50% of the expected pause). Duration fit is 100 at the configured expected pause and decreases linearly with absolute error, reaching zero when the error is at least the larger of 200 ms or the expected duration. Missing ASR-aligned boundaries reduce the score through an alignment-coverage multiplier. If the sample contains no internal punctuation, the acting score is neutral 50; if punctuation exists but none of its boundaries can be aligned, the acting score is zero. When alignment has not been run on a punctuation-bearing sample, the acting score is left unavailable rather than treated as neutral.
 
-For each candidate, the best score among its baseline and tested speed variants is retained. Ties prefer the speed closest to the original reference (`1.00`), then a stable actor-ID order. Each cast independently assigns the highest-scoring available candidate to the current role, then removes that actor from that cast's unused pool. The two casts may assign the same voice to different roles.
+The blend defaults to **50% acting / 50% pace**. Change this with --acting-weight, a percentage from 0 to 100; for example, --acting-weight 70 makes acting 70% and pace 30%. The raw acting cast is not affected by this weight.
 
-An audition WAV is reused first by its exact requested output path: if `auditions/<speaker>/<voice>/tempo_<speed>/Lxxx.wav` already exists, the script uses it without consulting cache fingerprints, preparing a tempo prompt, or starting Pocket synthesis. A corrupt/unreadable existing file is reported as a failed audition rather than silently overwritten. Only when the requested path is absent does the script consult the hidden `.audition_clip_cache.json` manifest and its fingerprint, then the legacy `auditions.csv` index, before synthesizing. The manifest remains useful for reuse when a clip exists at a different recorded path. WAV cache hits use file size/mtime for the fast path and verify the stored SHA-256 if those file metadata change. Changes to WPM limits or acting weights do not invalidate audio because they only change scoring. For an existing output directory, the script also reuses per-clip duration/WPM measurements and punctuation-alignment results from `auditions.csv` when they refer to the same WAV path and excerpt. A rerun with only a scoring change can therefore recalculate composite scores without re-running Faster-Whisper for already aligned clips. Faster-Whisper is loaded only when an alignment is missing; the Pocket worker is loaded only when an actually missing WAV needs synthesis. The reference WAV normalizations and composite voice prompts are also cached in the same manifest, so unchanged voice references are not decoded with FFmpeg again. Package-version preflight reads distribution metadata without importing the ML stack. A changed shortlist can introduce genuinely new output paths that need to be rendered and aligned. Use `--force-rerender` with `--render` to deliberately regenerate clips.
+For each candidate, the best score among its baseline and tested speed variants is retained. Ties prefer the speed closest to the original reference (1.00), then a stable actor-ID order. Each cast independently assigns the highest-scoring available candidate to the current role, then removes that actor from that cast's unused pool. The three casts may assign the same voice to different roles.
 
-Both `candidate_test_order.csv` and `cast_suggestions.csv` include aggregate gross WPM columns `gross_wpm_1_00`, `gross_wpm_0_95`, etc. Each is computed from the existing per-excerpt text and duration measurements at that reference speed (total words divided by total seconds), not by averaging per-line WPM and not by generating additional WAVs. The `auditions.csv` file also retains per-excerpt WPM and reference-speed values. For an existing output directory, run `--refresh-speed-wpm` to fill these columns from the saved `auditions.csv` without rendering WAVs again. For a reused voice, the per-speed fields remain blank when that voice was not auditioned for the reused role.
+An audition WAV is reused first by its exact requested output path. If the requested WAV exists, it is reused before cache fingerprints, tempo-prompt preparation, or Pocket synthesis. A corrupt/unreadable existing file is reported as failed rather than overwritten. Only when the requested path is absent does the script consult the hidden cache manifest, then the legacy auditions.csv index. Scoring-only changes do not invalidate audio. Existing measurements and punctuation alignments are reused from auditions.csv when they refer to the same WAV path and excerpt.
 
-These are automatic pace-and-pause-fit measures, not subjective measures of timbre or expressiveness. Punctuation alignment uses local Faster-Whisper word timestamps and can be imperfect; unmatched boundaries are penalized through coverage. Gross WPM includes all pauses in the total clip duration.
 ## Reusing voices for minor roles
 
 Voice reuse is considered only after the unused exact-gender candidate pool is exhausted. Voices assigned to important roles (at least the configured 1% threshold) are **protected and never reused**. Reuse candidates must therefore have been assigned to minor roles. If no safe minor-role voice is available, the role stays unassigned and a warning is printed and stored in `results.json`; the script does not reuse a main character's voice just to fill the role.
@@ -86,15 +89,16 @@ This is a diagnostic rather than forced alignment: speech-recognition substituti
 
 ## Outputs
 
-- `speaker_delivery_profiles.csv`: per-character counts, sentence lengths, punctuation density, delivery-type breakdown, and role importance.
-- `candidate_test_order.csv`: every candidate screened for each role, its baseline and best scores, refinement status, and aggregate gross WPM at each tested reference speed.
-- `auditions.csv`: per-excerpt/per-speed generation time, duration, gross and articulation WPM, score, and pause diagnostics.
-- `cast_suggestions.csv`: two alternative casts (`pace` and `acting`), including component scores, selected score, gross WPM at every tested reference speed, selected speed, and chapter-gap data for reuse.
-- `results.json`: run settings, speaker profiles, representative excerpts, all auditions, and cast summary.
-- `auditions/<speaker>/<voice_actor>/tempo_<factor>/<line>.wav`: generated WAVs.
-- `.voice_assets/` and `.speed_refs/`: prepared references and speed-adjusted prompt copies.
+- speaker_delivery_profiles.csv: per-character counts, sentence lengths, punctuation density, delivery-type breakdown, and role importance.
+- candidate_test_order.csv: every candidate screened for each role and strategy, baseline/best scores, refinement status, and aggregate gross WPM at each tested reference speed.
+- auditions.csv: merged per-excerpt/per-speed generation time, duration, gross and articulation WPM, score, cache status, and pause diagnostics across runs.
+- cast_suggestions_pace.csv, cast_suggestions_acting.csv, and cast_suggestions_blend.csv: separate whole-book casts, including component scores, selected score, gross WPM, selected speed, and chapter-gap data for reuse.
+- cast_suggestions.csv: compatibility report containing all available strategy casts.
+- results.json: merged run settings, speaker profiles, representative excerpts, all audition evidence, all available casts, and per-strategy summaries.
+- auditions/<speaker>/<voice_actor>/tempo_<factor>/<line>.wav: generated WAVs.
+- .voice_assets/ and .speed_refs/: prepared references and speed-adjusted prompt copies.
 
-The hidden `.audition_clip_cache.json` is updated after each successful synthesis, so interrupted runs can resume without recreating completed WAVs. There is no `candidate_rankings.csv`; candidate ranking is represented by the audition scores and the cast output.
+The hidden .audition_clip_cache.json is updated after each successful synthesis, so interrupted runs can resume without recreating completed WAVs. There is no candidate_rankings.csv; candidate ranking is represented by the audition scores and the cast output.
 
 ## Commands
 
@@ -108,6 +112,33 @@ Run the unit tests:
 
 ```bash
 "$PY" -m unittest experiments.test_auditions
+```
+
+Run or resume one strategy independently. The default is --priority all. Existing WAVs, measurements, alignments, and other cast files are reused/preserved when a different strategy is run later:
+
+```bash
+"$PY" experiments/auditions.py \
+  --book-csv Working_files/Book/book.csv \
+  --alias "Inspector Borlú=Narrator" \
+  --priority pace \
+  --output-dir Working_files/auditions \
+  --render
+
+"$PY" experiments/auditions.py \
+  --book-csv Working_files/Book/book.csv \
+  --alias "Inspector Borlú=Narrator" \
+  --priority acting \
+  --output-dir Working_files/auditions \
+  --render
+
+# Blend can now reuse the prior clips and punctuation alignments.
+"$PY" experiments/auditions.py \
+  --book-csv Working_files/Book/book.csv \
+  --alias "Inspector Borlú=Narrator" \
+  --priority blend \
+  --acting-weight 50 \
+  --output-dir Working_files/auditions \
+  --render
 ```
 
 To add the per-reference-speed WPM columns to an existing results folder, without rerendering any WAVs:
@@ -150,7 +181,8 @@ Run the full audition:
 
 - `--min-target-wpm N` (alias: `--target-wpm N`): minimum acceptable gross WPM, with pauses included (default 155).
 - `--max-target-wpm N`: maximum acceptable gross WPM (default 165); set to 0 for no upper limit.
-- `--acting-weight N`: acting percentage in the acting-cast composite; pace receives the remainder (default 50, so 50/50).
+- `--priority pace|acting|blend|all`: strategy to run (default all).
+- `--acting-weight N`: acting percentage in the blend score; pace receives the remainder (default 50, so 50/50).
 - `--force-rerender`: with `--render`, ignore cached clips and regenerate requested WAVs.
 - `--important-role-percent N`: full-screening threshold as a share of dialogue rows (default 1.0).
 - `--major-refine-top N`: baseline-scoring major-role candidates to speed-refine (default 3).
@@ -166,4 +198,4 @@ Run the full audition:
 - `--tts-python PATH`: explicit Pocket worker interpreter.
 - `--ffmpeg PATH`: FFmpeg binary.
 
-The two casts are generated automatically from measured WAVs and the configured scoring rules. No listening or manual approval is required by the script.
+The three casts are generated automatically from measured WAVs and the configured scoring rules. No listening or manual approval is required by the script.

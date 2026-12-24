@@ -229,7 +229,8 @@ class CharacterVoiceFitTests(unittest.TestCase):
         self.assertEqual(result["acting_score"], 50.0)
         self.assertEqual(result["acting_composite_score"], 75.0)
         self.assertEqual(score_for_cast(result, "pace")["audition_score"], 100.0)
-        self.assertEqual(score_for_cast(result, "acting")["audition_score"], 75.0)
+        self.assertEqual(score_for_cast(result, "acting")["audition_score"], 50.0)
+        self.assertEqual(score_for_cast(result, "blend")["audition_score"], 75.0)
 
         acting_weighted = score_audition_result({
             "line_metrics": [{
@@ -248,7 +249,8 @@ class CharacterVoiceFitTests(unittest.TestCase):
         self.assertEqual(acting_weighted["acting_weight_percent"], 70.0)
         self.assertEqual(acting_weighted["pace_weight_percent"], 30.0)
         self.assertEqual(acting_weighted["acting_composite_score"], 65.0)
-        self.assertEqual(score_for_cast(acting_weighted, "acting")["audition_score"], 65.0)
+        self.assertEqual(score_for_cast(acting_weighted, "acting")["audition_score"], 50.0)
+        self.assertEqual(score_for_cast(acting_weighted, "blend")["audition_score"], 65.0)
 
     def test_acting_detection_strength_is_continuous_below_pause_threshold(self) -> None:
         result = score_audition_result({
@@ -810,7 +812,7 @@ class CharacterVoiceFitTests(unittest.TestCase):
             results = json.loads((output / "results.json").read_text(encoding="utf-8"))
             self.assertFalse(results["speed_wpm_refresh"]["rendering_performed"])
 
-    def test_outputs_keep_both_score_based_cast_suggestions(self) -> None:
+    def test_outputs_keep_three_score_based_cast_suggestions(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             output = Path(temp)
             speaker_rows = [{
@@ -864,7 +866,7 @@ class CharacterVoiceFitTests(unittest.TestCase):
                 "audition_score": 100.0, "pace_score": 100.0,
                 "acting_score": 90.0, "acting_composite_score": 95.0,
                 "scoring_mode": "pace_gross_wpm", "gross_wpm": 155.0,
-                "target_wpm": 155.0, "selected_reference_speed": 1.0,
+                "target_wpm_min": 155.0, "selected_reference_speed": 1.0,
             }, {
                 "cast_priority": "acting", "role_order": 1,
                 "speaker": "Narrator", "voice_actor": "vctk-p232",
@@ -873,26 +875,117 @@ class CharacterVoiceFitTests(unittest.TestCase):
                 "assignment_permitted": True, "usage_status": "",
                 "audition_score": 100.0, "pace_score": 100.0,
                 "acting_score": 100.0, "acting_composite_score": 100.0,
-                "scoring_mode": "acting_50_pace_50_punctuation",
-                "gross_wpm": 155.0, "target_wpm": 155.0, "selected_reference_speed": 1.0,
+                "scoring_mode": "acting_punctuation_only",
+                "gross_wpm": 155.0, "target_wpm_min": 155.0, "selected_reference_speed": 1.0,
+            }, {
+                "cast_priority": "blend", "role_order": 1,
+                "speaker": "Narrator", "voice_actor": "vctk-p260",
+                "role_importance_percent": 1.5, "important_role": True,
+                "assignment_kind": "unique_audition_score",
+                "assignment_permitted": True, "usage_status": "",
+                "audition_score": 100.0, "pace_score": 100.0,
+                "acting_score": 100.0, "acting_composite_score": 100.0,
+                "scoring_mode": "blend_50_acting_50_pace",
+                "gross_wpm": 155.0, "target_wpm_min": 155.0, "selected_reference_speed": 1.0,
             }]
             stale = output / "candidate_rankings.csv"
             stale.write_text("stale", encoding="utf-8")
-            results = {"script_version": 10}
+            results = {"script_version": 11}
             write_outputs(output, speaker_rows, profiles, test_order, auditions, casts, results)
 
             self.assertTrue((output / "candidate_test_order.csv").exists())
             self.assertTrue((output / "auditions.csv").exists())
             self.assertTrue((output / "cast_suggestions.csv").exists())
+            for priority in ("pace", "acting", "blend"):
+                self.assertTrue((output / f"cast_suggestions_{priority}.csv").exists())
             self.assertFalse(stale.exists())
             saved = json.loads((output / "results.json").read_text(encoding="utf-8"))
-            self.assertEqual(len(saved["cast_suggestions"]), 2)
+            self.assertEqual(len(saved["cast_suggestions"]), 3)
+            self.assertEqual(set(saved["cast_suggestions_by_priority"]), {"pace", "acting", "blend"})
             self.assertEqual(saved["auditions"][0]["reference_speed"], 1.0)
             with (output / "cast_suggestions.csv").open(encoding="utf-8-sig", newline="") as handle:
                 rows = list(csv.DictReader(handle))
-            self.assertEqual({row["cast_priority"] for row in rows}, {"pace", "acting"})
+            self.assertEqual({row["cast_priority"] for row in rows}, {"pace", "acting", "blend"})
             self.assertIn("gross_wpm_1_00", rows[0])
             self.assertIn("gross_wpm_0_95", rows[0])
+
+
+    def test_legacy_acting_cast_is_migrated_to_blend_not_raw_acting(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp)
+            write_csv(output / "cast_suggestions.csv", [
+                {"cast_priority": "pace", "speaker": "Narrator", "voice_actor": "vctk-p225"},
+                {"cast_priority": "acting", "speaker": "Narrator", "voice_actor": "vctk-p232"},
+            ], ["cast_priority", "speaker", "voice_actor"])
+            write_csv(output / "candidate_test_order.csv", [
+                {"cast_priority": "acting", "speaker": "Narrator", "voice_actor": "vctk-p232"},
+            ], ["cast_priority", "speaker", "voice_actor"])
+            write_csv(output / "auditions.csv", [{
+                "speaker": "Narrator", "voice_actor": "vctk-p232", "reference_speed": 1.0,
+                "line_id": "B01", "text": "Wait here.", "cast_priorities": "pace;acting",
+                "status": "generated", "duration_seconds": 1.0,
+            }], [
+                "speaker", "voice_actor", "reference_speed", "line_id", "text",
+                "cast_priorities", "status", "duration_seconds",
+            ])
+            write_outputs(
+                output, [], {"Narrator": {}}, [], [], [{
+                    "cast_priority": "pace", "speaker": "Narrator",
+                    "voice_actor": "vctk-p225", "assignment_kind": "unique_audition_score",
+                }], {"script_version": 11},
+            )
+            with (output / "cast_suggestions_blend.csv").open(encoding="utf-8-sig", newline="") as handle:
+                blend = list(csv.DictReader(handle))
+            with (output / "auditions.csv").open(encoding="utf-8-sig", newline="") as handle:
+                evidence = list(csv.DictReader(handle))
+            with (output / "candidate_test_order.csv").open(encoding="utf-8-sig", newline="") as handle:
+                candidates = list(csv.DictReader(handle))
+            self.assertEqual(blend[0]["voice_actor"], "vctk-p232")
+            self.assertEqual(blend[0]["cast_priority"], "blend")
+            self.assertEqual(evidence[0]["cast_priorities"], "pace;blend")
+            self.assertEqual(candidates[0]["cast_priority"], "blend")
+
+    def test_incremental_priority_runs_preserve_other_cast_files_and_merge_audition_evidence(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp)
+            profiles = {"Narrator": {"speaker": "Narrator"}}
+            speaker_rows = [{"speaker": "Narrator", "line_count": 1, "word_count": 2}]
+            audition_row = {
+                "speaker": "Narrator", "voice_actor": "vctk-p225",
+                "reference_speed": 1.0, "line_id": "B01", "text": "One two.",
+                "cast_priorities": "pace", "status": "generated",
+                "duration_seconds": 1.0, "gross_wpm": 120.0,
+                "pause_alignment_status": "not_requested_for_initial_screen",
+                "pause_alignment_json": "",
+            }
+            pace_cast = [{
+                "cast_priority": "pace", "speaker": "Narrator",
+                "voice_actor": "vctk-p225", "assignment_kind": "unique_audition_score",
+            }]
+            write_outputs(output, speaker_rows, profiles, [], [audition_row], pace_cast, {"script_version": 11})
+
+            acting_audition = dict(
+                audition_row,
+                cast_priorities="acting",
+                pause_alignment_status="ok",
+                pause_alignment_json='{"status":"ok"}',
+            )
+            acting_cast = [{
+                "cast_priority": "acting", "speaker": "Narrator",
+                "voice_actor": "vctk-p232", "assignment_kind": "unique_audition_score",
+            }]
+            write_outputs(output, speaker_rows, profiles, [], [acting_audition], acting_cast, {"script_version": 11})
+
+            with (output / "auditions.csv").open(encoding="utf-8-sig", newline="") as handle:
+                evidence = list(csv.DictReader(handle))
+            self.assertEqual(len(evidence), 1)
+            self.assertEqual(evidence[0]["cast_priorities"], "pace;acting")
+            self.assertEqual(evidence[0]["pause_alignment_status"], "ok")
+            self.assertTrue((output / "cast_suggestions_pace.csv").is_file())
+            self.assertTrue((output / "cast_suggestions_acting.csv").is_file())
+            with (output / "cast_suggestions.csv").open(encoding="utf-8-sig", newline="") as handle:
+                all_casts = list(csv.DictReader(handle))
+            self.assertEqual({row["cast_priority"] for row in all_casts}, {"pace", "acting"})
 
 if __name__ == "__main__":
     unittest.main()

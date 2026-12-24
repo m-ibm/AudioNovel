@@ -4,13 +4,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from assign_voices import format_cast_table
+from assign_voices import format_cast_table, read_audition_cast
 
 from scripts.voice_library.assignment import (
     AssignmentError,
     build_candidate_tiers,
     canonicalize_speaker_rows,
     plan_assignments,
+    resolve_fixed_assignments,
     resolve_speaker_aliases,
     speaker_importance,
 )
@@ -498,6 +499,75 @@ class VoiceAssignmentTests(unittest.TestCase):
         assigned, warnings = plan_assignments(rows, profiles, "pocket", self.root)
         self.assertEqual(assigned["Character.M"][0], "vctk-p225")
         self.assertTrue(any("rebuilding them for pocket" in item for item in warnings))
+
+    def test_resolve_fixed_assignments_reserves_existing_and_override_voices(self):
+        profiles = {
+            "vctk-p225": self.add_external(external_profile("vctk-p225", "vctk", 9, "male")),
+            "vctk-p232": self.add_external(external_profile("vctk-p232", "vctk", 7, "female")),
+        }
+        rows = [
+            {"Speaker": "Existing.M", "Text": "One.", "voice_actor": "vctk-p225",
+             "voice_assignment_engine": "pocket"},
+            {"Speaker": "Forced.F", "Text": "Two.", "voice_actor": "",
+             "voice_assignment_engine": "pocket"},
+            {"Speaker": "Automatic.M", "Text": "Three.", "voice_actor": "",
+             "voice_assignment_engine": "pocket"},
+        ]
+        fixed, warnings = resolve_fixed_assignments(
+            rows, profiles, "pocket", self.root,
+            overrides=["Forced.F=vctk-p232"],
+        )
+        self.assertEqual(fixed, {"Existing.M": "vctk-p225", "Forced.F": "vctk-p232"})
+        self.assertEqual(warnings, [])
+
+    def test_resolve_fixed_assignments_force_drops_existing_assignment(self):
+        profiles = {
+            "vctk-p225": self.add_external(external_profile("vctk-p225", "vctk", 9, "male")),
+        }
+        rows = [
+            {"Speaker": "Existing.M", "Text": "One.", "voice_actor": "vctk-p225",
+             "voice_assignment_engine": "pocket"},
+        ]
+        fixed, warnings = resolve_fixed_assignments(
+            rows, profiles, "pocket", self.root, force=True,
+        )
+        self.assertEqual(fixed, {})
+        self.assertEqual(warnings, [])
+
+    def test_read_audition_cast_preserves_fixed_override_and_validates_auto_voice(self):
+        profiles = {
+            "vctk-p225": self.add_external(external_profile("vctk-p225", "vctk", 9, "male")),
+            "vctk-p232": self.add_external(external_profile("vctk-p232", "vctk", 7, "female")),
+        }
+        cast_path = self.root / "cast_suggestions_pace.csv"
+        cast_path.write_text(
+            "cast_priority,speaker,voice_actor,assignment_kind\n"
+            "pace,Existing.M,vctk-p225,fixed_assignment\n"
+            "pace,Automatic.F,vctk-p232,unique_audition_score\n",
+            encoding="utf-8",
+        )
+        assignments = read_audition_cast(
+            cast_path, "pace", ["Existing.M", "Automatic.F"], profiles, "pocket",
+            self.root, {"Existing.M": "male", "Automatic.F": "female"},
+            {"Existing.M": "vctk-p225"},
+        )
+        self.assertEqual(assignments["Existing.M"], ("vctk-p225", "fixed_assignment"))
+        self.assertEqual(assignments["Automatic.F"], ("vctk-p232", "auditions_pace"))
+
+    def test_read_audition_cast_rejects_gender_mismatch(self):
+        profiles = {
+            "vctk-p232": self.add_external(external_profile("vctk-p232", "vctk", 7, "female")),
+        }
+        cast_path = self.root / "cast_suggestions_pace.csv"
+        cast_path.write_text(
+            "cast_priority,speaker,voice_actor\npace,Character.M,vctk-p232\n",
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(AssignmentError, "gender-mismatched"):
+            read_audition_cast(
+                cast_path, "pace", ["Character.M"], profiles, "pocket",
+                self.root, {"Character.M": "male"}, {},
+            )
 
     def test_candidate_gender_must_match_speaker(self):
         profiles = {
