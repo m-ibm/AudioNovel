@@ -26,6 +26,38 @@ class VoiceSelectionTests(unittest.TestCase):
                 )
             self.assertEqual(result, ["voice-a"])
 
+    def test_accepts_legacy_reference_directory_with_multiple_audio_files(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            reference_dir = Path(temp) / "train_dotrice.M"
+            reference_dir.mkdir()
+            (reference_dir / "1.wav").write_bytes(b"first reference")
+            (reference_dir / "2.wav").write_bytes(b"second reference")
+            (reference_dir / "notes.txt").write_text("not an audio reference", encoding="utf-8")
+            profiles = {
+                "train_dotrice.M": {
+                    "reference": {"local_path": "tortoise/voices/train_dotrice.M"},
+                    "engines": {"pocket": {"generation_test": "not_run", "user_review": "pending"}},
+                }
+            }
+            with mock.patch.object(naturalness, "resolve_path", return_value=reference_dir):
+                result = naturalness.select_voice_ids(profiles, ["train_dotrice.M"])
+            self.assertEqual(result, ["train_dotrice.M"])
+
+    def test_rejects_reference_directory_without_audio_files(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            reference_dir = Path(temp) / "empty-reference"
+            reference_dir.mkdir()
+            (reference_dir / "notes.txt").write_text("not audio", encoding="utf-8")
+            profiles = {
+                "voice-a": {
+                    "reference": {"local_path": "ignored"},
+                    "engines": {"pocket": {"generation_test": "passed", "user_review": "approved"}},
+                }
+            }
+            with mock.patch.object(naturalness, "resolve_path", return_value=reference_dir):
+                with self.assertRaisesRegex(FileNotFoundError, "no usable local audio file"):
+                    naturalness.select_voice_ids(profiles, ["voice-a"])
+
     def test_rejects_unknown_rejected_and_missing_reference(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             reference = Path(temp) / "voice.wav"
