@@ -213,7 +213,7 @@ def load_voice_ids_file(path: Path) -> list[str]:
     for line in path.read_text(encoding="utf-8-sig").splitlines():
         line = line.split("#", 1)[0].strip()
         if line:
-            voice_ids.extend(item for item in re.split(r"[\\s,]+", line) if item)
+            voice_ids.extend(item for item in re.split(r"[\s,]+", line) if item)
     return list(dict.fromkeys(voice_ids))
 
 
@@ -449,6 +449,21 @@ def render_clips(
     return work, worker_info, failures
 
 
+def clip_score_sort_key(row: dict[str, Any]) -> tuple[str, str, int]:
+    """Order legacy cache rows safely even when optional columns are blank."""
+    repeat_value = str(row.get("repeat") or "").strip()
+    if repeat_value.isdigit():
+        repeat = int(repeat_value)
+    else:
+        match = re.search(r"::r(\d+)$", str(row.get("row_key") or ""))
+        repeat = int(match.group(1)) if match else 0
+    return (
+        str(row.get("voice_actor") or "").casefold(),
+        str(row.get("sample_id") or ""),
+        repeat,
+    )
+
+
 def merge_and_write_clip_scores(
     path: Path,
     selected_voices: list[str],
@@ -484,11 +499,7 @@ def merge_and_write_clip_scores(
             row["nisqa_tts_naturalness"] = nisqa_scores[item["row_key"]]
         merged.append(row)
 
-    merged.sort(key=lambda row: (
-        str(row["voice_actor"]).casefold(),
-        str(row["sample_id"]),
-        int(row["repeat"]),
-    ))
+    merged.sort(key=clip_score_sort_key)
     write_csv(path, merged, CLIP_FIELDS)
     return merged
 
