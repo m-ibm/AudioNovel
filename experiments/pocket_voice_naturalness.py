@@ -207,6 +207,16 @@ def select_voice_ids(
     return selected
 
 
+def load_voice_ids_file(path: Path) -> list[str]:
+    """Read IDs with comma/whitespace separators and optional # comments."""
+    voice_ids: list[str] = []
+    for line in path.read_text(encoding="utf-8-sig").splitlines():
+        line = line.split("#", 1)[0].strip()
+        if line:
+            voice_ids.extend(item for item in re.split(r"[\\s,]+", line) if item)
+    return list(dict.fromkeys(voice_ids))
+
+
 def build_samples(
     cli_texts: list[str] | None = None,
     text_file: Path | None = None,
@@ -648,11 +658,7 @@ def main() -> int:
         registry, profiles = load_registry(registry_path)
         requested = args.voices
         if args.voices_file:
-            raw_ids = args.voices_file.read_text(encoding="utf-8-sig")
-            requested = [
-                item for item in re.split(r"[\s,]+", raw_ids)
-                if item and not item.startswith("#")
-            ]
+            requested = load_voice_ids_file(resolve_path(args.voices_file))
         voice_ids = select_voice_ids(profiles, requested, all_approved=args.all)
         text_file = resolve_path(args.text_file) if args.text_file else None
         samples, text_source = build_samples(args.text, text_file)
