@@ -171,6 +171,32 @@ def load_registry(path: Path) -> tuple[dict[str, Any], dict[str, Any]]:
     return data, profiles
 
 
+def has_usable_local_reference(reference: dict[str, Any]) -> bool:
+    """Match the project's local reference-file and legacy-folder conventions."""
+    declared_files = reference.get("files")
+    if isinstance(declared_files, list):
+        for item in declared_files:
+            relative = item.get("path") if isinstance(item, dict) else item
+            if not relative:
+                continue
+            candidate = resolve_path(Path(str(relative)))
+            if candidate.is_file() and candidate.suffix.lower() in {".wav", ".mp3"}:
+                return True
+
+    local_reference = reference.get("local_path")
+    if not local_reference:
+        return False
+    candidate = resolve_path(Path(str(local_reference)))
+    if candidate.is_file():
+        return True
+    if candidate.is_dir():
+        return any(
+            path.is_file() and path.suffix.lower() in {".wav", ".mp3"}
+            for path in candidate.iterdir()
+        )
+    return False
+
+
 def select_voice_ids(
     profiles: dict[str, Any],
     requested: list[str] | None = None,
@@ -196,13 +222,14 @@ def select_voice_ids(
             raise ValueError(f"Refusing to score {voice_id!r}: Pocket generation_test is failed.")
         if pocket.get("user_review") == "rejected":
             raise ValueError(f"Refusing to score {voice_id!r}: Pocket user_review is rejected.")
-        local_reference = profile.get("reference", {}).get("local_path")
+        reference = profile.get("reference", {})
+        local_reference = reference.get("local_path")
         if not local_reference:
             raise ValueError(f"Voice {voice_id!r} has no reference.local_path in the registry.")
-        reference_path = resolve_path(Path(local_reference))
-        if not reference_path.is_file():
+        if not has_usable_local_reference(reference):
+            reference_path = resolve_path(Path(str(local_reference)))
             raise FileNotFoundError(
-                f"Reference for {voice_id!r} does not exist: {reference_path}"
+                f"Reference for {voice_id!r} has no usable local audio file: {reference_path}"
             )
     return selected
 
