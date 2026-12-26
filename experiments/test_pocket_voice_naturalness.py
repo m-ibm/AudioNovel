@@ -74,7 +74,7 @@ class TextInputTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "voices.txt"
             path.write_text(
-                "# first group\\nvoice-a, voice-b  # inline comment\\nvoice-a\\nvoice-c",
+                "# first group\nvoice-a, voice-b  # inline comment\nvoice-a\nvoice-c",
                 encoding="utf-8",
             )
             self.assertEqual(
