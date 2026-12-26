@@ -70,6 +70,18 @@ class VoiceSelectionTests(unittest.TestCase):
 
 
 class TextInputTests(unittest.TestCase):
+    def test_voice_id_file_ignores_comments_and_deduplicates(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "voices.txt"
+            path.write_text(
+                "# first group\\nvoice-a, voice-b  # inline comment\\nvoice-a\\nvoice-c",
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                naturalness.load_voice_ids_file(path),
+                ["voice-a", "voice-b", "voice-c"],
+            )
+
     def test_default_texts_match_controlled_benchmark(self) -> None:
         samples, source = naturalness.build_samples()
         self.assertEqual(source, "default_fixtures")
