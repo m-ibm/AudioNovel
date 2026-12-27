@@ -102,9 +102,10 @@ which other voices were assessed.
 The registry is read-only by default. Add \`--update-registry\` to save results
 under each selected profile's \`engines.pocket.naturalness.latest\`. A new
 assessment archives the prior latest record in \`history\` (up to 20 records).
-Only voices with all expected WAVs and a score from **both** predictors for
-every clip are updated. Partial results remain in the output CSVs but never
-replace the registry's last complete result.
+Only voices with all expected WAVs and a NISQA-TTS score for every clip are
+updated. UTMOSv2 is required only when `--with-utmosv2` is requested. Partial
+results remain in the output CSVs but never replace the registry's last
+complete result.
 
 \`\`\`bash
 "$PY" experiments/pocket_voice_naturalness.py \\
@@ -115,10 +116,11 @@ replace the registry's last complete result.
   --update-registry
 \`\`\`
 
-The registry entry stores raw UTMOSv2 MOS and NISQA-TTS naturalness
-medians/quartiles, clip counts, text-set hash/source, UTMOSv2 calibration domain
-and package version, NISQA checkpoint SHA-256, Pocket runtime versions, and
-evaluation timestamp. Scores are predictors' estimates, not human MOS ratings.
+The registry entry stores raw NISQA-TTS naturalness medians/quartiles,
+clip counts, text-set hash/source, NISQA checkpoint SHA-256, Pocket runtime
+versions, and evaluation timestamp. When `--with-utmosv2` is requested, the
+record also stores its MOS statistics, calibration domain, and package version.
+Scores are predictors' estimates, not human MOS ratings.
 
 ## Tests
 
