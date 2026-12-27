@@ -73,6 +73,40 @@ class CharacterVoiceFitTests(unittest.TestCase):
             "B08",
         )
 
+    def test_audition_profiles_reads_latest_nisqa_naturalness_median(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            registry_path = root / "voice_registry.json"
+            registry_path.write_text(json.dumps({
+                "engines": {
+                    "pocket": {"assignment_ready_profile_ids": ["vctk-p255"]}
+                },
+                "profiles": {
+                    "vctk-p255": {
+                        "profile_id": "vctk-p255",
+                        "profile_type": "external",
+                        "reference": {"local_path": "voice_library/references/vctk-p255.wav"},
+                        "source": {"assignment_permitted": True},
+                        "engines": {"pocket": {
+                            "generation_test": "passed",
+                            "user_review": "approved",
+                            "naturalness": {"latest": {
+                                "nisqa_tts": {"naturalness_median": 4.61234}
+                            }},
+                        }},
+                    }
+                },
+            }), encoding="utf-8")
+
+            with (
+                patch("experiments.auditions.is_engine_eligible", return_value=True),
+                patch("experiments.auditions.has_usable_reference", return_value=True),
+                patch("experiments.auditions.profile_gender", return_value="female"),
+            ):
+                candidates = audition_profiles(registry_path, root)
+
+        self.assertEqual(candidates["vctk-p255"]["nisqa_tts_naturalness"], 4.61234)
+
     def test_analysis_ignores_existing_voice_actor_and_has_no_target_wpm(self) -> None:
         rows = [
             {"Speaker": "A", "Text": "Wait here.", "assigned_gender": "male", "voice_actor": "wrong-voice"},
