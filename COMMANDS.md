@@ -263,10 +263,10 @@ NISQA_REPO="$PWD/third_party/NISQA"
 NISQA_WEIGHTS="$NISQA_REPO/weights/nisqa_tts.tar"
 
 # Preview the approved roster without loading models.
-$PY experiments/pocket_voice_naturalness.py --all --dry-run
+"$METRICS_PY" experiments/pocket_voice_naturalness.py --all --dry-run
 
 # Refresh selected voices using NISQA-TTS only.
-$PY experiments/pocket_voice_naturalness.py \
+"$METRICS_PY" experiments/pocket_voice_naturalness.py \
   --voices vctk-p252 train_dotrice.M \
   --nisqa-repo "$NISQA_REPO" \
   --nisqa-weights "$NISQA_WEIGHTS" \
