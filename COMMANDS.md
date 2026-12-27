@@ -245,6 +245,47 @@ $PY assign_voices.py --tts-engine pocket --pocket-priority machine_quality --for
 
 The alternative is selected with `--pocket-priority machine_quality`; it is valid only with `--tts-engine pocket`. Override the ranking file with `--pocket-machine-quality-csv PATH` when using a different CSV. The default is `--pocket-priority user_rating`.
 
+### Pocket voice naturalness (informational)
+
+The registry now records the raw UTMOSv2 and NISQA-TTS naturalness results under
+`profiles.<voice_id>.engines.pocket.naturalness.latest`. Existing benchmark
+results have been imported for 103 voices (94 approved Pocket profiles plus
+nine legacy reference controls). The historical import preserves raw medians
+and clip counts; model/version details absent from the original summary remain
+unknown rather than inferred.
+
+Use the standalone evaluator to score selected voices or the approved Pocket
+roster. It uses the eight fixed cadence sentences by default, or accepts custom
+utterances/text files. It reuses exact-path WAVs and predictor scores for WAVs
+whose hashes have not changed. Registry updates are explicitly opt-in and
+require complete results from both predictors for every clip.
+
+```bash
+# Preview the approved roster; --all currently means 94 approved profiles.
+$PY experiments/pocket_voice_naturalness.py --all --dry-run
+
+# Score selected voices using the default sentences.
+$PY experiments/pocket_voice_naturalness.py \
+  --voices vctk-p252 train_dotrice.M \
+  --nisqa-repo /path/to/NISQA \
+  --nisqa-weights /path/to/NISQA/weights/nisqa_tts.tar \
+  --nisqa-python "$METRICS_PY" \
+  --update-registry
+
+# Use custom utterances instead of the default fixtures.
+$PY experiments/pocket_voice_naturalness.py \
+  --voices-file Working_files/voices_to_assess.txt \
+  --text-file Working_files/naturalness_samples.txt \
+  --nisqa-repo /path/to/NISQA \
+  --nisqa-weights /path/to/NISQA/weights/nisqa_tts.tar \
+  --nisqa-python "$METRICS_PY"
+```
+
+The assessment implementation and complete options are documented in
+[experiments/README_pocket_voice_naturalness.md](experiments/README_pocket_voice_naturalness.md).
+Naturalness is recorded for analysis only; **it is not currently used by
+`assign_voices.py` to rank or assign characters**.
+
 The cloned-reference assignment command supports Pocket, XTTS and OpenVoice. **Kokoro uses a separate preparation script**, because it assigns built-in preset voices rather than cloned-reference profiles. Run:
 
 ```bash
