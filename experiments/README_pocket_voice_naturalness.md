@@ -1,9 +1,11 @@
 # Pocket voice naturalness assessment
 
 \`experiments/pocket_voice_naturalness.py\` evaluates Pocket TTS naturalness with
-both **UTMOSv2** and **NISQA-TTS**. It reuses the project's Pocket worker and the
-existing metric inference functions. It does not run audiobook auditions or
-change \`book.csv\`, voice assignments, production audio, or production manifests.
+**NISQA-TTS only by default**. UTMOSv2 is optional and is not loaded or required
+unless \`--with-utmosv2\` is explicitly passed. It reuses the project's Pocket
+worker and existing metric inference functions. It does not run audiobook
+auditions or change \`book.csv\`, voice assignments, production audio, or
+production manifests.
 
 ## Selection
 
@@ -57,23 +59,46 @@ For two voices and the default fixtures, the plan is 32 Pocket renders
 (2 voices × 8 texts × 2 repeats). \`--all\` currently plans 1,504 renders
 (94 voices × 8 texts × 2 repeats). Use \`--dry-run\` before a full cohort run.
 
-## Required metric environments
+## NISQA-TTS setup (default)
 
-UTMOSv2 must be installed in the selected Python environment. NISQA-TTS runs
-through a separate local NISQA checkout and its \`nisqa_tts.tar\` checkpoint.
-Set these dependencies up locally before scoring.
+NISQA-TTS runs through the existing local checkout and its \`nisqa_tts.tar\`
+checkpoint. On the AudioNovel Mac setup, use the existing \`common\` interpreter
+for both Pocket rendering and NISQA; no separate NISQA virtual environment is
+required:
 
 \`\`\`bash
-"$PY" experiments/pocket_voice_naturalness.py \\
+METRICS_PY="$PWD/tts_comparison/.venvs/common/bin/python"
+NISQA_REPO="$PWD/third_party/NISQA"
+NISQA_WEIGHTS="$NISQA_REPO/weights/nisqa_tts.tar"
+
+"$METRICS_PY" experiments/pocket_voice_naturalness.py \\
   --voices vctk-p252 train_dotrice.M \\
-  --nisqa-repo /path/to/NISQA \\
-  --nisqa-weights /path/to/NISQA/weights/nisqa_tts.tar \\
+  --nisqa-repo "$NISQA_REPO" \\
+  --nisqa-weights "$NISQA_WEIGHTS" \\
   --nisqa-python "$METRICS_PY"
 \`\`\`
 
-UTMOSv2 uses the \`somos\` domain by default and runs on CPU for Apple Silicon
-compatibility. Change the calibration domain with \`--utmos-domain\`. NISQA-TTS
-uses the \`nisqa_tts.tar\` checkpoint, not the generic \`nisqa.tar\` model.
+The required checkpoint is \`nisqa_tts.tar\`, not the generic \`nisqa.tar\`
+transmitted-speech model. The NISQA child process scopes
+\`TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1\` to loading the trusted official checkpoint.
+
+## Optional UTMOSv2
+
+UTMOSv2 is not part of the default naturalness evaluation. To calculate both
+predictors for a comparison, install UTMOSv2 in the active Python environment
+and pass \`--with-utmosv2\`:
+
+\`\`\`bash
+"$METRICS_PY" experiments/pocket_voice_naturalness.py \\
+  --voices vctk-p252 \\
+  --nisqa-repo "$NISQA_REPO" \\
+  --nisqa-weights "$NISQA_WEIGHTS" \\
+  --nisqa-python "$METRICS_PY" \\
+  --with-utmosv2
+\`\`\`
+
+UTMOSv2 uses the \`somos\` domain by default and runs on CPU on Apple Silicon.
+Change its calibration domain with \`--utmos-domain\`.
 
 ## Outputs and reuse
 
@@ -82,7 +107,7 @@ Each distinct assessment has its own directory under
 
 - \`audio/<voice>/<text-id>/repeat_NN.wav\`: Pocket audio for each clip.
 - \`render_manifest.json\`: render metadata and WAV hashes.
-- \`clip_scores.csv\`: per-clip UTMOSv2 and NISQA-TTS scores.
+- \`clip_scores.csv\`: per-clip NISQA-TTS scores and optional UTMOSv2 scores.
 - \`voice_scores.csv\`: per-voice medians, quartiles, and completeness.
 - \`run.json\`: text-set hash, metric versions/checkpoint hash, counts, timings and registry update result.
 
