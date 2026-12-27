@@ -8,8 +8,8 @@ pocket_cadence_benchmark.py. A custom sample set can be supplied with repeated
 Rendered WAVs and predictor scores are cached in an assessment-specific output
 folder. An existing valid WAV at the exact voice/text/repeat path is reused;
 corrupt existing WAVs are not overwritten unless --force-render is supplied.
-Registry updates are opt-in and are restricted to voices with complete scores
-from both predictors for every requested clip.
+Registry updates are opt-in and require complete NISQA-TTS scores for every
+requested clip. UTMOSv2 is calculated only when explicitly requested.
 """
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ if str(PROJECT_ROOT) not in sys.path:
 from experiments import analyze_pocket_voice_metrics as metric_tools
 from experiments import pocket_cadence_benchmark as benchmark
 
-SCRIPT_VERSION = 1
+SCRIPT_VERSION = 2
 DEFAULT_REGISTRY = Path("voice_library/voice_registry.json")
 DEFAULT_OUTPUT_DIR = Path("Working_files/pocket_voice_naturalness")
 
@@ -734,7 +734,7 @@ def main() -> int:
         return 0
 
     if not args.nisqa_repo or not args.nisqa_weights:
-        parser.error("Scoring both predictors requires --nisqa-repo and --nisqa-weights.")
+        parser.error("NISQA-TTS scoring requires both --nisqa-repo and --nisqa-weights.")
     nisqa_repo = resolve_path(args.nisqa_repo)
     nisqa_weights = resolve_path(args.nisqa_weights)
     if not (nisqa_repo / "run_predict.py").is_file():
