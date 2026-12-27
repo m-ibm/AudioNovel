@@ -580,11 +580,16 @@ def audition_profiles(registry_path: Path, project_root: Path) -> dict[str, dict
         if not has_usable_reference(project_root, profile):
             continue
         assessment = profile.get("user_assessments", {}).get("pocket", {})
-        naturalness = (
-            profile.get("engines", {}).get("pocket", {})
-            .get("naturalness", {}).get("latest", {})
+        pocket_state = profile.get("engines", {}).get("pocket", {})
+        naturalness_state = pocket_state.get("naturalness")
+        latest_naturalness = (
+            naturalness_state.get("latest", {})
+            if isinstance(naturalness_state, dict) else {}
         )
-        nisqa_record = naturalness.get("nisqa_tts", {}) if isinstance(naturalness, dict) else {}
+        nisqa_record = (
+            latest_naturalness.get("nisqa_tts", {})
+            if isinstance(latest_naturalness, dict) else {}
+        )
         nisqa_score_raw = nisqa_record.get("naturalness_median") if isinstance(nisqa_record, dict) else None
         try:
             nisqa_score = float(nisqa_score_raw)
