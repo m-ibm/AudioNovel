@@ -97,11 +97,9 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def existing_audition_wav(path: Path, *, force_rerender: bool = False) -> Path | None:
-    """Reuse the exact requested WAV path; existence takes precedence over cache metadata."""
-    if not force_rerender and path.is_file():
-        return path
-    return None
+def existing_audition_wav(path: Path) -> Path | None:
+    """Always reuse an existing exact output path; never rerender it in place."""
+    return path if path.is_file() else None
 
 
 def audition_clip_cache_key(
@@ -582,12 +580,25 @@ def audition_profiles(registry_path: Path, project_root: Path) -> dict[str, dict
         if not has_usable_reference(project_root, profile):
             continue
         assessment = profile.get("user_assessments", {}).get("pocket", {})
+        naturalness = (
+            profile.get("engines", {}).get("pocket", {})
+            .get("naturalness", {}).get("latest", {})
+        )
+        nisqa_record = naturalness.get("nisqa_tts", {}) if isinstance(naturalness, dict) else {}
+        nisqa_score_raw = nisqa_record.get("naturalness_median") if isinstance(nisqa_record, dict) else None
+        try:
+            nisqa_score = float(nisqa_score_raw)
+            if not math.isfinite(nisqa_score):
+                nisqa_score = None
+        except (TypeError, ValueError):
+            nisqa_score = None
         source = profile.get("source", {})
         gender = profile_gender(actor, profile, "pocket") or "unknown"
         result[actor] = {
             "voice_actor": actor,
             "gender": gender,
             "user_rating": float(assessment.get("rating") or 0),
+            "nisqa_tts_naturalness": nisqa_score,
             "profile_type": profile.get("profile_type", ""),
             "source_pool": source.get("pool", ""),
             "source_license": source.get("license", ""),
@@ -620,6 +631,60 @@ def order_candidates(
     for index, item in enumerate(ordered, start=1):
         item["candidate_order"] = index
     return ordered
+
+
+def build_naturalness_shortlists(
+    roles: list[str],
+    speaker_profiles: dict[str, dict[str, Any]],
+    candidates: dict[str, dict[str, Any]],
+    fixed_assignments: dict[str, str],
+) -> tuple[dict[str, set[str]], dict[str, dict[str, Any]]]:
+    """Limit leading-role candidates to the top two NISQA voices per unfilled role.
+
+    The limit is calculated independently by gender and after fixed assignments
+    and overrides have reserved their voices. Missing NISQA scores are ineligible
+    for leading-role shortlists, but remain available for minor roles.
+    """
+    leading_counts = Counter(
+        str(speaker_profiles[speaker].get("gender") or "unknown")
+        for speaker in roles
+        if speaker not in fixed_assignments
+        and bool(speaker_profiles[speaker].get("important_role"))
+    )
+    reserved_actors = set(fixed_assignments.values())
+    shortlist_by_gender: dict[str, set[str]] = {}
+    details: dict[str, dict[str, Any]] = {}
+
+    for gender, leading_role_count in sorted(leading_counts.items()):
+        scored: list[tuple[float, str]] = []
+        for actor, candidate in candidates.items():
+            if actor in reserved_actors or candidate.get("gender") != gender:
+                continue
+            raw_score = candidate.get("nisqa_tts_naturalness")
+            try:
+                score = float(raw_score)
+            except (TypeError, ValueError):
+                continue
+            if not math.isfinite(score):
+                continue
+            scored.append((score, actor))
+
+        scored.sort(key=lambda item: (-item[0], item[1].casefold(), item[1]))
+        maximum = 2 * leading_role_count
+        selected = scored[:maximum]
+        shortlist_by_gender[gender] = {actor for _score, actor in selected}
+        details[gender] = {
+            "leading_roles_requiring_assignment": leading_role_count,
+            "maximum_voice_count": maximum,
+            "scored_candidate_count": len(scored),
+            "selected_voice_count": len(selected),
+            "selected_voices": [
+                {"voice_actor": actor, "nisqa_tts_naturalness": score}
+                for score, actor in selected
+            ],
+        }
+
+    return shortlist_by_gender, details
 
 
 def score_audition_result(
@@ -1406,6 +1471,7 @@ def write_outputs(
         "important_role", "sample_line_count", "line_count", "word_count",
         "gender", "test_order", "voice_actor", "candidate_order", "profile_type",
         "source_pool", "assignment_permitted", "usage_status", "user_rating",
+        "nisqa_tts_naturalness",
         "target_wpm_min", "target_wpm_max", "acting_weight_percent", "pace_weight_percent",
         "baseline_status", "baseline_gross_wpm", "baseline_score",
         "baseline_pace_score", "baseline_acting_score", "baseline_acting_status",
@@ -1430,7 +1496,7 @@ def write_outputs(
         "word_count", "role_importance_percent", "important_role", "gender",
         "voice_actor", "profile_type", "source_pool", "source_license",
         "source_attribution", "source_citation", "assignment_permitted",
-        "usage_status", "assignment_kind", "auditioned_for_this_role",
+        "usage_status", "nisqa_tts_naturalness", "assignment_kind", "auditioned_for_this_role",
         "audition_score", "pace_score", "acting_score", "acting_composite_score",
         "acting_coverage", "acting_status", "scoring_mode", "score_source_speaker", "gross_wpm",
         "target_wpm_min", "target_wpm_max", "acting_weight_percent", "pace_weight_percent",
@@ -1559,8 +1625,6 @@ def main() -> int:
     parser.add_argument("--pause-asr-model", default="base.en",
                         help="Local faster-whisper model used for punctuation-to-pause alignment (default: base.en).")
     parser.add_argument("--render", action="store_true", help="Generate local Pocket audition WAVs.")
-    parser.add_argument("--force-rerender", action="store_true",
-                        help="Ignore previously generated clips and regenerate every requested WAV.")
     parser.add_argument("--refresh-speed-wpm", action="store_true",
                         help="Rebuild per-reference-speed WPM columns from an existing output directory; does not render WAVs.")
     parser.add_argument("--tts-python", default=None, help="Optional Pocket worker interpreter override.")
@@ -1577,8 +1641,6 @@ def main() -> int:
         parser.error("--max-target-wpm must be 0 (no upper limit) or at least --min-target-wpm.")
     if not 0.0 <= args.acting_weight <= 100.0:
         parser.error("--acting-weight must be between 0 and 100.")
-    if args.force_rerender and not args.render:
-        parser.error("--force-rerender requires --render.")
     max_target_wpm = None if args.max_target_wpm == 0 else args.max_target_wpm
     if args.important_role_percent < 0:
         parser.error("--important-role-percent cannot be negative.")
@@ -1719,6 +1781,10 @@ def main() -> int:
     if not any(selected_lines.values()):
         raise ValueError("No representative lines could be selected from the supplied book.csv.")
 
+    naturalness_shortlists, naturalness_shortlist_details = build_naturalness_shortlists(
+        roles, speaker_profiles, candidates, fixed_assignments
+    )
+
     results: dict[str, Any] = {
         "script_version": SCRIPT_VERSION,
         "book_csv": str(book_path),
@@ -1737,7 +1803,10 @@ def main() -> int:
             "reference controls; provenance status is recorded per voice."
         ),
         "role_gender_counts": dict(role_gender_counts),
-        "cast_policy": "Three independent greedy whole-book casts: pace-only gross-WPM score, raw punctuation-acting score, and configurable weighted blend.",
+        "cast_policy": "Three independent greedy whole-book casts. Leading-role candidates are prefiltered to at most two highest-NISQA-TTS voices per unfilled leading role and gender; minor roles use the full eligible pool. Pace, raw acting, and blend scores then select the cast.",
+        "naturalness_metric": "NISQA-TTS naturalness median from engines.pocket.naturalness.latest; higher is better. UTMOSv2 is not used for shortlist selection.",
+        "naturalness_shortlist_per_leading_role": 2,
+        "naturalness_shortlist_by_gender": naturalness_shortlist_details,
         "priorities_requested": priorities,
         "fixed_assignments": fixed_assignments,
         "assignment_mode": bool(args.assignment_mode),
@@ -1762,9 +1831,9 @@ def main() -> int:
         "pause_alignment_model": args.pause_asr_model if args.render else None,
         "generated_at_local": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         "render_policy": {
-            "stage_1": "All still-unassigned, gender-matched eligible Pocket references receive a 1.00 baseline for the current role.",
-            "important_roles": "At or above the importance threshold: up to five excerpts; the three highest baseline scores get a five-speed comparison.",
-            "minor_roles": "Below the threshold: one excerpt by default (optionally two); only the top baseline scorer gets a two-speed comparison.",
+            "stage_1": "Leading roles screen only the top two unreserved, NISQA-TTS-ranked voices per leading role and gender; minor roles screen the full still-unassigned, gender-matched eligible Pocket pool.",
+            "important_roles": "At or above the importance threshold: up to five excerpts; the three highest baseline audition scores get a five-speed comparison.",
+            "minor_roles": "Below the threshold: one excerpt by default (optionally two); all remaining eligible voices are screened and only the top baseline scorer gets a two-speed comparison.",
             "cast": f"Independent whole-book casts are assigned in descending role line-count order: pace uses gross-WPM band fit; acting uses punctuation-to-pause alignment only; blend uses {100.0 - args.acting_weight:g}% pace plus {args.acting_weight:g}% acting.",
             "selected_priorities": priorities,
             "reuse": "Voices assigned to important roles are protected from reuse. Only voices assigned to minor roles may be reused, only across non-overlapping chapters, and greatest chapter distance takes precedence. An impossible reuse leaves the role unassigned and emits a warning.",
@@ -2136,9 +2205,7 @@ def main() -> int:
                 output_dir / "auditions" / safe_name(speaker) / actor /
                 f"tempo_{speed_value:.2f}" / f"{line['line_id']}.wav"
             )
-            cached_path = existing_audition_wav(
-                output_path, force_rerender=args.force_rerender
-            )
+            cached_path = existing_audition_wav(output_path)
             cache_status = "reused_existing_path" if cached_path is not None else "rendered"
             line_fingerprint = ""
             if cached_path is None:
@@ -2176,7 +2243,7 @@ def main() -> int:
                 "pause_alignment_json": "",
             }
             try:
-                if cached_path is None and clip_cache is not None and not args.force_rerender:
+                if cached_path is None and clip_cache is not None:
                     cached_path = clip_cache.lookup(line_fingerprint)
                     if cached_path is not None:
                         cache_status = "reused_manifest"
@@ -2417,6 +2484,7 @@ def main() -> int:
                         "source_citation": candidate.get("source_citation", ""),
                         "assignment_permitted": candidate.get("assignment_permitted", ""),
                         "usage_status": candidate.get("usage_status", ""),
+                        "nisqa_tts_naturalness": candidate.get("nisqa_tts_naturalness", ""),
                         "assignment_kind": "fixed_assignment",
                         "auditioned_for_this_role": False,
                         "audition_score": "",
@@ -2445,6 +2513,12 @@ def main() -> int:
                 refine_top = args.major_refine_top if important else args.minor_refine_top
                 speed_options = reference_speed_options(attempts=speed_tries)
                 eligible_pool = order_candidates(profile, candidates)
+                if important:
+                    allowed_voices = naturalness_shortlists.get(gender, set())
+                    eligible_pool = [
+                        item for item in eligible_pool
+                        if item["voice_actor"] in allowed_voices
+                    ]
                 available = [
                     item for item in eligible_pool
                     if item["voice_actor"] not in used_actors
@@ -2484,6 +2558,7 @@ def main() -> int:
                         "assignment_permitted": candidate.get("assignment_permitted", True),
                         "usage_status": candidate.get("usage_status", ""),
                         "user_rating": candidate.get("user_rating", ""),
+                        "nisqa_tts_naturalness": candidate.get("nisqa_tts_naturalness", ""),
                         "target_wpm_min": args.min_target_wpm,
                         "target_wpm_max": max_target_wpm if max_target_wpm is not None else "",
                         "acting_weight_percent": args.acting_weight,
@@ -2697,6 +2772,7 @@ def main() -> int:
                     "source_citation": selected.get("source_citation", ""),
                     "assignment_permitted": selected.get("assignment_permitted", True),
                     "usage_status": selected.get("usage_status", ""),
+                    "nisqa_tts_naturalness": selected.get("nisqa_tts_naturalness", ""),
                     "assignment_kind": assignment_kind,
                     "auditioned_for_this_role": assignment_kind == "unique_audition_score",
                     "audition_score": selected_result.get("audition_score", ""),
@@ -2772,6 +2848,18 @@ def main() -> int:
                     for gender in ("male", "female", "unknown"))
     )
     print(f"Roles ordered by line count: {len(roles)}")
+    for gender, detail in naturalness_shortlist_details.items():
+        print(
+            f"NISQA-TTS shortlist ({gender}): "
+            f"{detail['selected_voice_count']}/{detail['maximum_voice_count']} voices "
+            f"for {detail['leading_roles_requiring_assignment']} unfilled leading role(s)"
+        )
+        if detail["selected_voice_count"] < detail["maximum_voice_count"]:
+            print(
+                f"WARNING: only {detail['scored_candidate_count']} eligible {gender} "
+                "voices have a saved NISQA-TTS naturalness score.",
+                file=sys.stderr,
+            )
     print(f"Output: {output_dir}")
     if not args.render:
         print("Rendering: disabled (cast suggestions and audition order only)")
