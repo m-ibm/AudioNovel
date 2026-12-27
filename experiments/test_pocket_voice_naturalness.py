@@ -168,6 +168,18 @@ class SummaryTests(unittest.TestCase):
         self.assertEqual(summaries["voice-a"]["nisqa_tts_naturalness_median"], 4.5)
         self.assertEqual(summaries["voice-b"]["status"], "partial")
 
+    def test_nisqa_only_run_is_complete_without_utmos_scores(self) -> None:
+        rows = [
+            {"voice_actor": "voice-a", "utmosv2_mos": "", "nisqa_tts_naturalness": 4.0},
+            {"voice_actor": "voice-a", "utmosv2_mos": "", "nisqa_tts_naturalness": 4.5},
+        ]
+        summary = naturalness.summarize_voice_scores(
+            rows, expected_clips=2, require_utmos=False
+        )[0]
+        self.assertEqual(summary["status"], "complete")
+        self.assertEqual(summary["utmosv2_scored_clips"], 0)
+        self.assertEqual(summary["nisqa_tts_naturalness_median"], 4.25)
+
     def test_hash_of_text_set_is_deterministic(self) -> None:
         samples, _ = naturalness.build_samples(["Text A.", "Text B."])
         self.assertEqual(
@@ -191,6 +203,7 @@ class RegistryUpdateTests(unittest.TestCase):
         self.assessment = {
             "evaluation_id": "test-evaluation",
             "evaluated_at_utc": "2026-01-01T00:00:00+00:00",
+            "utmosv2_requested": True,
             "utmosv2_domain": "somos",
             "utmosv2_package_version": "1.0",
             "nisqa_checkpoint_sha256": "abc123",
@@ -227,6 +240,22 @@ class RegistryUpdateTests(unittest.TestCase):
         self.assertIn("naturalness", registry["profiles"]["voice-a"]["engines"]["pocket"])
         self.assertNotIn("naturalness", registry["profiles"]["voice-b"]["engines"]["pocket"])
         self.assertNotIn("naturalness", registry["profiles"]["voice-c"]["engines"]["pocket"])
+
+    def test_nisqa_only_registry_update_marks_utmos_not_requested(self) -> None:
+        assessment = dict(self.assessment, utmosv2_requested=False,
+                          utmosv2_domain=None, utmosv2_package_version=None,
+                          predictors=["nisqa_tts"])
+        summary = self.summary("voice-a")
+        updated, skipped = naturalness.update_registry_file(
+            self.path, ["voice-a"], {"voice-a": summary}, assessment
+        )
+        registry = json.loads(self.path.read_text(encoding="utf-8"))
+        latest = registry["profiles"]["voice-a"]["engines"]["pocket"]["naturalness"]["latest"]
+        self.assertEqual(updated, ["voice-a"])
+        self.assertEqual(skipped, [])
+        self.assertEqual(latest["utmosv2"]["status"], "not_requested")
+        self.assertEqual(latest["nisqa_tts"]["naturalness_median"], 4.2)
+        self.assertEqual(latest["assessment"]["predictors"], ["nisqa_tts"])
 
     def test_prior_latest_record_is_archived_once(self) -> None:
         registry = json.loads(self.path.read_text(encoding="utf-8"))
