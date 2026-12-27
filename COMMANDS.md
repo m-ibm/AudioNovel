@@ -237,54 +237,48 @@ $PY assign_voices.py --tts-engine pocket --override 'Narrator=train_atkins.F'
 
 Existing valid assignments are preserved when rerunning for the same engine. When replacing a previous/legacy cast mapping and applying the new importance ranking, use `--force` (including on the first `--dry-run` preview) to rebuild every speaker mapping according to the full-book importance ranking and priority order. The command also accepts `--book-csv PATH`, `--registry PATH`, multiple `--override SPEAKER=PROFILE_ID` options, multiple `--alias ALIAS=CANONICAL` options, and `--dry-run`. An alias merges two `Speaker` labels into one character before word counting, gender ranking and voice allocation. For example, when the narrator and Inspector Borlú are the same person, use `--alias 'Inspector Borlú=Narrator'`; the command sums both labels' dialogue, assigns one voice to the identity, and writes that same `voice_actor`, combined importance rank and combined word count to rows under either label. Both names must occur in the CSV. Alias declarations can be repeated for additional labels. The aligned report shows the canonical name and aliases, character number, full-book word count, gender, assigned voice and tier. Reuse warnings include the corresponding character number, word count and gender. **The top 50% of eligible voices in each gender pool are protected from reuse** (rounded up for odd-sized pools); only voices in the lower-priority half may be reused. Reuse is spread across that lower half to avoid repeatedly using just one voice. If a gender pool contains only one eligible voice, it is protected and automatic assignment stops with a clear error rather than reusing it. It writes `voice_actor`, `voice_assignment_engine`, `voice_assignment_tier`, `voice_assignment_importance_rank` and `voice_assignment_word_count` to `book.csv`.
 
-Pocket candidate ordering defaults to the existing user-rating tiers. For Pocket only, you can instead use the cumulative machine-quality ranking stored in `voice_library/pocket_machine_quality.csv`:
+Pocket's static candidate ordering defaults to the existing user-rating tiers. It can instead use the cumulative machine-quality ranking stored in `voice_library/pocket_machine_quality.csv`:
 
 ```bash
-$PY assign_voices.py --tts-engine pocket --pocket-priority machine_quality --force
+$PY assign_voices.py --tts-engine pocket --priority machine_quality --force
 ```
 
-The alternative is selected with `--pocket-priority machine_quality`; it is valid only with `--tts-engine pocket`. Override the ranking file with `--pocket-machine-quality-csv PATH` when using a different CSV. The default is `--pocket-priority user_rating`.
+The alternative is selected with `--priority machine_quality`; it is valid only with `--tts-engine pocket`. Override the ranking file with `--machine-quality-csv PATH`. The default is `--priority user_rating`.
 
-### Pocket voice naturalness (informational)
+### Pocket voice naturalness (NISQA-TTS)
 
-The registry now records the raw UTMOSv2 and NISQA-TTS naturalness results under
-`profiles.<voice_id>.engines.pocket.naturalness.latest`. Existing benchmark
-results have been imported for 103 voices (94 approved Pocket profiles plus
-nine legacy reference controls). The historical import preserves raw medians
-and clip counts; model/version details absent from the original summary remain
-unknown rather than inferred.
+The registry stores raw naturalness scores under
+`profiles.<voice_id>.engines.pocket.naturalness.latest`. The imported
+benchmark contains scores for 103 auditionable voices (94 approved Pocket
+profiles plus nine legacy reference controls). The audition workflow uses only
+the saved NISQA-TTS naturalness median to shortlist candidates for leading
+roles; UTMOSv2 is not used for that shortlist.
 
-Use the standalone evaluator to score selected voices or the approved Pocket
-roster. It uses the eight fixed cadence sentences by default, or accepts custom
-utterances/text files. It reuses exact-path WAVs and predictor scores for WAVs
-whose hashes have not changed. Registry updates are explicitly opt-in and
-require complete results from both predictors for every clip.
+The standalone evaluator uses NISQA-TTS by default. It reuses the existing
+`common` Python environment for Pocket and NISQA:
 
 ```bash
-# Preview the approved roster; --all currently means 94 approved profiles.
+METRICS_PY="$PWD/tts_comparison/.venvs/common/bin/python"
+NISQA_REPO="$PWD/third_party/NISQA"
+NISQA_WEIGHTS="$NISQA_REPO/weights/nisqa_tts.tar"
+
+# Preview the approved roster without loading models.
 $PY experiments/pocket_voice_naturalness.py --all --dry-run
 
-# Score selected voices using the default sentences.
+# Refresh selected voices using NISQA-TTS only.
 $PY experiments/pocket_voice_naturalness.py \
   --voices vctk-p252 train_dotrice.M \
-  --nisqa-repo /path/to/NISQA \
-  --nisqa-weights /path/to/NISQA/weights/nisqa_tts.tar \
+  --nisqa-repo "$NISQA_REPO" \
+  --nisqa-weights "$NISQA_WEIGHTS" \
   --nisqa-python "$METRICS_PY" \
   --update-registry
-
-# Use custom utterances instead of the default fixtures.
-$PY experiments/pocket_voice_naturalness.py \
-  --voices-file Working_files/voices_to_assess.txt \
-  --text-file Working_files/naturalness_samples.txt \
-  --nisqa-repo /path/to/NISQA \
-  --nisqa-weights /path/to/NISQA/weights/nisqa_tts.tar \
-  --nisqa-python "$METRICS_PY"
 ```
 
-The assessment implementation and complete options are documented in
-[experiments/README_pocket_voice_naturalness.md](experiments/README_pocket_voice_naturalness.md).
-Naturalness is recorded for analysis only; **it is not currently used by
-`assign_voices.py` to rank or assign characters**.
+No separate NISQA virtual environment is needed. The evaluator stores complete
+NISQA-TTS results in the registry; UTMOSv2 remains optional via
+`--with-utmosv2`. See
+[experiments/README_pocket_voice_naturalness.md](experiments/README_pocket_voice_naturalness.md)
+for all options.
 
 The cloned-reference assignment command supports Pocket, XTTS and OpenVoice. **Kokoro uses a separate preparation script**, because it assigns built-in preset voices rather than cloned-reference profiles. Run:
 
@@ -297,7 +291,7 @@ This script ranks each canonical speaker by total word count across the full boo
 
 ## Assign voices from Pocket auditions
 
-The assignment command can run the standalone audition workflow and use one of its three independently computed casts. It runs Pocket synthesis and updates book.csv only after the selected cast has completed and passed validation.
+The assignment command can run the standalone audition workflow and use one of its three independently computed casts. It runs Pocket synthesis and updates book.csv only after the selected cast has completed and passed validation. For leading roles (at least 1% of dialogue lines), it first limits candidates to the top two unreserved NISQA-TTS voices per unfilled leading role and gender. Minor roles use the full eligible pool. Existing exact-path audition WAVs are always reused and are never rerendered in place.
 
     # Pace-only allocation
     $PY assign_voices.py --tts-engine pocket \
@@ -322,7 +316,7 @@ The assignment command can run the standalone audition workflow and use one of i
 
 The default persistent audition directory is Working_files/auditions; override it with --auditions-dir. The assignment command runs experiments/auditions.py with --render. It reserves valid existing assignments and every explicit --override before role-first casting. --force allows the audition cast to replace existing assignments but does not cancel explicit overrides. An override's voice is reserved and cannot be automatically assigned to another role.
 
-The standalone audition script also supports --priority pace, acting, blend, or all (default). Separate cast_suggestions_pace.csv, cast_suggestions_acting.csv and cast_suggestions_blend.csv files are retained in the audition directory. Running one strategy does not erase the other cast files or shared audition evidence; WAVs, measurements and existing punctuation alignments are reused when another priority is run later.
+The standalone audition script also supports --priority pace, acting, blend, or all (default). Separate cast_suggestions_pace.csv, cast_suggestions_acting.csv and cast_suggestions_blend.csv files are retained in the audition directory. Running one strategy does not erase the other cast files or shared audition evidence; WAVs, measurements and existing punctuation alignments are reused when another priority is run later. To regenerate a specific clip, delete its exact WAV before rerunning; there is no force-rerender switch.
 
 Pocket candidate ordering defaults to the existing user-rating tiers. For Pocket only, you can instead use the cumulative machine-quality ranking stored in `voice_library/pocket_machine_quality.csv`:
 
