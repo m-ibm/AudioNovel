@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure Pocket TTS voice naturalness with UTMOSv2 and NISQA-TTS.
+"""Measure Pocket TTS voice naturalness with NISQA-TTS (UTMOSv2 is optional).
 
 The default eight text fixtures are the same controlled English samples used by
 pocket_cadence_benchmark.py. A custom sample set can be supplied with repeated
@@ -293,16 +293,19 @@ def package_version(distribution: str) -> str:
 def assessment_id(
     text_hash: str,
     repeats: int,
-    utmos_domain: str,
-    utmos_version: str,
+    utmos_domain: str | None,
+    utmos_version: str | None,
     nisqa_checkpoint_hash: str,
+    *,
+    utmos_enabled: bool = False,
 ) -> str:
     payload = {
         "script_version": SCRIPT_VERSION,
         "text_set_sha256": text_hash,
         "repeats_per_text": repeats,
-        "utmosv2_domain": utmos_domain,
-        "utmosv2_package_version": utmos_version,
+        "utmosv2_enabled": utmos_enabled,
+        "utmosv2_domain": utmos_domain if utmos_enabled else None,
+        "utmosv2_package_version": utmos_version if utmos_enabled else None,
         "nisqa_checkpoint_sha256": nisqa_checkpoint_hash,
     }
     encoded = json.dumps(payload, sort_keys=True).encode("utf-8")
@@ -534,6 +537,8 @@ def merge_and_write_clip_scores(
 def summarize_voice_scores(
     clip_rows: list[dict[str, Any]],
     expected_clips: int,
+    *,
+    require_utmos: bool = True,
 ) -> list[dict[str, Any]]:
     by_voice: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for row in clip_rows:
@@ -551,8 +556,8 @@ def summarize_voice_scores(
         renders = len(rows)
         complete = (
             renders == expected_clips
-            and len(utmos) == expected_clips
             and len(nisqa) == expected_clips
+            and (not require_utmos or len(utmos) == expected_clips)
         )
         row: dict[str, Any] = {
             "voice_actor": voice,
@@ -576,20 +581,33 @@ def make_registry_naturalness_record(
     summary: dict[str, Any],
     assessment: dict[str, Any],
 ) -> dict[str, Any]:
-    """Build a raw-score record; do not store cohort-relative percentiles here."""
-    return {
-        "schema_version": 1,
-        "evaluation_id": assessment["evaluation_id"],
-        "assessment": dict(assessment),
-        "utmosv2": {
+    """Build a raw-score record; NISQA-TTS is mandatory and UTMOSv2 is opt-in."""
+    if int(summary.get("nisqa_tts_scored_clips") or 0) < 1:
+        raise ValueError("A registry naturalness record requires NISQA-TTS scores.")
+
+    utmos_record: dict[str, Any] = {
+        "model": "UTMOSv2",
+        "status": "not_requested",
+    }
+    if assessment.get("utmosv2_requested"):
+        if not is_finite(summary.get("utmosv2_mos_median")):
+            raise ValueError("UTMOSv2 was requested but no complete UTMOSv2 median is available.")
+        utmos_record = {
             "model": "UTMOSv2",
-            "domain": assessment["utmosv2_domain"],
-            "package_version": assessment["utmosv2_package_version"],
+            "status": "complete",
+            "domain": assessment.get("utmosv2_domain"),
+            "package_version": assessment.get("utmosv2_package_version"),
             "mos_median": float(summary["utmosv2_mos_median"]),
             "mos_p25": float(summary["utmosv2_mos_p25"]),
             "mos_p75": float(summary["utmosv2_mos_p75"]),
             "scored_clips": int(summary["utmosv2_scored_clips"]),
-        },
+        }
+
+    return {
+        "schema_version": 1,
+        "evaluation_id": assessment["evaluation_id"],
+        "assessment": dict(assessment),
+        "utmosv2": utmos_record,
         "nisqa_tts": {
             "model": "NISQA-TTS",
             "checkpoint_sha256": assessment["nisqa_checkpoint_sha256"],
@@ -670,6 +688,8 @@ def main() -> int:
                         help="Python interpreter for NISQA (default: current interpreter).")
     parser.add_argument("--nisqa-batch-size", type=int, default=4)
     parser.add_argument("--nisqa-workers", type=int, default=0)
+    parser.add_argument("--with-utmosv2", action="store_true",
+                        help="Also calculate UTMOSv2; disabled by default (naturalness uses NISQA-TTS only).")
     parser.add_argument("--utmos-domain", default="somos", choices=[
         "sarulab", "bvcc", "blizzard2008", "blizzard2009", "blizzard2010-EH1",
         "blizzard2010-EH2", "blizzard2010-ES1", "blizzard2010-ES3", "blizzard2011", "somos",
@@ -678,7 +698,7 @@ def main() -> int:
     parser.add_argument("--force-render", action="store_true",
                         help="Explicitly regenerate expected WAVs, including existing valid files.")
     parser.add_argument("--update-registry", action="store_true",
-                        help="Write complete UTMOSv2/NISQA-TTS results into engines.pocket.naturalness.")
+                        help="Write complete NISQA-TTS results (and UTMOSv2 only when requested) into engines.pocket.naturalness.")
     parser.add_argument("--dry-run", action="store_true",
                         help="Show selected voices, texts, and render count without loading TTS or metric models.")
     args = parser.parse_args()
@@ -721,14 +741,19 @@ def main() -> int:
         parser.error(f"NISQA run_predict.py not found under {nisqa_repo}")
     if not nisqa_weights.is_file():
         parser.error(f"NISQA checkpoint not found: {nisqa_weights}")
-    if importlib.util.find_spec("utmosv2") is None:
-        parser.error("UTMOSv2 is not installed in this Python environment.")
+    if args.with_utmosv2 and importlib.util.find_spec("utmosv2") is None:
+        parser.error("UTMOSv2 was requested but is not installed in this Python environment.")
 
     nisqa_hash = sha256_file(nisqa_weights)
-    utmos_version = package_version("utmosv2")
+    utmos_version = package_version("utmosv2") if args.with_utmosv2 else None
     text_hash = sample_set_hash(samples)
     eval_id = assessment_id(
-        text_hash, args.repeats, args.utmos_domain, utmos_version, nisqa_hash
+        text_hash,
+        args.repeats,
+        args.utmos_domain if args.with_utmosv2 else None,
+        utmos_version,
+        nisqa_hash,
+        utmos_enabled=args.with_utmosv2,
     )
     run_dir = output_root / eval_id
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -749,7 +774,7 @@ def main() -> int:
     existing_by_key = read_existing_clip_scores(clip_scores_path)
     utmos_pending = [
         item for item in work
-        if not (
+        if args.with_utmosv2 and not (
             is_finite(existing_by_key.get(item["row_key"], {}).get("utmosv2_mos"))
             and str(existing_by_key[item["row_key"]].get("wav_sha256") or "").lower()
                 == item["wav_sha256"].lower()
@@ -767,7 +792,10 @@ def main() -> int:
     utmos_scores: dict[str, float] = {}
     nisqa_scores: dict[str, float] = {}
     utmos_info: dict[str, Any] = {
-        "status": "reused_cached_scores" if not utmos_pending else "not_run"
+        "status": (
+            ("reused_cached_scores" if not utmos_pending else "not_run")
+            if args.with_utmosv2 else "not_requested"
+        )
     }
     nisqa_info: dict[str, Any] = {
         "status": "reused_cached_scores" if not nisqa_pending else "not_run"
@@ -814,7 +842,9 @@ def main() -> int:
         nisqa_scores,
         existing_by_key,
     )
-    summaries = summarize_voice_scores(clip_rows, expected_clips)
+    summaries = summarize_voice_scores(
+        clip_rows, expected_clips, require_utmos=args.with_utmosv2
+    )
     write_csv(run_dir / "voice_scores.csv", summaries, VOICE_FIELDS)
 
     summary_by_voice = {row["voice_actor"]: row for row in summaries}
@@ -837,8 +867,10 @@ def main() -> int:
         "text_count": len(samples),
         "repeats_per_text": args.repeats,
         "expected_clips_per_voice": expected_clips,
-        "utmosv2_domain": args.utmos_domain,
+        "utmosv2_requested": bool(args.with_utmosv2),
+        "utmosv2_domain": args.utmos_domain if args.with_utmosv2 else None,
         "utmosv2_package_version": utmos_version,
+        "predictors": ["nisqa_tts"] + (["utmosv2"] if args.with_utmosv2 else []),
         "nisqa_checkpoint_sha256": nisqa_hash,
         "pocket_tts_versions": worker_info.get("versions", {}),
     }
@@ -880,21 +912,26 @@ def main() -> int:
 
     print(f"Voice scores: {run_dir / 'voice_scores.csv'}")
     for row in selected_summaries:
-        print(
-            f"  {row['voice_actor']}: UTMOSv2={row['utmosv2_mos_median']} "
+        utmos_label = (
+            f"UTMOSv2={row['utmosv2_mos_median']} "
             f"({row['utmosv2_scored_clips']}/{expected_clips}), "
+            if args.with_utmosv2 else "UTMOSv2=not requested, "
+        )
+        print(
+            f"  {row['voice_actor']}: {utmos_label}"
             f"NISQA-TTS={row['nisqa_tts_naturalness_median']} "
             f"({row['nisqa_tts_scored_clips']}/{expected_clips}) "
             f"[{row['status']}]"
         )
     if render_failures or incomplete_selected:
+        required_metric_label = "NISQA-TTS and UTMOSv2" if args.with_utmosv2 else "NISQA-TTS"
         print(
-            "Some selected voices lack a complete set of WAVs and both metrics. "
+            f"Some selected voices lack complete WAVs or {required_metric_label} scores. "
             "Their registry entries were not updated.",
             file=sys.stderr,
         )
         return 1
-    if utmos_info.get("status") == "failed" or nisqa_info.get("status") == "failed":
+    if (args.with_utmosv2 and utmos_info.get("status") == "failed") or nisqa_info.get("status") == "failed":
         return 1
     return 0
 
