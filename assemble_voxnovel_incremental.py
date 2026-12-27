@@ -297,10 +297,21 @@ def main() -> int:
     cover_group.add_argument("--epub-file", "--ebook-file", dest="epub_file", type=Path, help="Source EPUB; extract its cover using Python")
     p.add_argument("--pause-config", type=Path, default=None, help="Optional JSON file with partial pause-duration overrides")
     p.add_argument("--allow-missing-manifest", action="store_true", help="Check files only; skip manifest state/hash verification")
+    p.add_argument(
+        "--ignore-hash-mismatch", "--ignore-hash", dest="ignore_hash_mismatch",
+        action="store_true",
+        help="Skip only the clip WAV SHA-256 check; keep manifest status and chapter metadata checks",
+    )
     a = p.parse_args()
     pause_config = load_pause_config(a.pause_config)
     inter_row_pause_ms = pause_config["inter_row_pause_ms"]
     print("Effective pause configuration: " + json.dumps(pause_config, sort_keys=True), flush=True)
+    if a.ignore_hash_mismatch:
+        print(
+            "WARNING: Ignoring clip WAV SHA-256 checks only; manifest status and chapter/title checks remain enabled.",
+            file=sys.stderr,
+            flush=True,
+        )
     for exe in ("ffmpeg", "ffprobe"):
         if shutil.which(exe) is None: raise RuntimeError(f"Required executable not found: {exe}")
     a.book_csv = a.book_csv.resolve(); a.clips_dir = a.clips_dir.resolve(); a.output_dir = a.output_dir.resolve()
@@ -345,9 +356,11 @@ def main() -> int:
                     f"Chapter title mismatch for {aid}: book.csv says {expected_title!r}, "
                     f"manifest says {state.get('chapter_title')!r}"
                 )
-            import hashlib
-            h = hashlib.sha256(path.read_bytes()).hexdigest()
-            if state.get("wav_sha256") != h: raise RuntimeError(f"Clip {aid} hash does not match manifest")
+            if not a.ignore_hash_mismatch:
+                import hashlib
+                h = hashlib.sha256(path.read_bytes()).hexdigest()
+                if state.get("wav_sha256") != h:
+                    raise RuntimeError(f"Clip {aid} hash does not match manifest")
         if clip_paths:
             _, expected_sr, expected_ch, expected_codec, expected_sample_fmt = clip_metadata[clip_paths[0]]
             expected = (expected_sr, expected_ch, expected_codec, expected_sample_fmt)
