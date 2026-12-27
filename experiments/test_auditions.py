@@ -246,7 +246,7 @@ class CharacterVoiceFitTests(unittest.TestCase):
         roles = ["lead", "minor"]
         speaker_profiles = {
             "lead": {"important_role": True, "gender": "male"},
-            "minor": {"important_role": False, "gender": "female"},
+            "minor": {"speaker": "minor", "important_role": False, "gender": "female"},
         }
         candidates = {
             "scored-m": {"voice_actor": "scored-m", "gender": "male", "nisqa_tts_naturalness": 4.4},
@@ -659,7 +659,7 @@ class CharacterVoiceFitTests(unittest.TestCase):
             cache = AuditionClipCache(output)
             key = "same-input-fingerprint"
             cache.store(key, wav)
-            self.assertEqual(cache.lookup(key), wav)
+            self.assertEqual(cache.lookup(key), wav.resolve())
 
             wav.write_bytes(b"changed or corrupted waveform")
             self.assertIsNone(cache.lookup(key))
@@ -689,7 +689,7 @@ class CharacterVoiceFitTests(unittest.TestCase):
                 "experiments.auditions.sha256_file",
                 side_effect=AssertionError("unchanged cache hit should use stat metadata"),
             ):
-                self.assertEqual(cache.lookup("same-inputs"), wav)
+                self.assertEqual(cache.lookup("same-inputs"), wav.resolve())
 
     def test_clip_fingerprint_changes_when_audio_inputs_change(self) -> None:
         common = {
@@ -725,7 +725,7 @@ class CharacterVoiceFitTests(unittest.TestCase):
                 "text": "Wait here.", "output_file": str(wav.relative_to(output)),
             }]
             indexed = index_legacy_audition_clips(rows, output)
-            self.assertEqual(indexed[("Narrator", "train_mouse.M", 1.0, "Wait here.")], wav)
+            self.assertEqual(indexed[("Narrator", "train_mouse.M", 1.0, "Wait here.")], wav.resolve())
             self.assertEqual(len(indexed), 1)
 
     def test_previous_audition_analysis_reuses_measurements_and_alignment(self) -> None:
