@@ -79,7 +79,7 @@ class CharacterVoiceFitTests(unittest.TestCase):
             registry_path = root / "voice_registry.json"
             registry_path.write_text(json.dumps({
                 "engines": {
-                    "pocket": {"assignment_ready_profile_ids": ["vctk-p255"]}
+                    "pocket": {"assignment_ready_profile_ids": ["vctk-p255", "vctk-p256"]}
                 },
                 "profiles": {
                     "vctk-p255": {
@@ -94,7 +94,18 @@ class CharacterVoiceFitTests(unittest.TestCase):
                                 "nisqa_tts": {"naturalness_median": 4.61234}
                             }},
                         }},
-                    }
+                    },
+                    "vctk-p256": {
+                        "profile_id": "vctk-p256",
+                        "profile_type": "external",
+                        "reference": {"local_path": "voice_library/references/vctk-p256.wav"},
+                        "source": {"assignment_permitted": True},
+                        "engines": {"pocket": {
+                            "generation_test": "passed",
+                            "user_review": "approved",
+                            "naturalness": None,
+                        }},
+                    },
                 },
             }), encoding="utf-8")
 
@@ -106,6 +117,7 @@ class CharacterVoiceFitTests(unittest.TestCase):
                 candidates = audition_profiles(registry_path, root)
 
         self.assertEqual(candidates["vctk-p255"]["nisqa_tts_naturalness"], 4.61234)
+        self.assertIsNone(candidates["vctk-p256"]["nisqa_tts_naturalness"])
 
     def test_analysis_ignores_existing_voice_actor_and_has_no_target_wpm(self) -> None:
         rows = [
