@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 from experiments.auditions import (
     AuditionClipCache,
+    build_naturalness_shortlists,
     add_candidate_speed_wpm,
     audition_clip_cache_key,
     existing_audition_wav,
@@ -159,6 +160,63 @@ class CharacterVoiceFitTests(unittest.TestCase):
         self.assertEqual(reference_speed_options(attempts=3, refine=False), [1.00])
         with self.assertRaises(ValueError):
             reference_speed_options(attempts=6)
+
+    def test_naturalness_shortlist_is_two_per_unfilled_leading_role_and_gender(self) -> None:
+        roles = ["M1", "M2", "F1", "M-fixed"]
+        speaker_profiles = {
+            "M1": {"important_role": True, "gender": "male"},
+            "M2": {"important_role": True, "gender": "male"},
+            "F1": {"important_role": True, "gender": "female"},
+            "M-fixed": {"important_role": True, "gender": "male"},
+        }
+        candidates = {}
+        for index, score in enumerate((4.1, 4.9, 4.8, 4.7, 4.6), start=1):
+            actor = f"male-{index}"
+            candidates[actor] = {
+                "voice_actor": actor, "gender": "male",
+                "nisqa_tts_naturalness": score,
+            }
+        for index, score in enumerate((4.2, 4.8, 4.6), start=1):
+            actor = f"female-{index}"
+            candidates[actor] = {
+                "voice_actor": actor, "gender": "female",
+                "nisqa_tts_naturalness": score,
+            }
+        candidates["male-no-score"] = {
+            "voice_actor": "male-no-score", "gender": "male",
+            "nisqa_tts_naturalness": None,
+        }
+        shortlist, details = build_naturalness_shortlists(
+            roles, speaker_profiles, candidates, {"M-fixed": "male-4"}
+        )
+        # One unfilled female lead and two unfilled male leads: at most 2 and 4.
+        self.assertEqual(shortlist["male"], {"male-2", "male-3", "male-5", "male-1"})
+        self.assertEqual(shortlist["female"], {"female-2", "female-3"})
+        self.assertNotIn("male-4", shortlist["male"])
+        self.assertEqual(details["male"]["maximum_voice_count"], 4)
+        self.assertEqual(details["female"]["maximum_voice_count"], 2)
+
+    def test_naturalness_shortlist_excludes_unscored_voices_and_ignores_minor_roles(self) -> None:
+        roles = ["lead", "minor"]
+        speaker_profiles = {
+            "lead": {"important_role": True, "gender": "male"},
+            "minor": {"important_role": False, "gender": "female"},
+        }
+        candidates = {
+            "scored-m": {"voice_actor": "scored-m", "gender": "male", "nisqa_tts_naturalness": 4.4},
+            "unscored-m": {"voice_actor": "unscored-m", "gender": "male", "nisqa_tts_naturalness": None},
+            "scored-f": {"voice_actor": "scored-f", "gender": "female", "nisqa_tts_naturalness": 4.8},
+        }
+        shortlist, details = build_naturalness_shortlists(
+            roles, speaker_profiles, candidates, {}
+        )
+        self.assertEqual(shortlist, {"male": {"scored-m"}})
+        self.assertEqual(details["male"]["maximum_voice_count"], 2)
+        # The caller applies the shortlist only to important roles; minor-role pools stay broad.
+        self.assertEqual(
+            [item["voice_actor"] for item in order_candidates(speaker_profiles["minor"], candidates)],
+            ["scored-f"],
+        )
 
     def test_order_candidates_includes_every_gender_match_without_static_priority(self) -> None:
         profile = {"speaker": "role", "gender": "male"}
@@ -561,20 +619,16 @@ class CharacterVoiceFitTests(unittest.TestCase):
             self.assertIsNone(cache.lookup(key))
             self.assertNotIn(key, cache.data["clips"])
 
-    def test_existing_requested_wav_is_reused_without_a_manifest_entry(self) -> None:
+    def test_existing_requested_wav_is_always_reused_without_a_manifest_entry(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             output = Path(temp)
             wav = output / "auditions" / "Narrator" / "train_mouse.M" / "tempo_1.00" / "L001.wav"
             wav.parent.mkdir(parents=True)
             wav.write_bytes(b"already-rendered WAV")
 
-            # This is deliberately independent of AuditionClipCache and its
-            # fingerprint: an existing exact output path must win over metadata.
+            # An existing exact output path always wins over fingerprints and metadata.
             self.assertEqual(existing_audition_wav(wav), wav)
             self.assertIsNone(existing_audition_wav(wav.with_name("L002.wav")))
-
-            # --force-rerender is the only explicit override.
-            self.assertIsNone(existing_audition_wav(wav, force_rerender=True))
 
     def test_clip_cache_stat_fast_path_avoids_rehashing_unchanged_wav(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
