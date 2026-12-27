@@ -33,12 +33,12 @@ role line count / total dialogue-bearing rows in book.csv * 100
 
 The default threshold is **1%**.
 
-- **Important roles (at least 1%):** every still-unassigned, gender-matched candidate is screened at reference speed `1.00` using up to five excerpts: a short statement, long sentence, question, and up to two distinctive punctuation examples. The three best baseline scores receive the five-speed comparison.
-- **Minor roles (below 1%):** every still-unassigned, gender-matched candidate is still screened at `1.00`, but with one representative excerpt by default (configurable to two). The selector prefers a line with internal punctuation when available, so the acting score has evidence to evaluate. Only the highest-scoring baseline candidate receives the two-speed comparison.
+- **Important roles (at least 1%):** before auditioning, rank candidates by the saved `engines.pocket.naturalness.latest.nisqa_tts.naturalness_median` score (higher is better). Reserve valid existing assignments and overrides first. For each gender, consider at most **two voices per still-unassigned leading role**: the top (2n) scored, eligible, unreserved voices for (n) leading roles of that gender. Missing NISQA scores are excluded from this leading-role shortlist. Each remaining shortlisted candidate is screened at reference speed `1.00` using up to five excerpts: a short statement, long sentence, question, and up to two distinctive punctuation examples. The three best baseline audition scores receive the five-speed comparison.
+- **Minor roles (below 1%):** use the full still-unassigned, gender-matched eligible candidate pool, including candidates outside the leading-role NISQA shortlist and candidates without a saved NISQA score. Each is screened at `1.00` with one representative excerpt by default (configurable to two). The selector prefers a line with internal punctuation when available, so the acting score has evidence to evaluate. Only the highest-scoring baseline candidate receives the two-speed comparison.
 
 The major-role speed grid is `1.00, 0.95, 0.90, 0.85, 0.80`. The minor-role grid is `1.00, 0.95`. A baseline WAV is reused; it is not generated twice.
 
-The script tests **all currently unassigned voices** for the current role by default. `--max-voices-per-character` is a smoke-test limit only; leave it at the default `0` for a full run.
+Leading roles use the NISQA-TTS shortlist described above; each gender-specific shortlist contains at most twice the number of unfilled leading roles of that gender. Minor roles use the full currently unassigned candidate pool. `--max-voices-per-character` is still available as a smoke-test limit; leave it at the default `0` for a full run.
 
 ## Automatic score and cast selection
 
@@ -68,7 +68,7 @@ The blend defaults to **50% acting / 50% pace**. Change this with --acting-weigh
 
 For each candidate, the best score among its baseline and tested speed variants is retained. Ties prefer the speed closest to the original reference (1.00), then a stable actor-ID order. Each cast independently assigns the highest-scoring available candidate to the current role, then removes that actor from that cast's unused pool. The three casts may assign the same voice to different roles.
 
-An audition WAV is reused first by its exact requested output path. If the requested WAV exists, it is reused before cache fingerprints, tempo-prompt preparation, or Pocket synthesis. A corrupt/unreadable existing file is reported as failed rather than overwritten. Only when the requested path is absent does the script consult the hidden cache manifest, then the legacy auditions.csv index. Scoring-only changes do not invalidate audio. Existing measurements and punctuation alignments are reused from auditions.csv when they refer to the same WAV path and excerpt.
+An audition WAV is **never regenerated when the exact requested output path already exists**. It is reused before cache fingerprints, tempo-prompt preparation, or Pocket synthesis. A corrupt/unreadable existing file is reported as failed rather than overwritten. Only when the requested path is absent does the script consult the hidden cache manifest, then the legacy auditions.csv index. Scoring-only changes do not invalidate audio. Existing measurements and punctuation alignments are reused from auditions.csv when they refer to the same WAV path and excerpt. To intentionally regenerate a clip, delete that exact WAV first; there is no force-rerender option.
 
 ## Reusing voices for minor roles
 
@@ -183,7 +183,7 @@ Run the full audition:
 - `--max-target-wpm N`: maximum acceptable gross WPM (default 165); set to 0 for no upper limit.
 - `--priority pace|acting|blend|all`: strategy to run (default all).
 - `--acting-weight N`: acting percentage in the blend score; pace receives the remainder (default 50, so 50/50).
-- `--force-rerender`: with `--render`, ignore cached clips and regenerate requested WAVs.
+- Existing WAVs at exact requested paths are always reused; delete a specific WAV to request its regeneration.
 - `--important-role-percent N`: full-screening threshold as a share of dialogue rows (default 1.0).
 - `--major-refine-top N`: baseline-scoring major-role candidates to speed-refine (default 3).
 - `--minor-refine-top N`: baseline-scoring minor-role candidates to speed-refine (default 1).
